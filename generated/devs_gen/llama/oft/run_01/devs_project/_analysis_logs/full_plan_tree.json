@@ -1,0 +1,850 @@
+{
+  "class_name": "Offline_File_Transfer",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "Offline_File_Transfer",
+      "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer.py",
+      "logic_path": "Offline_File_Transfer",
+      "specification": {
+        "function": "Simulate a 'Dropbox-like' synchronization flow using two independent Alternating Bit Protocol (ABP) loops.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "simulation_time",
+            "type": "float",
+            "structure": "Simulation duration in milliseconds"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "Sender",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Sender.py",
+        "logic_path": "Offline_File_Transfer.Sender",
+        "specification": {
+          "function": "Simulate a Sender that sends data packets to Server via SubnetA, implementing the Alternating Bit Protocol (ABP) for reliable data transfer.",
+          "external_io": [
+            {
+              "target": "stdin",
+              "content": "Read control commands"
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "control_cmd",
+              "type": "dict",
+              "structure": "{'added': int, 'total_remaining': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive control commands"
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "data_out",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': int, 'is_retry': bool}",
+              "protocol": {
+                "initial_signal": "after preparation",
+                "description": "Send data packets to SubnetA."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_timeout_feedback_protocol"
+        }
+      },
+      {
+        "class_name": "Server",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server.py",
+        "logic_path": "Offline_File_Transfer.Server",
+        "specification": {
+          "function": "Route packets between Sender and Receiver.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "uploaded_packets_in",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive uploaded packets from SubnetA."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "downloadable_packets_out",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send downloadable packets to SubnetB."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": null
+        }
+      },
+      {
+        "class_name": "Receiver",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Receiver.py",
+        "logic_path": "Offline_File_Transfer.Receiver",
+        "specification": {
+          "function": "Receive data packets from Server via SubnetB. Process packets with a 10s delay and send ACKs back to Server.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Print processing started and completion records"
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "data_in",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive data packets from SubnetB."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "ack_out",
+              "type": "dict",
+              "structure": "{'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send ACKs to Server."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      },
+      {
+        "class_name": "SubnetA",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetA.py",
+        "logic_path": "Offline_File_Transfer.SubnetA",
+        "specification": {
+          "function": "Apply a reliable, FIFO, fixed 3s delay.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "data_in",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive data packets from Sender."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "data_out",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send data packets to Server."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "fifo_buffered_timed_service"
+        }
+      },
+      {
+        "class_name": "SubnetB",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetB.py",
+        "logic_path": "Offline_File_Transfer.SubnetB",
+        "specification": {
+          "function": "Apply a reliable, FIFO, fixed 3s delay to data packets.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "data_in",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive data packets from Server."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "data_out",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send data packets to Receiver."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "fifo_buffered_timed_service"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect Sender.data_out to SubnetA.data_in.",
+      "Connect SubnetA.data_out to Server.uploaded_packets_in.",
+      "Connect Server.downloadable_packets_out to SubnetB.data_in.",
+      "Connect SubnetB.data_out to Receiver.data_in.",
+      "Connect Receiver.ack_out to Server.ack_in.",
+      "Connect Server.ack_out to Sender.ack_in."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "Sender",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Sender",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Sender.py",
+          "logic_path": "Offline_File_Transfer.Sender",
+          "specification": {
+            "function": "Simulate a Sender that sends data packets to Server via SubnetA, implementing the Alternating Bit Protocol (ABP) for reliable data transfer.",
+            "external_io": [
+              {
+                "target": "stdin",
+                "content": "Read control commands"
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "control_cmd",
+                "type": "dict",
+                "structure": "{'added': int, 'total_remaining': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive control commands"
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "data_out",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': int, 'is_retry': bool}",
+                "protocol": {
+                  "initial_signal": "after preparation",
+                  "description": "Send data packets to SubnetA."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_timeout_feedback_protocol"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Server",
+      "plan_phase": {
+        "type": "coupled",
+        "model_info": {
+          "class_name": "Server",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server.py",
+          "logic_path": "Offline_File_Transfer.Server",
+          "specification": {
+            "function": "Route packets between Sender and Receiver.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "uploaded_packets_in",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive uploaded packets from SubnetA."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "downloadable_packets_out",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send downloadable packets to SubnetB."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": null
+          }
+        },
+        "children_plan": [
+          {
+            "class_name": "ServerReceiver",
+            "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerReceiver.py",
+            "logic_path": "Offline_File_Transfer.Server.ServerReceiver",
+            "specification": {
+              "function": "Receive uploaded packets from Sender via SubnetA, process them with a 3s delay, and forward them to Storage Queue.",
+              "external_io": [],
+              "model_init_args": [
+                {
+                  "name": "name",
+                  "type": "str",
+                  "structure": "Model instance name"
+                },
+                {
+                  "name": "parent",
+                  "type": "object",
+                  "structure": "Framework parent reference or None"
+                }
+              ],
+              "input_ports": [
+                {
+                  "name": "uploaded_packets_in",
+                  "type": "dict",
+                  "structure": "{'seq': int, 'bit': int}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Receive uploaded packets from SubnetA."
+                  }
+                }
+              ],
+              "output_ports": [
+                {
+                  "name": "ack_out",
+                  "type": "dict",
+                  "structure": "{'bit': int}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Send ACKs to Sender."
+                  }
+                },
+                {
+                  "name": "storage_queue_out",
+                  "type": "dict",
+                  "structure": "{'seq': int, 'bit': int}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Send packets to Storage Queue."
+                  }
+                }
+              ],
+              "implementation_mechanisms": [],
+              "implementation_example": "fifo_buffered_timed_service"
+            }
+          },
+          {
+            "class_name": "ServerSender",
+            "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerSender.py",
+            "logic_path": "Offline_File_Transfer.Server.ServerSender",
+            "specification": {
+              "function": "Send downloadable packets to Receiver via SubnetB. The ServerSender attempts to send data to Receiver ONLY IF: 1. request input is 1, 2. Storage Queue is not empty, and 3. Currently not waiting for an ACK.",
+              "external_io": [],
+              "model_init_args": [
+                {
+                  "name": "name",
+                  "type": "str",
+                  "structure": "Model instance name"
+                },
+                {
+                  "name": "parent",
+                  "type": "object",
+                  "structure": "Framework parent reference or None"
+                }
+              ],
+              "input_ports": [
+                {
+                  "name": "storage_queue_in",
+                  "type": "dict",
+                  "structure": "{'seq': int, 'bit': int}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Receive packets from Storage Queue."
+                  }
+                },
+                {
+                  "name": "download_valve",
+                  "type": "bool",
+                  "structure": "",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Receive download valve changes."
+                  }
+                },
+                {
+                  "name": "ack_from_receiver",
+                  "type": "dict",
+                  "structure": "{'bit': int}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Receive ACKs from Receiver."
+                  }
+                }
+              ],
+              "output_ports": [
+                {
+                  "name": "downloadable_packets_out",
+                  "type": "dict",
+                  "structure": "{'seq': int, 'bit': int}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Send downloadable packets to SubnetB."
+                  }
+                },
+                {
+                  "name": "ack_out",
+                  "type": "dict",
+                  "structure": "{'bit': int}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Send ACKs to Receiver."
+                  }
+                }
+              ],
+              "implementation_mechanisms": [],
+              "implementation_example": "timeout_feedback_protocol"
+            }
+          }
+        ],
+        "coupling_rules": [
+          "Connect parent.uploaded_packets_in to ServerReceiver.uploaded_packets_in.",
+          "Connect ServerReceiver.ack_out to parent.ack_out.",
+          "Connect ServerReceiver.storage_queue_out to ServerSender.storage_queue_in.",
+          "Connect parent.downloadable_packets_out to ServerSender.downloadable_packets_out.",
+          "Connect ServerSender.ack_out to parent.ack_out.",
+          "Connect parent.download_valve_in to ServerSender.download_valve."
+        ]
+      },
+      "code_phase": null,
+      "children": [
+        {
+          "class_name": "ServerReceiver",
+          "plan_phase": {
+            "type": "atomic",
+            "model_info": {
+              "class_name": "ServerReceiver",
+              "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerReceiver.py",
+              "logic_path": "Offline_File_Transfer.Server.ServerReceiver",
+              "specification": {
+                "function": "Receive uploaded packets from Sender via SubnetA, process them with a 3s delay, and forward them to Storage Queue.",
+                "external_io": [],
+                "model_init_args": [
+                  {
+                    "name": "name",
+                    "type": "str",
+                    "structure": "Model instance name"
+                  },
+                  {
+                    "name": "parent",
+                    "type": "object",
+                    "structure": "Framework parent reference or None"
+                  }
+                ],
+                "input_ports": [
+                  {
+                    "name": "uploaded_packets_in",
+                    "type": "dict",
+                    "structure": "{'seq': int, 'bit': int}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Receive uploaded packets from SubnetA."
+                    }
+                  }
+                ],
+                "output_ports": [
+                  {
+                    "name": "ack_out",
+                    "type": "dict",
+                    "structure": "{'bit': int}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Send ACKs to Sender."
+                    }
+                  },
+                  {
+                    "name": "storage_queue_out",
+                    "type": "dict",
+                    "structure": "{'seq': int, 'bit': int}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Send packets to Storage Queue."
+                    }
+                  }
+                ],
+                "implementation_mechanisms": [],
+                "implementation_example": "fifo_buffered_timed_service"
+              }
+            },
+            "children_plan": [],
+            "coupling_rules": []
+          },
+          "code_phase": null,
+          "children": []
+        },
+        {
+          "class_name": "ServerSender",
+          "plan_phase": {
+            "type": "atomic",
+            "model_info": {
+              "class_name": "ServerSender",
+              "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerSender.py",
+              "logic_path": "Offline_File_Transfer.Server.ServerSender",
+              "specification": {
+                "function": "Send downloadable packets to Receiver via SubnetB. The ServerSender attempts to send data to Receiver ONLY IF: 1. request input is 1, 2. Storage Queue is not empty, and 3. Currently not waiting for an ACK.",
+                "external_io": [],
+                "model_init_args": [
+                  {
+                    "name": "name",
+                    "type": "str",
+                    "structure": "Model instance name"
+                  },
+                  {
+                    "name": "parent",
+                    "type": "object",
+                    "structure": "Framework parent reference or None"
+                  }
+                ],
+                "input_ports": [
+                  {
+                    "name": "storage_queue_in",
+                    "type": "dict",
+                    "structure": "{'seq': int, 'bit': int}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Receive packets from Storage Queue."
+                    }
+                  },
+                  {
+                    "name": "download_valve",
+                    "type": "bool",
+                    "structure": "",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Receive download valve changes."
+                    }
+                  },
+                  {
+                    "name": "ack_from_receiver",
+                    "type": "dict",
+                    "structure": "{'bit': int}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Receive ACKs from Receiver."
+                    }
+                  }
+                ],
+                "output_ports": [
+                  {
+                    "name": "downloadable_packets_out",
+                    "type": "dict",
+                    "structure": "{'seq': int, 'bit': int}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Send downloadable packets to SubnetB."
+                    }
+                  },
+                  {
+                    "name": "ack_out",
+                    "type": "dict",
+                    "structure": "{'bit': int}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Send ACKs to Receiver."
+                    }
+                  }
+                ],
+                "implementation_mechanisms": [],
+                "implementation_example": "timeout_feedback_protocol"
+              }
+            },
+            "children_plan": [],
+            "coupling_rules": []
+          },
+          "code_phase": null,
+          "children": []
+        }
+      ]
+    },
+    {
+      "class_name": "Receiver",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Receiver",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Receiver.py",
+          "logic_path": "Offline_File_Transfer.Receiver",
+          "specification": {
+            "function": "Receive data packets from Server via SubnetB. Process packets with a 10s delay and send ACKs back to Server.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Print processing started and completion records"
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "data_in",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive data packets from SubnetB."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "ack_out",
+                "type": "dict",
+                "structure": "{'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send ACKs to Server."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "SubnetA",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "SubnetA",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetA.py",
+          "logic_path": "Offline_File_Transfer.SubnetA",
+          "specification": {
+            "function": "Apply a reliable, FIFO, fixed 3s delay.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "data_in",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive data packets from Sender."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "data_out",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send data packets to Server."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "fifo_buffered_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "SubnetB",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "SubnetB",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetB.py",
+          "logic_path": "Offline_File_Transfer.SubnetB",
+          "specification": {
+            "function": "Apply a reliable, FIFO, fixed 3s delay to data packets.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "data_in",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive data packets from Server."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "data_out",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send data packets to Receiver."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "fifo_buffered_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

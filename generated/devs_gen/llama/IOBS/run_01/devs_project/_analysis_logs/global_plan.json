@@ -1,0 +1,113 @@
+[
+  {
+    "name": "IOBS_D1",
+    "description": "Top-level coupled model. Routes input from input_reader1 to AAM1, then to ANV1, PV1, BPM1, and TPM1, and finally to output.",
+    "children_names": [
+      "input_reader1",
+      "AAM1",
+      "ANV1",
+      "PV1",
+      "BPM1",
+      "TPM1"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018"
+    ]
+  },
+  {
+    "name": "input_reader1",
+    "description": "The only atomic model that reads stdin. It sends parsed requests to AAM1 and writes start and input records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R009",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017"
+    ]
+  },
+  {
+    "name": "AAM1",
+    "description": "Atomic model. Receives login requests, checks validity, and sends valid requests to ANV1 or emits logout records.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R013",
+      "R012",
+      "R011",
+      "R014",
+      "R015",
+      "R016",
+      "R017"
+    ]
+  },
+  {
+    "name": "ANV1",
+    "description": "Atomic model. Receives account from AAM1, performs random verification, and sends results to PV1.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R014",
+      "R011",
+      "R013",
+      "R015",
+      "R016",
+      "R017"
+    ]
+  },
+  {
+    "name": "PV1",
+    "description": "Atomic model. Receives verification from ANV1, performs random password check, and sends results to BPM1.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R015"
+    ]
+  },
+  {
+    "name": "BPM1",
+    "description": "Atomic model. Receives successful password verification, generates random bill amount, and sends to TPM1.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R016",
+      "R011",
+      "R013",
+      "R014",
+      "R015",
+      "R017"
+    ]
+  },
+  {
+    "name": "TPM1",
+    "description": "Atomic model. Receives bill amount from BPM1, updates transaction count, and emits transaction records.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R017",
+      "R011",
+      "R013",
+      "R014",
+      "R015",
+      "R016"
+    ]
+  }
+]

@@ -1,0 +1,62 @@
+{
+  "House_Heating_D1": {
+    "class_name": "House_Heating_D1",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1.py",
+    "logic_path": "House_Heating_D1",
+    "specification": {
+      "function": "Top-level coupled model for the house-heating simulation. It composes exactly one stdin-driven outdoor-temperature schedule source with one time-stepped room/heater/controller process, and routes the per-second selected scheduled outdoor temperature to the room process so it can advance dynamics and write the required JSONL observations.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "default_outdoor_temp_c",
+          "type": "float",
+          "structure": "Scenario constant used when no stdin schedule reading exists at or before a queried time. Fixed value: 25.0."
+        },
+        {
+          "name": "target_temp_c",
+          "type": "float",
+          "structure": "Bang-bang controller target temperature in Celsius. Fixed value: 24.9."
+        },
+        {
+          "name": "heat_loss_rate",
+          "type": "float",
+          "structure": "Per-step heat-loss fraction applied to the (room - effective_outdoor) gap. Fixed value: 0.10."
+        },
+        {
+          "name": "heater_gain_c",
+          "type": "float",
+          "structure": "Heater gain added during a step when previous control signal was 1. Fixed value: 0.5."
+        },
+        {
+          "name": "initial_room_temp_c",
+          "type": "float",
+          "structure": "Initial room temperature at simulation time 0. Fixed value: 25.0."
+        },
+        {
+          "name": "initial_control_signal",
+          "type": "int",
+          "structure": "Initial control signal at simulation time 0. Fixed value: 0."
+        },
+        {
+          "name": "simulate_time",
+          "type": "float",
+          "structure": "Total simulation duration in seconds (from runner/CLI --simulate_time). The checker expects observations for integer seconds 1..int(simulate_time)."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

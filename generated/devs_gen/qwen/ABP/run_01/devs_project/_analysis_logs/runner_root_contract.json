@@ -1,0 +1,57 @@
+{
+  "ABP_D1": {
+    "class_name": "ABP_D1",
+    "file_path": "abp_model/devs_project/ABP_D1.py",
+    "logic_path": "ABP_D1",
+    "specification": {
+      "function": "Orchestrate a reliable data transfer scenario with Sender, Receiver, and two uni-directional Subnets using Alternating Bit Protocol (ABP).",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "total_packets",
+          "type": "int",
+          "structure": "Number of packets to be sent"
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Initial noise seed for both subnets"
+        },
+        {
+          "name": "timeout",
+          "type": "float",
+          "structure": "Sender timeout duration in ms"
+        },
+        {
+          "name": "sender_delay",
+          "type": "float",
+          "structure": "Sender preparation delay in ms"
+        },
+        {
+          "name": "receiver_delay",
+          "type": "float",
+          "structure": "Receiver processing delay in ms"
+        },
+        {
+          "name": "channel_delay",
+          "type": "float",
+          "structure": "Subnet transmission delay in ms"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

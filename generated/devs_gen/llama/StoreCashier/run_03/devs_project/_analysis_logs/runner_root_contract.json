@@ -1,0 +1,62 @@
+{
+  "StoreCashier": {
+    "class_name": "StoreCashier",
+    "file_path": "store_cashier_model/devs_project/StoreCashier.py",
+    "logic_path": "StoreCashier",
+    "specification": {
+      "function": "Simulate a store cashier system with one client generator, one FIFO queue, and two employees.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "client_mean",
+          "type": "float",
+          "structure": "Seconds between jobs; explicit scenario configuration"
+        },
+        {
+          "name": "client_stddev",
+          "type": "float",
+          "structure": "Seconds between jobs; explicit scenario configuration"
+        },
+        {
+          "name": "employee_1_mean",
+          "type": "float",
+          "structure": "Seconds per job; explicit scenario configuration"
+        },
+        {
+          "name": "employee_1_stddev",
+          "type": "float",
+          "structure": "Seconds per job; explicit scenario configuration"
+        },
+        {
+          "name": "employee_2_mean",
+          "type": "float",
+          "structure": "Seconds per job; explicit scenario configuration"
+        },
+        {
+          "name": "employee_2_stddev",
+          "type": "float",
+          "structure": "Seconds per job; explicit scenario configuration"
+        },
+        {
+          "name": "simulation_time",
+          "type": "str",
+          "structure": "Total simulation horizon in HH:MM:SS:mmm format"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

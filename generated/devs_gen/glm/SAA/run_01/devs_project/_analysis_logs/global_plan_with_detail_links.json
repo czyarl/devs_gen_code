@@ -1,0 +1,84 @@
+[
+  {
+    "name": "SAA_System",
+    "description": "Coupled root. Routes input requests through the processing pipeline and routes observable facts to the final report collector.",
+    "children_names": [
+      "InputReader",
+      "AlarmAdmin",
+      "Authentication",
+      "Display",
+      "ReportCollector"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R009",
+      "R011",
+      "R007",
+      "R008",
+      "R010"
+    ]
+  },
+  {
+    "name": "InputReader",
+    "description": "The only atomic model that reads the input file. It parses timestamps, sends requests to AlarmAdmin, and sends input_reader events to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R006",
+      "R007"
+    ]
+  },
+  {
+    "name": "AlarmAdmin",
+    "description": "Atomic model. Manages the busy state, delays requests by alarm_admin_delay, sends them to Authentication, and sends alarmAdmin events to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R006",
+      "R007"
+    ]
+  },
+  {
+    "name": "Authentication",
+    "description": "Atomic model. Delays requests by authentication_delay, sends them to Display, notifies AlarmAdmin of completion, and sends authentication events to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R005",
+      "R006",
+      "R007",
+      "R010"
+    ]
+  },
+  {
+    "name": "Display",
+    "description": "Atomic model. Delays requests by display_delay, updates the system state, and sends display events to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R011"
+    ]
+  },
+  {
+    "name": "ReportCollector",
+    "description": "Atomic model. Aggregates events and operation facts from all components, determines final state and simulation time, and writes exactly one JSON object to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R004",
+      "R009",
+      "R010",
+      "R011"
+    ]
+  }
+]

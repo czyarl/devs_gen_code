@@ -1,0 +1,497 @@
+{
+  "class_name": "ABP_D1",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "ABP_D1",
+      "file_path": "abp_model/devs_project/ABP_D1.py",
+      "logic_path": "ABP_D1",
+      "specification": {
+        "function": "Top-level ABP scenario wrapper that composes one Sender, one Receiver, and two independent DeterministicSubnet channel instances (forward and backward). It routes data packets Sender→forward subnet→Receiver and ACK packets Receiver→backward subnet→Sender. All timing (preparation, processing, channel delay, timeout) is handled inside the atomic children; this coupled model only instantiates children and defines couplings.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "total_packets",
+            "type": "int",
+            "structure": "CLI --total_packets. Total number of data packets Sender must deliver reliably (seq_num 1..total_packets)."
+          },
+          {
+            "name": "seed",
+            "type": "int",
+            "structure": "CLI --seed (default 42). Initial noise-state x for BOTH subnet instances; each subnet keeps its own x but both start from exactly this same value."
+          },
+          {
+            "name": "timeout",
+            "type": "float",
+            "structure": "CLI --timeout in ms (default 20). Sender stop-and-wait timeout duration; used for retransmission scheduling."
+          },
+          {
+            "name": "sender_delay",
+            "type": "float",
+            "structure": "CLI --sender_delay in ms (default 10). Sender preparation delay before every original send and every retransmission."
+          },
+          {
+            "name": "receiver_delay",
+            "type": "float",
+            "structure": "CLI --receiver_delay in ms (default 10). Receiver processing delay per delivered data packet."
+          },
+          {
+            "name": "channel_delay",
+            "type": "float",
+            "structure": "CLI --channel_delay in ms (default 3). Fixed latency applied by each subnet when a packet is passed (not dropped)."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "Sender",
+        "file_path": "abp_model/devs_project/ABP_D1_libs/Sender.py",
+        "logic_path": "ABP_D1.Sender",
+        "specification": {
+          "function": "Sender is a leaf atomic DEVS model that autonomously transmits a finite sequence of data packets using stop-and-wait Alternating Bit Protocol (ABP) over an unreliable forward channel, and uses ACKs arriving from an unreliable backward channel to advance. Time is measured in simulation milliseconds where 1.0 time unit = 1 ms; all event timestamps it logs are absolute simulation time.\n\nResponsibilities and observable behavior:\n- Maintain a current packet identified by (seq_num, bit) where seq_num starts at 1 and increments only after a valid ACK; bit alternates 0/1 and flips only when advancing to the next seq_num (first bit is 0).\n- Before every original transmission and every retransmission, perform a preparation delay of duration sender_delay. At the instant preparation begins, emit a stdout JSONL event record:\n  {time: now, entity:'sender', event:'delay_start', payload:{type:'preparation', duration: float(sender_delay)}}.\n- When preparation completes, immediately (at that same simulation time) emit the packet on DEVS output port data_out with payload {'seq_num': int, 'bit': 0|1, 'is_retry': bool}. Also at that instant emit a stdout JSONL event record:\n  {time: now, entity:'sender', event:'packet_sent', payload:{seq_num:int, bit:0|1, is_retry:bool}}.\n- After each packet_sent (original or retry), start (or restart) an ACK-wait timeout of duration timeout. While waiting for the ACK, do not advance to the next seq_num and do not send any other packet except a retransmission triggered by timeout.\n- On each arriving ACK message on input port ack_in with payload {'bit': 0|1}, immediately emit a stdout JSONL event record:\n  {time: now, entity:'sender', event:'ack_received', payload:{ack_bit:0|1, is_valid:bool}} where is_valid is true iff ack_bit equals the Sender’s current control bit at the moment of processing the ACK.\n\nState that must be retained:\n- total_packets (configured at construction): maximum seq_num to send.\n- current_seq_num (int) and current_bit (0|1).\n- Whether the Sender is idle/done vs. actively working on a current packet.\n- Phase for the current packet: one of:\n  1) preparing_to_send (preparation delay running),\n  2) waiting_for_ack (timeout running),\n  3) done (no further events).\n- A flag is_retry_next_send indicating whether the next packet_sent is a retransmission (true after a timeout-triggered retry is scheduled; false for the first send of a new seq_num).\n- Knowledge of any pending retransmission preparation that has been scheduled due to a timeout but has not yet produced packet_sent (needed for late-ACK cancellation).\n\nStartup and autonomous progression:\n- No input is required to start. At simulation time 0.0, if total_packets > 0, the Sender immediately begins preparation for packet (seq_num=1, bit=0) by emitting delay_start and scheduling the preparation completion after sender_delay.\n- If total_packets <= 0, the Sender transitions directly to done at time 0.0 and produces no output.\n\nInput handling (ACKs):\n- ACKs may arrive in any phase except done.\n- If an ACK arrives while preparing_to_send or waiting_for_ack:\n  - Compute is_valid by comparing ack_bit to current_bit.\n  - Always log ack_received with is_valid.\n  - If is_valid is false: ignore it (no state advance, no timer cancellation).\n  - If is_valid is true:\n    - Treat it as acknowledging the current packet, even if it is “late” (i.e., arrives during a timeout-triggered retransmission preparation).\n    - Cancel any pending retransmission preparation for the current packet so that no packet_sent for that canceled retry will be emitted.\n    - Cancel the active timeout for the current packet.\n    - Advance to the next packet: increment current_seq_num by 1 and flip current_bit.\n    - If the new current_seq_num is within 1..total_packets, immediately start preparation for the next packet at the same simulation time (emit delay_start and schedule completion after sender_delay). The next send is an original transmission (is_retry=false).\n    - If the acknowledged packet was the last one (current_seq_num was total_packets), transition to done immediately after processing the ACK; no further delay_start or packet_sent events occur.\n\nTimeout and retransmission behavior:\n- If the timeout expires before a valid ACK is processed for the current packet:\n  - The Sender schedules a retransmission of the same (seq_num, bit).\n  - Retransmission must include the full preparation delay: at the timeout expiry instant, the Sender begins preparation for the retry (emit delay_start with sender_delay) and schedules the retry packet_sent after sender_delay.\n  - Mark is_retry_next_send=true for that scheduled send.\n  - Restart the timeout only when the retry packet is actually sent (at packet_sent time), not at timeout-expiry time.\n\nSame-time ordering edge case (timeout vs ACK at identical simulation time):\n- If a timeout expiry and an ACK arrival occur at the same simulation time for the current packet, the Sender must process the timeout-triggered transition first (i.e., it begins retry preparation and emits delay_start for that retry), and then process the ACK.\n- If that ACK is valid, it must still cancel the newly scheduled retransmission before it is emitted, and then advance as described above.\n\nOutput timing and ordering guarantees:\n- All JSONL event records written by Sender use absolute simulation time in ms as float with at least 2 decimal places.\n- Sender emits its own records in nondecreasing simulation-time order as they occur.\n- For events that occur at the same simulation time within Sender, the semantic order is:\n  1) timeout expiry effects (including emitting delay_start for retry), then\n  2) processing of ACK arrivals (emitting ack_received and possibly starting next delay_start), then\n  3) any packet_sent whose preparation completes at that time, except that a canceled retransmission must not emit packet_sent.\n\nTermination:\n- After a valid ACK for packet seq_num == total_packets is processed, Sender transitions to done and schedules no further internal events and produces no further DEVS outputs or stdout records.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Write JSONL event records (one per line) to sys.stdout only, schema exactly {'time': float, 'entity': str, 'event': str, 'payload': dict}, with time in absolute simulation ms (>=0.0) and at least 2 decimals, emitted in nondecreasing simulation-time order as produced by this atomic model. Records produced by Sender:\n1) delay_start: at the instant Sender starts a preparation delay (before waiting sender_delay). entity='sender', event='delay_start', payload={'type':'preparation','duration': <float sender_delay>}.\n2) packet_sent: at the instant preparation completes and Sender hands the packet to the forward subnet via DEVS output port data_out. entity='sender', event='packet_sent', payload={'seq_num': int, 'bit': 0|1, 'is_retry': bool}.\n3) ack_received: at the instant an ACK is delivered from the backward subnet via DEVS input port ack_in. entity='sender', event='ack_received', payload={'ack_bit': 0|1, 'is_valid': bool}."
+            },
+            {
+              "target": "stderr",
+              "content": "Write any non-KPI diagnostics (optional) to sys.stderr; must not write KPI/event JSONL here."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name."
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None."
+            },
+            {
+              "name": "total_packets",
+              "type": "int",
+              "structure": "From parent.total_packets. Total packets to send (seq_num 1..total_packets)."
+            },
+            {
+              "name": "timeout",
+              "type": "float",
+              "structure": "From parent.timeout (ms). Sender timeout duration for ACK wait."
+            },
+            {
+              "name": "sender_delay",
+              "type": "float",
+              "structure": "From parent.sender_delay (ms). Preparation delay before each send/retry."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "ack_in",
+              "type": "dict",
+              "structure": "Delivered ACK from backward channel. Format: {'bit': int} where bit is 0 or 1.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive ACK messages delivered by the backward DeterministicSubnet after its fate decision and channel_delay. On each arrival, log ack_received with is_valid computed by comparing ack bit to current control bit."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "data_out",
+              "type": "dict",
+              "structure": "Data packet for forward channel. Format: {'seq_num': int, 'bit': int, 'is_retry': bool} where bit is 0 or 1 and seq_num starts at 1.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send a data packet to the forward DeterministicSubnet when preparation delay completes. No startup message is sent at t=0.0; autonomous behavior is internal scheduling of the first preparation delay."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_timeout_feedback_protocol"
+        }
+      },
+      {
+        "class_name": "Receiver",
+        "file_path": "abp_model/devs_project/ABP_D1_libs/Receiver.py",
+        "logic_path": "ABP_D1.Receiver",
+        "specification": {
+          "function": "Receiver is a leaf DEVS atomic model that implements the ABP receiver-side behavior for delivered data packets, including a fixed processing delay, a one-slot waiting buffer, overflow drop, required JSONL logging to stdout, and ACK generation to be sent to the backward DeterministicSubnet.\n\nSimulation time and units:\n- The model’s notion of time is the DEVS simulation clock in milliseconds, with absolute time starting at 0.0.\n- All emitted log records use the model’s current absolute simulation time (float, at least 2 decimals).\n\nState (must be remembered across events):\n- receiver_delay (float): fixed processing duration per packet.\n- in_service (optional dict): the packet currently being processed, or None when idle. Packet format: {'seq_num': int, 'bit': 0|1}.\n- buffer_slot (optional dict): a single waiting packet held while busy, or None when empty.\n- phase/busy flag and the scheduled completion time for the in-service packet (i.e., whether there is an active internal completion event pending).\n\nStartup behavior:\n- At time 0.0 the model is idle: no in-service packet, buffer empty, and no internal event scheduled.\n- The model emits no startup messages and no startup log records.\n\nInput handling (data_in):\n- When a data packet arrives on data_in at time t:\n  1) If the model is idle (no in-service packet):\n     - The arriving packet becomes in_service immediately.\n     - The model immediately emits a stdout JSONL record at time t:\n       {'time': t, 'entity': 'receiver', 'event': 'delay_start', 'payload': {'type': 'processing', 'duration': receiver_delay}}\n       This record is emitted at the start of processing (not deferred).\n     - The model schedules completion exactly receiver_delay ms later (at time t + receiver_delay). If receiver_delay is 0.0, completion is scheduled for the same simulation time (zero-delay internal event).\n  2) If the model is busy (an in-service packet exists) and the buffer_slot is empty:\n     - Store the arriving packet into buffer_slot.\n     - Do not emit any log record and do not send any ACK yet.\n  3) If the model is busy and the buffer_slot is already occupied:\n     - Drop the arriving packet (discard it).\n     - Do not emit any log record and do not send any ACK for the dropped packet.\n\nProcessing completion (internal event):\n- When the processing delay for the current in_service packet completes at time t:\n  1) Emit a stdout JSONL record at time t:\n     {'time': t, 'entity': 'receiver', 'event': 'packet_received', 'payload': {'seq_num': <in_service.seq_num>, 'bit': <in_service.bit>}}\n  2) Immediately (at the same simulation time t) emit an ACK on output port ack_out with payload:\n     {'bit': <in_service.bit>}\n     The ACK is generated only for packets that reach completion (i.e., not for dropped packets).\n  3) Service advancement / buffer rule:\n     - If buffer_slot is not None, it is promoted to become the new in_service immediately after finishing the prior one (still at time t), buffer_slot is cleared, and processing for the promoted packet starts immediately:\n       - Emit the receiver delay_start record at time t (same time as the prior packet_received/ack_out):\n         {'time': t, 'entity': 'receiver', 'event': 'delay_start', 'payload': {'type': 'processing', 'duration': receiver_delay}}\n       - Schedule the next completion at time t + receiver_delay (or same-time if receiver_delay==0.0).\n     - If buffer_slot is None, the model becomes idle with no internal event scheduled.\n\nSimultaneous events and ordering constraints:\n- If an internal completion and one or more data_in arrivals occur at the same simulation time, the model must preserve the one-in-service + one-slot buffer semantics without producing out-of-time-order logs:\n  - The completion at time t produces packet_received and ack_out for the packet that was in_service leading into time t.\n  - Then the model may start processing a buffered packet (if any) at time t, producing delay_start at time t.\n  - Arrivals at time t are accepted into the (possibly freed) buffer_slot according to the same rules (idle/busy/buffer-full). The net effect must be equivalent to: complete current service at t, possibly start next from buffer at t, and allow at most one waiting packet after all time-t transitions.\n- All stdout records produced by this model must be emitted in nondecreasing time order. When multiple records share the same time t, they may be printed in the causal order they are produced by the above rules (e.g., packet_received then delay_start for the next packet).\n\nOutput behavior (ack_out):\n- ack_out is produced only at processing completion instants.\n- ACK payload always contains only {'bit': 0|1} copied from the processed packet.\n\nEdge cases:\n- receiver_delay may be 0.0: delay_start and packet_received (and ack_out) can occur at the same simulation time; the model must still emit delay_start before the corresponding packet_received for that packet.\n- Packets with missing keys or invalid bit values are outside the declared port contract; behavior is unspecified (may be ignored or treated as diagnostics to stderr), but must not corrupt stdout KPI schema.\n\nTermination:\n- The model has no explicit terminal state; it remains passive when idle and continues to process arrivals until the overall simulation horizon stops the run.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Write JSONL event records (one per line) to sys.stdout only, schema exactly {'time': float, 'entity': str, 'event': str, 'payload': dict}, with time in absolute simulation ms (>=0.0) and at least 2 decimals, emitted in nondecreasing simulation-time order as produced by this atomic model. Records produced by Receiver:\n1) delay_start: at the instant Receiver starts processing a packet (before waiting receiver_delay). entity='receiver', event='delay_start', payload={'type':'processing','duration': <float receiver_delay>}.\n2) packet_received: at the instant processing completes (after receiver_delay) for that packet. entity='receiver', event='packet_received', payload={'seq_num': int, 'bit': 0|1}."
+            },
+            {
+              "target": "stderr",
+              "content": "Write any non-KPI diagnostics (optional) to sys.stderr; must not write KPI/event JSONL here."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name."
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None."
+            },
+            {
+              "name": "receiver_delay",
+              "type": "float",
+              "structure": "From parent.receiver_delay (ms). Processing delay per delivered data packet."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "data_in",
+              "type": "dict",
+              "structure": "Delivered data packet from forward channel. Format: {'seq_num': int, 'bit': int} where bit is 0 or 1.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive data packets delivered by the forward DeterministicSubnet after its fate decision and channel_delay. Apply one-in-service + one-slot buffer rule; drop excess arrivals when both busy and buffer occupied."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "ack_out",
+              "type": "dict",
+              "structure": "ACK packet for backward channel. Format: {'bit': int} where bit is 0 or 1 (copied from processed data packet).",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Immediately upon completing processing of a data packet, send an ACK containing the extracted bit to the backward DeterministicSubnet."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      },
+      {
+        "class_name": "DeterministicSubnet",
+        "file_path": "abp_model/devs_project/ABP_D1_libs/DeterministicSubnet.py",
+        "logic_path": "ABP_D1.DeterministicSubnet",
+        "specification": {
+          "function": "DeterministicSubnet is a leaf atomic DEVS model that represents one uni-directional channel instance (either forward or backward) with deterministic loss and fixed latency.\n\nResponsibilities and observable behavior\n- Accept packets on input port pkt_in. The packet is treated as an opaque dict and is forwarded unchanged when not dropped.\n- On every packet arrival (data or ACK), immediately (at the same absolute simulation time as the arrival) update the internal noise state and determine fate:\n  - Maintain internal integer state x_old.\n  - Compute x_new = (17 * x_old + 11) mod 100.\n  - If x_new < 10 => behavior = 'drop' (packet vanishes; no later delivery).\n  - Else => behavior = 'pass' (packet will be delivered).\n  - After fate determination, set x_old := x_new for the next arrival.\n- Emit exactly one stdout JSONL KPI/event record per arrival, at the arrival time (before any channel_delay):\n  - {\"time\": <absolute_time_ms_float>, \"entity\":\"subnet\", \"event\":\"packet_get\", \"payload\": {\"behavior\":\"drop\"|\"pass\", \"channel\": \"forward\"|\"backward\", \"noise_value\": <int x_new>}}\n  - time is the model’s current absolute simulation time in ms, formatted as a float with at least 2 decimals.\n  - channel is the constructor argument identifying this instance direction.\n- If behavior is 'pass', schedule delivery of the same packet dict on output port pkt_out exactly after channel_delay (ms) from the arrival time.\n- If behavior is 'drop', schedule no output for that packet.\n\nSimulation clock, startup, and passivity\n- Time unit is milliseconds; all delays are expressed directly in ms.\n- At simulation start (t=0.0), initialize x_old to the provided seed. The model is otherwise passive and produces no autonomous outputs.\n\nState that must be remembered\n- x_old: current noise state (int), updated on every arrival.\n- For delayed delivery when behavior is 'pass': retain enough information to emit pkt_out after channel_delay. If multiple packets can arrive before earlier passed packets are delivered, the model must retain multiple pending deliveries with their respective due times and payloads (i.e., it must not overwrite an in-flight packet). Deliveries must occur at their scheduled due times.\n\nInput handling semantics and edge cases\n- Multiple packets may arrive in the same simulation time instant; each arrival triggers its own immediate noise update and its own packet_get log record, processed in a deterministic sequence consistent with the simulator’s ordering of simultaneous messages. Each processed arrival advances x_old once.\n- channel_delay is treated as a nonnegative float. If channel_delay == 0.0 and behavior is 'pass', pkt_out is emitted at the same simulation time as arrival (still after logging packet_get at that time).\n- The subnet does not validate packet schema beyond being a dict; it forwards the dict unchanged on pass.\n\nOutput timing and ordering constraints\n- packet_get records are emitted at the instant of arrival, not at delivery time.\n- pkt_out emissions occur exactly at (arrival_time + channel_delay) for each passed packet.\n- The model must emit its stdout records in nondecreasing simulation-time order as produced by this model. (No stdout record is required at delivery time; only packet_get is required.)\n\nTermination\n- The model has no special termination behavior; it simply remains passive when there are no inputs and no pending deliveries. Any optional diagnostics may be written to stderr but must never include KPI/event JSONL.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Write JSONL event records (one per line) to sys.stdout only, schema exactly {'time': float, 'entity': str, 'event': str, 'payload': dict}, with time in absolute simulation ms (>=0.0) and at least 2 decimals, emitted in nondecreasing simulation-time order as produced by this atomic model. Record produced by each subnet instance:\n- packet_get: at the instant a packet arrives to this subnet (before any channel_delay). entity='subnet', event='packet_get', payload={'behavior': 'drop'|'pass', 'channel': <'forward'|'backward'>, 'noise_value': int} where noise_value is x_new used for fate determination and channel identifies the instance direction."
+            },
+            {
+              "target": "stderr",
+              "content": "Write any non-KPI diagnostics (optional) to sys.stderr; must not write KPI/event JSONL here."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name (e.g., 'subnet_forward' or 'subnet_backward')."
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None."
+            },
+            {
+              "name": "channel",
+              "type": "str",
+              "structure": "Explicit scenario constant from parent composition: either 'forward' (Sender->Receiver) or 'backward' (Receiver->Sender). Used only for logging payload.channel."
+            },
+            {
+              "name": "seed",
+              "type": "int",
+              "structure": "From parent.seed. Initial internal noise state x at time 0.0. Both subnet instances must receive exactly the same seed value but maintain independent x thereafter."
+            },
+            {
+              "name": "channel_delay",
+              "type": "float",
+              "structure": "From parent.channel_delay (ms). Fixed delivery delay applied only when behavior is 'pass'."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "pkt_in",
+              "type": "dict",
+              "structure": "Incoming packet to this channel. Untagged union format:\n- data packet: {'seq_num': int, 'bit': int, 'is_retry': bool}\n- ack packet: {'bit': int}\nThe subnet treats the payload as opaque for forwarding; it does not require a 'kind' tag.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive a packet from the upstream endpoint (Sender for forward, Receiver for backward). Immediately compute fate using deterministic noise update; if pass, schedule delivery after channel_delay; if drop, discard."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "pkt_out",
+              "type": "dict",
+              "structure": "Delivered packet to downstream endpoint. Untagged union mirrors pkt_in:\n- delivered data: {'seq_num': int, 'bit': int, 'is_retry': bool}\n- delivered ack: {'bit': int}\nDownstream consumers ignore irrelevant fields (e.g., Receiver ignores is_retry; Sender ignores any seq_num if present).",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "If and only if behavior is 'pass', emit the packet after exactly channel_delay to the downstream endpoint (Receiver for forward, Sender for backward). No output is produced for dropped packets."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_delayed_channel"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Instantiate two runtime children from DeterministicSubnet class: subnet_forward with channel='forward' and subnet_backward with channel='backward'; both receive the exact same seed value from ABP_D1.seed but maintain independent internal noise state thereafter.",
+      "Connect Sender.data_out -> subnet_forward.pkt_in.",
+      "Connect subnet_forward.pkt_out -> Receiver.data_in.",
+      "Connect Receiver.ack_out -> subnet_backward.pkt_in.",
+      "Connect subnet_backward.pkt_out -> Sender.ack_in."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "Sender",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Sender",
+          "file_path": "abp_model/devs_project/ABP_D1_libs/Sender.py",
+          "logic_path": "ABP_D1.Sender",
+          "specification": {
+            "function": "Sender is a leaf atomic DEVS model that autonomously transmits a finite sequence of data packets using stop-and-wait Alternating Bit Protocol (ABP) over an unreliable forward channel, and uses ACKs arriving from an unreliable backward channel to advance. Time is measured in simulation milliseconds where 1.0 time unit = 1 ms; all event timestamps it logs are absolute simulation time.\n\nResponsibilities and observable behavior:\n- Maintain a current packet identified by (seq_num, bit) where seq_num starts at 1 and increments only after a valid ACK; bit alternates 0/1 and flips only when advancing to the next seq_num (first bit is 0).\n- Before every original transmission and every retransmission, perform a preparation delay of duration sender_delay. At the instant preparation begins, emit a stdout JSONL event record:\n  {time: now, entity:'sender', event:'delay_start', payload:{type:'preparation', duration: float(sender_delay)}}.\n- When preparation completes, immediately (at that same simulation time) emit the packet on DEVS output port data_out with payload {'seq_num': int, 'bit': 0|1, 'is_retry': bool}. Also at that instant emit a stdout JSONL event record:\n  {time: now, entity:'sender', event:'packet_sent', payload:{seq_num:int, bit:0|1, is_retry:bool}}.\n- After each packet_sent (original or retry), start (or restart) an ACK-wait timeout of duration timeout. While waiting for the ACK, do not advance to the next seq_num and do not send any other packet except a retransmission triggered by timeout.\n- On each arriving ACK message on input port ack_in with payload {'bit': 0|1}, immediately emit a stdout JSONL event record:\n  {time: now, entity:'sender', event:'ack_received', payload:{ack_bit:0|1, is_valid:bool}} where is_valid is true iff ack_bit equals the Sender’s current control bit at the moment of processing the ACK.\n\nState that must be retained:\n- total_packets (configured at construction): maximum seq_num to send.\n- current_seq_num (int) and current_bit (0|1).\n- Whether the Sender is idle/done vs. actively working on a current packet.\n- Phase for the current packet: one of:\n  1) preparing_to_send (preparation delay running),\n  2) waiting_for_ack (timeout running),\n  3) done (no further events).\n- A flag is_retry_next_send indicating whether the next packet_sent is a retransmission (true after a timeout-triggered retry is scheduled; false for the first send of a new seq_num).\n- Knowledge of any pending retransmission preparation that has been scheduled due to a timeout but has not yet produced packet_sent (needed for late-ACK cancellation).\n\nStartup and autonomous progression:\n- No input is required to start. At simulation time 0.0, if total_packets > 0, the Sender immediately begins preparation for packet (seq_num=1, bit=0) by emitting delay_start and scheduling the preparation completion after sender_delay.\n- If total_packets <= 0, the Sender transitions directly to done at time 0.0 and produces no output.\n\nInput handling (ACKs):\n- ACKs may arrive in any phase except done.\n- If an ACK arrives while preparing_to_send or waiting_for_ack:\n  - Compute is_valid by comparing ack_bit to current_bit.\n  - Always log ack_received with is_valid.\n  - If is_valid is false: ignore it (no state advance, no timer cancellation).\n  - If is_valid is true:\n    - Treat it as acknowledging the current packet, even if it is “late” (i.e., arrives during a timeout-triggered retransmission preparation).\n    - Cancel any pending retransmission preparation for the current packet so that no packet_sent for that canceled retry will be emitted.\n    - Cancel the active timeout for the current packet.\n    - Advance to the next packet: increment current_seq_num by 1 and flip current_bit.\n    - If the new current_seq_num is within 1..total_packets, immediately start preparation for the next packet at the same simulation time (emit delay_start and schedule completion after sender_delay). The next send is an original transmission (is_retry=false).\n    - If the acknowledged packet was the last one (current_seq_num was total_packets), transition to done immediately after processing the ACK; no further delay_start or packet_sent events occur.\n\nTimeout and retransmission behavior:\n- If the timeout expires before a valid ACK is processed for the current packet:\n  - The Sender schedules a retransmission of the same (seq_num, bit).\n  - Retransmission must include the full preparation delay: at the timeout expiry instant, the Sender begins preparation for the retry (emit delay_start with sender_delay) and schedules the retry packet_sent after sender_delay.\n  - Mark is_retry_next_send=true for that scheduled send.\n  - Restart the timeout only when the retry packet is actually sent (at packet_sent time), not at timeout-expiry time.\n\nSame-time ordering edge case (timeout vs ACK at identical simulation time):\n- If a timeout expiry and an ACK arrival occur at the same simulation time for the current packet, the Sender must process the timeout-triggered transition first (i.e., it begins retry preparation and emits delay_start for that retry), and then process the ACK.\n- If that ACK is valid, it must still cancel the newly scheduled retransmission before it is emitted, and then advance as described above.\n\nOutput timing and ordering guarantees:\n- All JSONL event records written by Sender use absolute simulation time in ms as float with at least 2 decimal places.\n- Sender emits its own records in nondecreasing simulation-time order as they occur.\n- For events that occur at the same simulation time within Sender, the semantic order is:\n  1) timeout expiry effects (including emitting delay_start for retry), then\n  2) processing of ACK arrivals (emitting ack_received and possibly starting next delay_start), then\n  3) any packet_sent whose preparation completes at that time, except that a canceled retransmission must not emit packet_sent.\n\nTermination:\n- After a valid ACK for packet seq_num == total_packets is processed, Sender transitions to done and schedules no further internal events and produces no further DEVS outputs or stdout records.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Write JSONL event records (one per line) to sys.stdout only, schema exactly {'time': float, 'entity': str, 'event': str, 'payload': dict}, with time in absolute simulation ms (>=0.0) and at least 2 decimals, emitted in nondecreasing simulation-time order as produced by this atomic model. Records produced by Sender:\n1) delay_start: at the instant Sender starts a preparation delay (before waiting sender_delay). entity='sender', event='delay_start', payload={'type':'preparation','duration': <float sender_delay>}.\n2) packet_sent: at the instant preparation completes and Sender hands the packet to the forward subnet via DEVS output port data_out. entity='sender', event='packet_sent', payload={'seq_num': int, 'bit': 0|1, 'is_retry': bool}.\n3) ack_received: at the instant an ACK is delivered from the backward subnet via DEVS input port ack_in. entity='sender', event='ack_received', payload={'ack_bit': 0|1, 'is_valid': bool}."
+              },
+              {
+                "target": "stderr",
+                "content": "Write any non-KPI diagnostics (optional) to sys.stderr; must not write KPI/event JSONL here."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name."
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None."
+              },
+              {
+                "name": "total_packets",
+                "type": "int",
+                "structure": "From parent.total_packets. Total packets to send (seq_num 1..total_packets)."
+              },
+              {
+                "name": "timeout",
+                "type": "float",
+                "structure": "From parent.timeout (ms). Sender timeout duration for ACK wait."
+              },
+              {
+                "name": "sender_delay",
+                "type": "float",
+                "structure": "From parent.sender_delay (ms). Preparation delay before each send/retry."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "ack_in",
+                "type": "dict",
+                "structure": "Delivered ACK from backward channel. Format: {'bit': int} where bit is 0 or 1.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive ACK messages delivered by the backward DeterministicSubnet after its fate decision and channel_delay. On each arrival, log ack_received with is_valid computed by comparing ack bit to current control bit."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "data_out",
+                "type": "dict",
+                "structure": "Data packet for forward channel. Format: {'seq_num': int, 'bit': int, 'is_retry': bool} where bit is 0 or 1 and seq_num starts at 1.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send a data packet to the forward DeterministicSubnet when preparation delay completes. No startup message is sent at t=0.0; autonomous behavior is internal scheduling of the first preparation delay."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_timeout_feedback_protocol"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Receiver",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Receiver",
+          "file_path": "abp_model/devs_project/ABP_D1_libs/Receiver.py",
+          "logic_path": "ABP_D1.Receiver",
+          "specification": {
+            "function": "Receiver is a leaf DEVS atomic model that implements the ABP receiver-side behavior for delivered data packets, including a fixed processing delay, a one-slot waiting buffer, overflow drop, required JSONL logging to stdout, and ACK generation to be sent to the backward DeterministicSubnet.\n\nSimulation time and units:\n- The model’s notion of time is the DEVS simulation clock in milliseconds, with absolute time starting at 0.0.\n- All emitted log records use the model’s current absolute simulation time (float, at least 2 decimals).\n\nState (must be remembered across events):\n- receiver_delay (float): fixed processing duration per packet.\n- in_service (optional dict): the packet currently being processed, or None when idle. Packet format: {'seq_num': int, 'bit': 0|1}.\n- buffer_slot (optional dict): a single waiting packet held while busy, or None when empty.\n- phase/busy flag and the scheduled completion time for the in-service packet (i.e., whether there is an active internal completion event pending).\n\nStartup behavior:\n- At time 0.0 the model is idle: no in-service packet, buffer empty, and no internal event scheduled.\n- The model emits no startup messages and no startup log records.\n\nInput handling (data_in):\n- When a data packet arrives on data_in at time t:\n  1) If the model is idle (no in-service packet):\n     - The arriving packet becomes in_service immediately.\n     - The model immediately emits a stdout JSONL record at time t:\n       {'time': t, 'entity': 'receiver', 'event': 'delay_start', 'payload': {'type': 'processing', 'duration': receiver_delay}}\n       This record is emitted at the start of processing (not deferred).\n     - The model schedules completion exactly receiver_delay ms later (at time t + receiver_delay). If receiver_delay is 0.0, completion is scheduled for the same simulation time (zero-delay internal event).\n  2) If the model is busy (an in-service packet exists) and the buffer_slot is empty:\n     - Store the arriving packet into buffer_slot.\n     - Do not emit any log record and do not send any ACK yet.\n  3) If the model is busy and the buffer_slot is already occupied:\n     - Drop the arriving packet (discard it).\n     - Do not emit any log record and do not send any ACK for the dropped packet.\n\nProcessing completion (internal event):\n- When the processing delay for the current in_service packet completes at time t:\n  1) Emit a stdout JSONL record at time t:\n     {'time': t, 'entity': 'receiver', 'event': 'packet_received', 'payload': {'seq_num': <in_service.seq_num>, 'bit': <in_service.bit>}}\n  2) Immediately (at the same simulation time t) emit an ACK on output port ack_out with payload:\n     {'bit': <in_service.bit>}\n     The ACK is generated only for packets that reach completion (i.e., not for dropped packets).\n  3) Service advancement / buffer rule:\n     - If buffer_slot is not None, it is promoted to become the new in_service immediately after finishing the prior one (still at time t), buffer_slot is cleared, and processing for the promoted packet starts immediately:\n       - Emit the receiver delay_start record at time t (same time as the prior packet_received/ack_out):\n         {'time': t, 'entity': 'receiver', 'event': 'delay_start', 'payload': {'type': 'processing', 'duration': receiver_delay}}\n       - Schedule the next completion at time t + receiver_delay (or same-time if receiver_delay==0.0).\n     - If buffer_slot is None, the model becomes idle with no internal event scheduled.\n\nSimultaneous events and ordering constraints:\n- If an internal completion and one or more data_in arrivals occur at the same simulation time, the model must preserve the one-in-service + one-slot buffer semantics without producing out-of-time-order logs:\n  - The completion at time t produces packet_received and ack_out for the packet that was in_service leading into time t.\n  - Then the model may start processing a buffered packet (if any) at time t, producing delay_start at time t.\n  - Arrivals at time t are accepted into the (possibly freed) buffer_slot according to the same rules (idle/busy/buffer-full). The net effect must be equivalent to: complete current service at t, possibly start next from buffer at t, and allow at most one waiting packet after all time-t transitions.\n- All stdout records produced by this model must be emitted in nondecreasing time order. When multiple records share the same time t, they may be printed in the causal order they are produced by the above rules (e.g., packet_received then delay_start for the next packet).\n\nOutput behavior (ack_out):\n- ack_out is produced only at processing completion instants.\n- ACK payload always contains only {'bit': 0|1} copied from the processed packet.\n\nEdge cases:\n- receiver_delay may be 0.0: delay_start and packet_received (and ack_out) can occur at the same simulation time; the model must still emit delay_start before the corresponding packet_received for that packet.\n- Packets with missing keys or invalid bit values are outside the declared port contract; behavior is unspecified (may be ignored or treated as diagnostics to stderr), but must not corrupt stdout KPI schema.\n\nTermination:\n- The model has no explicit terminal state; it remains passive when idle and continues to process arrivals until the overall simulation horizon stops the run.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Write JSONL event records (one per line) to sys.stdout only, schema exactly {'time': float, 'entity': str, 'event': str, 'payload': dict}, with time in absolute simulation ms (>=0.0) and at least 2 decimals, emitted in nondecreasing simulation-time order as produced by this atomic model. Records produced by Receiver:\n1) delay_start: at the instant Receiver starts processing a packet (before waiting receiver_delay). entity='receiver', event='delay_start', payload={'type':'processing','duration': <float receiver_delay>}.\n2) packet_received: at the instant processing completes (after receiver_delay) for that packet. entity='receiver', event='packet_received', payload={'seq_num': int, 'bit': 0|1}."
+              },
+              {
+                "target": "stderr",
+                "content": "Write any non-KPI diagnostics (optional) to sys.stderr; must not write KPI/event JSONL here."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name."
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None."
+              },
+              {
+                "name": "receiver_delay",
+                "type": "float",
+                "structure": "From parent.receiver_delay (ms). Processing delay per delivered data packet."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "data_in",
+                "type": "dict",
+                "structure": "Delivered data packet from forward channel. Format: {'seq_num': int, 'bit': int} where bit is 0 or 1.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive data packets delivered by the forward DeterministicSubnet after its fate decision and channel_delay. Apply one-in-service + one-slot buffer rule; drop excess arrivals when both busy and buffer occupied."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "ack_out",
+                "type": "dict",
+                "structure": "ACK packet for backward channel. Format: {'bit': int} where bit is 0 or 1 (copied from processed data packet).",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Immediately upon completing processing of a data packet, send an ACK containing the extracted bit to the backward DeterministicSubnet."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "DeterministicSubnet",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "DeterministicSubnet",
+          "file_path": "abp_model/devs_project/ABP_D1_libs/DeterministicSubnet.py",
+          "logic_path": "ABP_D1.DeterministicSubnet",
+          "specification": {
+            "function": "DeterministicSubnet is a leaf atomic DEVS model that represents one uni-directional channel instance (either forward or backward) with deterministic loss and fixed latency.\n\nResponsibilities and observable behavior\n- Accept packets on input port pkt_in. The packet is treated as an opaque dict and is forwarded unchanged when not dropped.\n- On every packet arrival (data or ACK), immediately (at the same absolute simulation time as the arrival) update the internal noise state and determine fate:\n  - Maintain internal integer state x_old.\n  - Compute x_new = (17 * x_old + 11) mod 100.\n  - If x_new < 10 => behavior = 'drop' (packet vanishes; no later delivery).\n  - Else => behavior = 'pass' (packet will be delivered).\n  - After fate determination, set x_old := x_new for the next arrival.\n- Emit exactly one stdout JSONL KPI/event record per arrival, at the arrival time (before any channel_delay):\n  - {\"time\": <absolute_time_ms_float>, \"entity\":\"subnet\", \"event\":\"packet_get\", \"payload\": {\"behavior\":\"drop\"|\"pass\", \"channel\": \"forward\"|\"backward\", \"noise_value\": <int x_new>}}\n  - time is the model’s current absolute simulation time in ms, formatted as a float with at least 2 decimals.\n  - channel is the constructor argument identifying this instance direction.\n- If behavior is 'pass', schedule delivery of the same packet dict on output port pkt_out exactly after channel_delay (ms) from the arrival time.\n- If behavior is 'drop', schedule no output for that packet.\n\nSimulation clock, startup, and passivity\n- Time unit is milliseconds; all delays are expressed directly in ms.\n- At simulation start (t=0.0), initialize x_old to the provided seed. The model is otherwise passive and produces no autonomous outputs.\n\nState that must be remembered\n- x_old: current noise state (int), updated on every arrival.\n- For delayed delivery when behavior is 'pass': retain enough information to emit pkt_out after channel_delay. If multiple packets can arrive before earlier passed packets are delivered, the model must retain multiple pending deliveries with their respective due times and payloads (i.e., it must not overwrite an in-flight packet). Deliveries must occur at their scheduled due times.\n\nInput handling semantics and edge cases\n- Multiple packets may arrive in the same simulation time instant; each arrival triggers its own immediate noise update and its own packet_get log record, processed in a deterministic sequence consistent with the simulator’s ordering of simultaneous messages. Each processed arrival advances x_old once.\n- channel_delay is treated as a nonnegative float. If channel_delay == 0.0 and behavior is 'pass', pkt_out is emitted at the same simulation time as arrival (still after logging packet_get at that time).\n- The subnet does not validate packet schema beyond being a dict; it forwards the dict unchanged on pass.\n\nOutput timing and ordering constraints\n- packet_get records are emitted at the instant of arrival, not at delivery time.\n- pkt_out emissions occur exactly at (arrival_time + channel_delay) for each passed packet.\n- The model must emit its stdout records in nondecreasing simulation-time order as produced by this model. (No stdout record is required at delivery time; only packet_get is required.)\n\nTermination\n- The model has no special termination behavior; it simply remains passive when there are no inputs and no pending deliveries. Any optional diagnostics may be written to stderr but must never include KPI/event JSONL.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Write JSONL event records (one per line) to sys.stdout only, schema exactly {'time': float, 'entity': str, 'event': str, 'payload': dict}, with time in absolute simulation ms (>=0.0) and at least 2 decimals, emitted in nondecreasing simulation-time order as produced by this atomic model. Record produced by each subnet instance:\n- packet_get: at the instant a packet arrives to this subnet (before any channel_delay). entity='subnet', event='packet_get', payload={'behavior': 'drop'|'pass', 'channel': <'forward'|'backward'>, 'noise_value': int} where noise_value is x_new used for fate determination and channel identifies the instance direction."
+              },
+              {
+                "target": "stderr",
+                "content": "Write any non-KPI diagnostics (optional) to sys.stderr; must not write KPI/event JSONL here."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name (e.g., 'subnet_forward' or 'subnet_backward')."
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None."
+              },
+              {
+                "name": "channel",
+                "type": "str",
+                "structure": "Explicit scenario constant from parent composition: either 'forward' (Sender->Receiver) or 'backward' (Receiver->Sender). Used only for logging payload.channel."
+              },
+              {
+                "name": "seed",
+                "type": "int",
+                "structure": "From parent.seed. Initial internal noise state x at time 0.0. Both subnet instances must receive exactly the same seed value but maintain independent x thereafter."
+              },
+              {
+                "name": "channel_delay",
+                "type": "float",
+                "structure": "From parent.channel_delay (ms). Fixed delivery delay applied only when behavior is 'pass'."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "pkt_in",
+                "type": "dict",
+                "structure": "Incoming packet to this channel. Untagged union format:\n- data packet: {'seq_num': int, 'bit': int, 'is_retry': bool}\n- ack packet: {'bit': int}\nThe subnet treats the payload as opaque for forwarding; it does not require a 'kind' tag.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive a packet from the upstream endpoint (Sender for forward, Receiver for backward). Immediately compute fate using deterministic noise update; if pass, schedule delivery after channel_delay; if drop, discard."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "pkt_out",
+                "type": "dict",
+                "structure": "Delivered packet to downstream endpoint. Untagged union mirrors pkt_in:\n- delivered data: {'seq_num': int, 'bit': int, 'is_retry': bool}\n- delivered ack: {'bit': int}\nDownstream consumers ignore irrelevant fields (e.g., Receiver ignores is_retry; Sender ignores any seq_num if present).",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "If and only if behavior is 'pass', emit the packet after exactly channel_delay to the downstream endpoint (Receiver for forward, Sender for backward). No output is produced for dropped packets."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_delayed_channel"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

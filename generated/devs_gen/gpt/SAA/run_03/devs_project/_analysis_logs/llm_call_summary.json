@@ -75,8 +75,7 @@
         "prompt_tokens": 2098,
         "completion_tokens": 1576,
         "total_tokens": 3674
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 2,
@@ -95,8 +94,7 @@
         "prompt_tokens": 6259,
         "completion_tokens": 693,
         "total_tokens": 6952
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 3,
@@ -115,8 +113,7 @@
         "prompt_tokens": 10249,
         "completion_tokens": 4336,
         "total_tokens": 14585
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 4,
@@ -135,8 +132,7 @@
         "prompt_tokens": 9459,
         "completion_tokens": 5383,
         "total_tokens": 14842
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 5,
@@ -155,8 +151,7 @@
         "prompt_tokens": 11454,
         "completion_tokens": 808,
         "total_tokens": 12262
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 6,
@@ -175,8 +170,7 @@
         "prompt_tokens": 12186,
         "completion_tokens": 1345,
         "total_tokens": 13531
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 7,
@@ -195,8 +189,7 @@
         "prompt_tokens": 11937,
         "completion_tokens": 944,
         "total_tokens": 12881
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 8,
@@ -215,8 +208,7 @@
         "prompt_tokens": 11790,
         "completion_tokens": 926,
         "total_tokens": 12716
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 9,
@@ -235,8 +227,7 @@
         "prompt_tokens": 11744,
         "completion_tokens": 1449,
         "total_tokens": 13193
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 10,
@@ -255,8 +246,7 @@
         "prompt_tokens": 10305,
         "completion_tokens": 1144,
         "total_tokens": 11449
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 11,
@@ -275,8 +265,7 @@
         "prompt_tokens": 10966,
         "completion_tokens": 1257,
         "total_tokens": 12223
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 12,
@@ -295,8 +284,7 @@
         "prompt_tokens": 10477,
         "completion_tokens": 797,
         "total_tokens": 11274
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 13,
@@ -315,8 +303,7 @@
         "prompt_tokens": 10350,
         "completion_tokens": 852,
         "total_tokens": 11202
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 14,
@@ -335,8 +322,7 @@
         "prompt_tokens": 11063,
         "completion_tokens": 1066,
         "total_tokens": 12129
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 15,
@@ -355,8 +341,7 @@
         "prompt_tokens": 11917,
         "completion_tokens": 684,
         "total_tokens": 12601
-      },
-      "error": ""
+      }
     },
     {
       "call_id": 16,
@@ -375,8 +360,7 @@
         "prompt_tokens": 3881,
         "completion_tokens": 498,
         "total_tokens": 4379
-      },
-      "error": ""
+      }
     }
   ]
 }

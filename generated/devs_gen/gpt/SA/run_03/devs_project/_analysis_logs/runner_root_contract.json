@@ -1,0 +1,67 @@
+{
+  "StrategicAirlift_D0": {
+    "class_name": "StrategicAirlift_D0",
+    "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0.py",
+    "logic_path": "StrategicAirlift_D0",
+    "specification": {
+      "function": "Top-level coupled DEVS model for the strategic airlift scenario: instantiates the Facility pallet source, LoadingQueue with deadline-based expiration, FleetCoordinator dispatcher, a runtime-sized family of Aircraft, and the Destination sink; wires DEVS message flows for pallet arrival, coordinator/queue claim handshake, aircraft availability reporting, aircraft assignment broadcast (tagged by aircraft_id), and delivery completion. The coupled wrapper itself performs no active state transitions and no OS I/O.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "structure": "Total simulation duration in seconds; propagated to Facility so it stops generating pallets when t >= duration (no pallet at exactly t==duration). Source: CLI arg --duration, default 10000.0."
+        },
+        {
+          "name": "num_aircraft",
+          "type": "int",
+          "structure": "Number of Aircraft instances to create (>=1). Source: CLI arg --num_aircraft, default 2."
+        },
+        {
+          "name": "pallet_interval",
+          "type": "float",
+          "structure": "Inter-arrival time between generated pallets in seconds. Source: CLI arg --pallet_interval, default 25.0."
+        },
+        {
+          "name": "pallet_expiration_time",
+          "type": "float",
+          "structure": "Relative expiration window (seconds) applied while pallet remains in LoadingQueue. Source: CLI arg --pallet_expiration_time, default 150.0."
+        },
+        {
+          "name": "flight_time",
+          "type": "float",
+          "structure": "Aircraft flight-to-destination duration in seconds. Source: CLI arg --flight_time, default 30.0."
+        },
+        {
+          "name": "unload_time",
+          "type": "float",
+          "structure": "Aircraft unload duration at destination in seconds; delivery occurs at unload completion. Source: CLI arg --unload_time, default 2.0."
+        },
+        {
+          "name": "return_time",
+          "type": "float",
+          "structure": "Aircraft return-to-facility duration in seconds. Source: CLI arg --return_time, default 30.0."
+        },
+        {
+          "name": "maintenance_time",
+          "type": "float",
+          "structure": "Aircraft maintenance duration in seconds after return. Source: CLI arg --maintenance_time, default 10.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

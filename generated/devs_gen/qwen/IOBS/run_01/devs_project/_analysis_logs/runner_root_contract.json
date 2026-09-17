@@ -1,0 +1,32 @@
+{
+  "IOBS_D1": {
+    "class_name": "IOBS_D1",
+    "file_path": "iobs_model/devs_project/IOBS_D1.py",
+    "logic_path": "IOBS_D1",
+    "specification": {
+      "function": "Orchestrates the flow of authentication and transaction requests through the processing pipeline.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in seconds. Default: 1000000.0"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

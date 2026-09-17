@@ -1,0 +1,30 @@
+[
+  {
+    "name": "SEIRD_D1",
+    "description": "Top-level coupled model that instantiates and contains the atomic simulation process.",
+    "children_names": [
+      "SeirdProcess"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006"
+    ]
+  },
+  {
+    "name": "SeirdProcess",
+    "description": "Atomic model that implements the SEIRD compartmental logic, updates state at fixed intervals, and writes the final state record to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006"
+    ]
+  }
+]

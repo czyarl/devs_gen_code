@@ -1,0 +1,124 @@
+[
+  {
+    "name": "Barbershop_D1",
+    "description": "Top-level coupled DEVS model for the barbershop. Routes scheduled arrivals from the stdin-driven source through Reception -> Checkhair -> Cuthair and preserves same-time ordering via DEVS semantics.",
+    "children_names": [
+      "ScheduleSource",
+      "Reception",
+      "Checkhair",
+      "Cuthair"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026"
+    ]
+  },
+  {
+    "name": "ScheduleSource",
+    "description": "Atomic model and the only component that directly reads ALL stdin lines before simulation start, parses `HH:MM:SS:mm newcust` into absolute-second times, and sends `newcust` arrivals to Reception at the scheduled simulation times.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R011",
+      "R024"
+    ]
+  },
+  {
+    "name": "Reception",
+    "description": "Atomic reception desk with an internal FIFO queue of capacity 8; accepts `newcust` arrivals from ScheduleSource, performs 5s check-in per customer, sends `newcust` to Checkhair when it is available, and writes its own required state/message JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R006",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R019",
+      "R022"
+    ]
+  },
+  {
+    "name": "Checkhair",
+    "description": "Atomic hair-inspection coordinator; when available it accepts `newcust` from Reception, holds 7s, sends `newcust` to Cuthair, waits for `done` from Cuthair, then sends `done` to Reception and writes its required state/message JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R006",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026"
+    ]
+  },
+  {
+    "name": "Cuthair",
+    "description": "Atomic cutting chair; accepts `newcust` from Checkhair, holds 20s, sends `done` back to Checkhair, maintains the cumulative `total customer done` counter, and writes its required state/message JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R006",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R020"
+    ]
+  }
+]

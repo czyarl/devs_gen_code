@@ -1,0 +1,27 @@
+{
+  "OTrain": {
+    "class_name": "OTrain",
+    "file_path": "otrain_model/devs_project/OTrain.py",
+    "logic_path": "OTrain",
+    "specification": {
+      "function": "Root coupled model for the O-Train simulation. Instantiates one Train atomic model and five Station atomic models. Initializes random seeds using system time. Routes train arrival messages from Train to specific Station instances, routes passenger data from Station queues to Train for boarding, and ensures passenger generation and alighting processes are handled internally by the respective atomic models. No direct OS interaction occurs at this level; all stdout/stderr operations are delegated to leaf atomic models.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

@@ -1,0 +1,159 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "House_Heating_D1",
+      "model_type": "coupled",
+      "function": "Coordinates the simulation of the house heating system by routing outdoor temperature data from the schedule source to the room model. It does not perform any physics or IO itself.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulate_time",
+          "type": "float",
+          "structure": "Total simulation duration in seconds, passed from the runner."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "OutdoorTempSource",
+        "model_type": "atomic",
+        "function": "Reads the timestamped outdoor temperature schedule from stdin once at initialization. At each integer time from 1 through int(simulate_time), it determines the effective outdoor temperature based on the greatest timestamp <= current time (defaulting to 25.0 if none exists) and sends this value to the RoomModel.",
+        "external_io": [
+          {
+            "target": "stdin",
+            "content": "At initialization, read all non-empty lines from stdin. Each line contains a timestamp in 'HH:MM:SS' format followed by one numeric outdoor temperature. Parse and store these readings."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "simulate_time",
+            "type": "float",
+            "structure": "Total simulation duration in seconds, used to determine the last time step to generate output."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "outdoor_temp_out",
+            "type": "float",
+            "structure": "The scheduled outdoor temperature for the current simulation second.",
+            "protocol": {
+              "initial_signal": "at t=1",
+              "description": "Send one float value at each integer time t from 1 to int(simulate_time)."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R004",
+          "R018",
+          "R019",
+          "R020",
+          "R033"
+        ]
+      },
+      {
+        "class_name": "RoomModel",
+        "model_type": "atomic",
+        "function": "Receives the outdoor temperature for the current second. Calculates the new room temperature based on the previous state, heat loss (10% of gap to effective outdoor temp), and heater gain (0.5 if previous control signal was 1, else 0.0). Updates the control signal based on the new room temperature (1 if < 24.9, else 0). Writes the observation JSONL record to stdout.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "For each integer time t from 1 to int(simulate_time), write exactly one JSONL object to stdout containing time_sec, room_temp_c, heat_loss_temp_c, control_signal, and heater_output_c."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "target_temp",
+            "type": "float",
+            "structure": "Target temperature for the controller (24.9 degrees Celsius)."
+          },
+          {
+            "name": "heater_gain_rate",
+            "type": "float",
+            "structure": "Temperature added by heater when active (0.5 degrees Celsius)."
+          },
+          {
+            "name": "heat_loss_rate",
+            "type": "float",
+            "structure": "Percentage of temperature gap lost to outdoors (0.1)."
+          },
+          {
+            "name": "initial_room_temp",
+            "type": "float",
+            "structure": "Initial room temperature at time 0 (25.0 degrees Celsius)."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "outdoor_temp_in",
+            "type": "float",
+            "structure": "The scheduled outdoor temperature for the current simulation second.",
+            "protocol": {
+              "initial_signal": "at t=1",
+              "description": "Receive one float value from OutdoorTempSource at every observation time."
+            }
+          }
+        ],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R011",
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R017",
+          "R021",
+          "R022",
+          "R023",
+          "R024",
+          "R025",
+          "R026",
+          "R027",
+          "R028",
+          "R029",
+          "R030",
+          "R034",
+          "R035",
+          "R036",
+          "R037",
+          "R038"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect OutdoorTempSource.outdoor_temp_out to RoomModel.outdoor_temp_in."
+    ]
+  }
+]

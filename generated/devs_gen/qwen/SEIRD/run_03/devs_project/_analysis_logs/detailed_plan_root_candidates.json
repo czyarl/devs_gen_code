@@ -1,0 +1,161 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "SEIRD_D1",
+      "model_type": "coupled",
+      "function": "Top-level coupled model containing the complete SEIRD epidemic simulation process. Accepts command-line arguments for configuration and orchestrates the SEIRDModel atomic model to perform the simulation.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Name of the test case being run. Required."
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "Mortality rate as percentage (0-100). Default: 10.0"
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "Average days a person stays infectious. Default: 14.0"
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "Time step for numerical integration in days. Default: 0.1"
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "Average days from exposure to becoming infectious. Default: 5.0"
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "Total population size. An interger >= 0. Default: 1000"
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "Initial number of infected individuals. Default: 10"
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "Transmission rate (β) per day. Default: 2.5"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in days. Default: 10.0"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "SEIRDModel",
+        "model_type": "atomic",
+        "function": "Implement the SEIRD compartmental model logic, advance the state according to discrete-time ODEs, and write the final state record to stdout.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "At the end of simulation, write exactly one JSON object to stdout. Format: {\"time\": float, \"susceptible\": float, \"exposed\": float, \"infective\": float, \"recovered\": float, \"deceased\": float}. Values come from this model's final internal state."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "mortality",
+            "type": "float",
+            "structure": "Mortality rate as percentage (0-100). Required."
+          },
+          {
+            "name": "infectivity_period",
+            "type": "float",
+            "structure": "Average days a person stays infectious. Required."
+          },
+          {
+            "name": "dt",
+            "type": "float",
+            "structure": "Time step for numerical integration in days. Required."
+          },
+          {
+            "name": "incubation_period",
+            "type": "float",
+            "structure": "Average days from exposure to becoming infectious. Required."
+          },
+          {
+            "name": "total_population",
+            "type": "int",
+            "structure": "Total population size. Required."
+          },
+          {
+            "name": "initial_infective",
+            "type": "int",
+            "structure": "Initial number of infected individuals. Required."
+          },
+          {
+            "name": "transmission_rate",
+            "type": "float",
+            "structure": "Transmission rate (β) per day. Required."
+          },
+          {
+            "name": "simulation_time",
+            "type": "float",
+            "structure": "Total simulation time in days. Required."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R011",
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R019",
+          "R020",
+          "R021",
+          "R022",
+          "R023",
+          "R024",
+          "R025",
+          "R026",
+          "R027",
+          "R028",
+          "R029",
+          "R030",
+          "R033",
+          "R034",
+          "R035"
+        ]
+      }
+    ],
+    "coupling_rules": []
+  }
+]

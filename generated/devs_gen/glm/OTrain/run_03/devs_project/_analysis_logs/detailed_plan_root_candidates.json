@@ -1,0 +1,107 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "OTrain",
+      "model_type": "coupled",
+      "function": "Root coupled model for the O-Train simulation. It encapsulates the entire TrainSystem logic, which manages train movement, passenger generation, station queues, and train alighting. It acts as a container for the single atomic child `TrainSystem` and does not perform any I/O or state transitions itself.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "TrainSystem",
+        "model_type": "atomic",
+        "function": "Orchestrates the entire O-Train simulation logic internally. It manages the train's route and timing, generates passengers at stations, handles station boarding queues, and manages passenger alighting from the train. It writes all required simulation events (passenger_generated, train_arrival, passenger_boarding, passenger_exiting) to stdout as JSONL records. No external DEVS ports are needed as this model encapsulates the full scenario logic.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Write JSONL records for all required events in non-decreasing simulation time order. Events include: passenger_generated (R048), train_arrival (R050), passenger_boarding (R052), passenger_exiting (R054). Each record must contain fields: time (float), event (string), entity_type (string), station_id (int), station (string), payload (object)."
+          },
+          {
+            "target": "stderr",
+            "content": "Print debug, progress, or warning information."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R001",
+          "R004",
+          "R005",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R019",
+          "R020",
+          "R021",
+          "R022",
+          "R023",
+          "R024",
+          "R025",
+          "R026",
+          "R027",
+          "R028",
+          "R029",
+          "R030",
+          "R031",
+          "R032",
+          "R033",
+          "R034",
+          "R035",
+          "R036",
+          "R037",
+          "R038",
+          "R039",
+          "R041",
+          "R042",
+          "R043",
+          "R044",
+          "R045",
+          "R046",
+          "R047",
+          "R048",
+          "R049",
+          "R050",
+          "R051",
+          "R052",
+          "R053",
+          "R054",
+          "R055"
+        ]
+      }
+    ],
+    "coupling_rules": []
+  }
+]

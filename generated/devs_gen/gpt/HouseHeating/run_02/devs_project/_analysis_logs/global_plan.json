@@ -1,0 +1,68 @@
+[
+  {
+    "name": "House_Heating_D1",
+    "description": "Top-level coupled DEVS model for the house-heating scenario. Routes outdoor-temperature schedule updates to the heating process and contains the complete simulation required by the CLI duration.",
+    "children_names": [
+      "OutdoorTempScheduleSource",
+      "HouseHeatingProcess"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020"
+    ]
+  },
+  {
+    "name": "OutdoorTempScheduleSource",
+    "description": "Atomic model and the only component that directly reads the timestamped outdoor-temperature schedule from sys.stdin, parses HH:MM:SS lines, and sends schedule updates (time_sec, outdoor_temp_c) to HouseHeatingProcess for lookup by greatest timestamp <= t.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R006",
+      "R007",
+      "R008"
+    ]
+  },
+  {
+    "name": "HouseHeatingProcess",
+    "description": "Atomic model holding the full room/heater/controller state; advances deterministically once per integer simulation second using the latest received outdoor schedule (with no-heat-gain cap), computes heat_loss_temp_c, delayed heater_output_c, updates room_temp_c and next control_signal, and writes one JSONL observation record per second to stdout (debug to stderr if needed).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R005",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020"
+    ]
+  }
+]

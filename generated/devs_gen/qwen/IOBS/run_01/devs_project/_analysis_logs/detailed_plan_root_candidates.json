@@ -1,0 +1,326 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "IOBS_D1",
+      "model_type": "coupled",
+      "function": "Orchestrates the flow of authentication and transaction requests through the processing pipeline.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in seconds. Default: 1000000.0"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "InputReader1",
+        "model_type": "atomic",
+        "function": "Reads timestamped requests from stdin, parses them, and schedules each to AAM at the specified time. Emits a start event at t=0 and each parsed request as an input event.",
+        "external_io": [
+          {
+            "target": "stdin",
+            "content": "Read from stdin line-by-line. Each line contains a timestamped request in format: HH:MM:SS:mmm valid invalid. Parse each line into a request and schedule it to AAM at the specified time. At t=0, write one JSONL record. Format: {\"time\": 0.0, \"model\": \"input_reader1\", \"event\": \"start\", \"data\": {}}."
+          },
+          {
+            "target": "stdout",
+            "content": "Write each parsed request to stdout as a JSONL record. Format: {\"time\": <float>, \"model\": \"input_reader1\", \"event\": \"input\", \"data\": {\"valid\": 1, \"invalid\": <0|1>}}."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "input",
+            "type": "dict",
+            "structure": "{\"valid\": 1, \"invalid\": <0|1>}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send parsed input request to AAM1 at the scheduled time."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R003",
+          "R012",
+          "R013",
+          "R014",
+          "R016",
+          "R017",
+          "R028",
+          "R029",
+          "R039",
+          "R040"
+        ]
+      },
+      {
+        "class_name": "AAM1",
+        "model_type": "atomic",
+        "function": "Receives login requests from InputReader1. If valid=1 and invalid=0, forwards to ANV. If valid=1 and invalid=1, emits a logout event and does not forward further.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "input",
+            "type": "dict",
+            "structure": "{\"valid\": 1, \"invalid\": <0|1>}",
+            "protocol": {
+              "initial_signal": "at t=0 from InputReader1",
+              "description": "Receive input request from InputReader1."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "account_generated",
+            "type": "dict",
+            "structure": "{}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Forward valid login to ANV."
+            }
+          },
+          {
+            "name": "logout",
+            "type": "dict",
+            "structure": "{}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Emit when invalid login is processed."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R018",
+          "R019",
+          "R029",
+          "R030",
+          "R041"
+        ]
+      },
+      {
+        "class_name": "ANV1",
+        "model_type": "atomic",
+        "function": "Verifies account numbers from AAM. Performs a 50% random check. Passes verified accounts to PV; fails end processing.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "account_generated",
+            "type": "dict",
+            "structure": "{}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive account from AAM1."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "verification",
+            "type": "dict",
+            "structure": "{\"pass\": <0|1>, \"fail\": <0|1>}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send verification result to PV1."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R020",
+          "R030",
+          "R031",
+          "R042"
+        ]
+      },
+      {
+        "class_name": "PV1",
+        "model_type": "atomic",
+        "function": "Performs password verification with a 50% success chance per attempt. Keeps trying until success, then forwards to BPM.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "verification",
+            "type": "dict",
+            "structure": "{\"pass\": <0|1>, \"fail\": <0|1>}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive verification from ANV1."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "verification",
+            "type": "dict",
+            "structure": "{\"success\": 1, \"attempts\": <positive int>}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send password verification result to BPM1."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R021",
+          "R032"
+        ]
+      },
+      {
+        "class_name": "BPM1",
+        "model_type": "atomic",
+        "function": "Generates random bill amounts between 0 and 40, constrained by account balance. Forwards the bill amount to TPM.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "verification",
+            "type": "dict",
+            "structure": "{\"success\": 1, \"attempts\": <positive int>}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive successful password verification from PV1."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "bill",
+            "type": "dict",
+            "structure": "{\"amount\": <int from 0 to 40>}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send generated bill amount to TPM1."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R022",
+          "R032",
+          "R033",
+          "R044"
+        ]
+      },
+      {
+        "class_name": "TPM1",
+        "model_type": "atomic",
+        "function": "Processes transactions by deducting bill amounts from the account balance and tracking transaction counts. Writes final balance and count to stdout.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Write final state update to stdout. Format: {\"time\": <float>, \"model\": \"TPM1\", \"event\": \"transaction\", \"data\": {\"remaining\": <int>, \"count\": <positive int>}}."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "initial_balance",
+            "type": "int",
+            "structure": "Initial account balance. Default: 3000"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "bill",
+            "type": "dict",
+            "structure": "{\"amount\": <int from 0 to 40>}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive bill amount from BPM1."
+            }
+          }
+        ],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R023",
+          "R033",
+          "R034",
+          "R045"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect InputReader1.input to AAM1.input.",
+      "Connect AAM1.account_generated to ANV1.account_generated.",
+      "Connect ANV1.verification to PV1.verification.",
+      "Connect PV1.verification to BPM1.verification.",
+      "Connect BPM1.bill to TPM1.bill."
+    ]
+  }
+]

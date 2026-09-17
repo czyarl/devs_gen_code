@@ -1,0 +1,72 @@
+[
+  {
+    "name": "Barbershop_D1",
+    "description": "Coupled root. Routes customers through the barbershop workflow and writes event records to stdout.",
+    "children_names": [
+      "ReceptionDesk",
+      "HairInspectionPhase",
+      "HairCuttingPhase"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021"
+    ]
+  },
+  {
+    "name": "ReceptionDesk",
+    "description": "Atomic model. Manages the waiting area, processes customers, and sends them to the Hair Inspection Phase. Reads customer arrival schedule from stdin.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R006",
+      "R007",
+      "R008",
+      "R016",
+      "R017",
+      "R018",
+      "R021"
+    ]
+  },
+  {
+    "name": "HairInspectionPhase",
+    "description": "Atomic model. Coordinates with the Reception Desk, performs hair inspection, and sends customers to the Hair Cutting Phase.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R006",
+      "R009",
+      "R019",
+      "R021",
+      "R018",
+      "R020"
+    ]
+  },
+  {
+    "name": "HairCuttingPhase",
+    "description": "Atomic model. Performs hair cutting and sends completion signals back to the Hair Inspection Phase.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R006",
+      "R010",
+      "R020",
+      "R019"
+    ]
+  }
+]

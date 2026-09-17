@@ -1,0 +1,137 @@
+[
+  {
+    "class_name": "SeirdEpidemicModel",
+    "file_path": "seird_model/devs_project/SEIRD_D1_libs/SeirdEpidemicModel.py",
+    "logic_path": "SEIRD_D1.SeirdEpidemicModel",
+    "specification": {
+      "function": "The model simulates SEIRD epidemic dynamics using discrete-time integration. It initializes the state variables (Susceptible, Exposed, Infective, Recovered, Deceased) at time 0.0 based on constructor parameters (total_population, initial_infective). The internal simulation clock advances by fixed intervals `dt`. At each internal transition (occurring at times `k * dt` where `k * dt < simulation_time`), the model calculates compartment transitions: new exposed individuals from transmission (capped by available susceptibles), new infectives from incubation (capped by exposed), and new recoveries/deceased from infectivity and mortality. The state is updated atomically using these deltas, maintaining population conservation. No external inputs are processed, and no DEVS outputs are generated during the simulation. When the simulation time reaches `simulation_time`, the model halts internal updates and writes exactly one JSON object to `sys.stdout` containing the final time and the values of all five compartments, formatted to two decimal places.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "At the end of simulation (time = simulation_time), write exactly one JSON object. Format: {'time': float, 'susceptible': float, 'exposed': float, 'infective': float, 'recovered': float, 'deceased': float}. All float values must have 2 decimal places."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "Parent init arg"
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "Parent init arg"
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "Parent init arg"
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "Parent init arg"
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "Parent init arg"
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "Parent init arg"
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "Parent init arg"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Parent init arg"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": "final_periodic_state"
+    }
+  },
+  {
+    "class_name": "SEIRD_D1",
+    "file_path": "seird_model/devs_project/SEIRD_D1.py",
+    "logic_path": "SEIRD_D1",
+    "specification": {
+      "function": "Root container for the SEIRD epidemic simulation. It passes CLI configuration parameters to the child model and delegates the simulation execution and final state reporting.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "Mortality rate as percentage (0-100). Source: CLI argument."
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "Average days a person stays infectious. Source: CLI argument."
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "Time step for numerical integration in days. Source: CLI argument."
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "Average days from exposure to becoming infectious. Source: CLI argument."
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "Total population size. Source: CLI argument."
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "Initial number of infected individuals. Source: CLI argument."
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "Transmission rate (β) per day. Source: CLI argument."
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in days. Source: CLI argument."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

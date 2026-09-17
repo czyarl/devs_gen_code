@@ -1,0 +1,361 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "OTrain",
+      "model_type": "coupled",
+      "function": "Coordinates the train movement, passenger generation, station queues, and in-train queue behaviors to simulate an O-Train light rail system.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulate_time",
+          "type": "str",
+          "structure": "Simulation duration in 'HH:MM:SS:mmm' format."
+        },
+        {
+          "name": "initial_time",
+          "type": "float",
+          "structure": "Initial simulation time when the train arrives at Bayview (Station 1, Direction 0)."
+        },
+        {
+          "name": "travel_interval",
+          "type": "float",
+          "structure": "Seconds between consecutive stations. Fixed value: 225.0"
+        },
+        {
+          "name": "route_sequence",
+          "type": "list",
+          "structure": "List of (station_id, direction) tuples defining the train's route."
+        },
+        {
+          "name": "initial_passenger_time",
+          "type": "float",
+          "structure": "Time when the initial passengers are generated at t=0.5"
+        },
+        {
+          "name": "mean_interval_minutes",
+          "type": "float",
+          "structure": "Mean interval for passenger generation (Normal Distribution)."
+        },
+        {
+          "name": "std_interval_minutes",
+          "type": "float",
+          "structure": "Standard deviation for passenger generation (Normal Distribution)."
+        },
+        {
+          "name": "min_interval_minutes",
+          "type": "float",
+          "structure": "Minimum allowed interval for passenger generation."
+        },
+        {
+          "name": "max_interval_minutes",
+          "type": "float",
+          "structure": "Maximum allowed interval for passenger generation."
+        },
+        {
+          "name": "boarding_delay",
+          "type": "float",
+          "structure": "Delay between passenger boardings (0.025s)."
+        },
+        {
+          "name": "alighting_delay",
+          "type": "float",
+          "structure": "Delay between passenger alightings (0.025s)."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "TrainScheduler",
+        "model_type": "atomic",
+        "function": "Manages the train's movement schedule and generates train_arrival events at each station according to the fixed route and travel interval.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Write a train_arrival event at every stop according to the fixed route and travel interval."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "initial_time",
+            "type": "float",
+            "structure": "Initial simulation time when the train arrives at Bayview (Station 1, Direction 0)."
+          },
+          {
+            "name": "travel_interval",
+            "type": "float",
+            "structure": "Seconds between consecutive stations. Fixed value: 225.0"
+          },
+          {
+            "name": "route_sequence",
+            "type": "list",
+            "structure": "List of (station_id, direction) tuples defining the train's route."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "train_arrival",
+            "type": "dict",
+            "structure": "{'station_id': int, 'direction': int}",
+            "protocol": {
+              "initial_signal": "at t=0.0",
+              "description": "Sends a train_arrival event upon reaching each station in the route."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R019"
+        ]
+      },
+      {
+        "class_name": "PassengerGenerator",
+        "model_type": "atomic",
+        "function": "Generates passengers at each of the 5 stations according to a stochastic process, emitting passenger_generated events. At t=0.5, a special initialization passenger (ID=0) is generated at every station.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Write a passenger_generated event when a new passenger is created."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "initial_passenger_time",
+            "type": "float",
+            "structure": "Time when the initial passengers are generated at t=0.5"
+          },
+          {
+            "name": "mean_interval_minutes",
+            "type": "float",
+            "structure": "Mean interval for passenger generation (Normal Distribution)."
+          },
+          {
+            "name": "std_interval_minutes",
+            "type": "float",
+            "structure": "Standard deviation for passenger generation (Normal Distribution)."
+          },
+          {
+            "name": "min_interval_minutes",
+            "type": "float",
+            "structure": "Minimum allowed interval for passenger generation."
+          },
+          {
+            "name": "max_interval_minutes",
+            "type": "float",
+            "structure": "Maximum allowed interval for passenger generation."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "passenger_generated",
+            "type": "dict",
+            "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+            "protocol": {
+              "initial_signal": "at t=0.5",
+              "description": "Sends a passenger_generated event when a new passenger is created."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R020",
+          "R021",
+          "R022",
+          "R023",
+          "R024",
+          "R025",
+          "R026",
+          "R027",
+          "R051"
+        ]
+      },
+      {
+        "class_name": "StationQueue",
+        "model_type": "atomic",
+        "function": "Manages passengers waiting at a station to board the train, enforcing FIFO discipline. Handles boarding when a train arrives at the station.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Write a passenger_boarding event for each passenger who successfully boards the train."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "station_id",
+            "type": "int",
+            "structure": "Unique identifier for the station (1-5)."
+          },
+          {
+            "name": "station_name",
+            "type": "str",
+            "structure": "Name of the station matching the ID."
+          },
+          {
+            "name": "boarding_delay",
+            "type": "float",
+            "structure": "Delay between passenger boardings (0.025s)."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "train_arrival",
+            "type": "dict",
+            "structure": "{'station_id': int, 'direction': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receives train_arrival events to trigger boarding logic."
+            }
+          },
+          {
+            "name": "passenger_generated",
+            "type": "dict",
+            "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receives passenger_generated events to add passengers to the queue if their origin matches this station."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "passenger_boarding",
+            "type": "dict",
+            "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Sends a passenger_boarding event for each passenger who successfully boards the train."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R028",
+          "R029",
+          "R030",
+          "R031",
+          "R032",
+          "R033",
+          "R034",
+          "R060"
+        ]
+      },
+      {
+        "class_name": "TrainQueue",
+        "model_type": "atomic",
+        "function": "Manages passengers currently on the train, grouping them by destination. Handles alighting when the train arrives at a station.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Write a passenger_exiting event for each passenger who successfully alights from the train."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "alighting_delay",
+            "type": "float",
+            "structure": "Delay between passenger alightings (0.025s)."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "train_arrival",
+            "type": "dict",
+            "structure": "{'station_id': int, 'direction': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receives train_arrival events to trigger alighting logic."
+            }
+          },
+          {
+            "name": "passenger_boarding",
+            "type": "dict",
+            "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receives passenger_boarding events to add passengers to the train's in-train queue."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "passenger_exiting",
+            "type": "dict",
+            "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Sends a passenger_exiting event for each passenger who successfully alights from the train."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R035",
+          "R036",
+          "R037",
+          "R038",
+          "R039",
+          "R040",
+          "R062"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect TrainScheduler.train_arrival to StationQueue.train_arrival.",
+      "Connect TrainScheduler.train_arrival to TrainQueue.train_arrival.",
+      "Connect PassengerGenerator.passenger_generated to StationQueue.passenger_generated.",
+      "Connect StationQueue.passenger_boarding to TrainQueue.passenger_boarding."
+    ]
+  }
+]

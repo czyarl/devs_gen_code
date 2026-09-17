@@ -1,0 +1,328 @@
+{
+  "total_calls": 14,
+  "total_duration_sec": 357.627,
+  "total_input_chars": 578347,
+  "total_output_chars": 95468,
+  "total_input_tokens_est": 144586,
+  "total_output_tokens_est": 23867,
+  "phases": {
+    "phase1_requirement_ledger": {
+      "count": 1,
+      "duration": 23.641,
+      "input_chars": 9254,
+      "output_chars": 10101
+    },
+    "phase1a_global_plan": {
+      "count": 1,
+      "duration": 29.196,
+      "input_chars": 33039,
+      "output_chars": 2308
+    },
+    "phase1b_detailed_plan_coupled": {
+      "count": 1,
+      "duration": 43.509,
+      "input_chars": 50345,
+      "output_chars": 14220
+    },
+    "phase1b_root_plan_reconciliation": {
+      "count": 1,
+      "duration": 53.293,
+      "input_chars": 33084,
+      "output_chars": 17647
+    },
+    "phase1b_detailed_plan_atomic": {
+      "count": 4,
+      "duration": 117.057,
+      "input_chars": 196252,
+      "output_chars": 19754
+    },
+    "phase2_code_generation": {
+      "count": 5,
+      "duration": 84.06700000000001,
+      "input_chars": 237983,
+      "output_chars": 29319
+    },
+    "phase4_runner_generation": {
+      "count": 1,
+      "duration": 6.864,
+      "input_chars": 18390,
+      "output_chars": 2119
+    }
+  },
+  "models": {
+    "openai/gpt-5.2": {
+      "count": 14,
+      "duration": 357.627,
+      "input_chars": 578347,
+      "output_chars": 95468
+    }
+  },
+  "calls": [
+    {
+      "call_id": 1,
+      "timestamp": "2026-09-12T02:00:30.893838",
+      "phase": "phase1_requirement_ledger",
+      "model": "openai/gpt-5.2",
+      "target": "system",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 23.641,
+      "input_chars": 9254,
+      "output_chars": 10101,
+      "input_tokens_est": 2313,
+      "output_tokens_est": 2525,
+      "token_usage": {
+        "prompt_tokens": 2637,
+        "completion_tokens": 2184,
+        "total_tokens": 4821
+      }
+    },
+    {
+      "call_id": 2,
+      "timestamp": "2026-09-12T02:01:00.094699",
+      "phase": "phase1a_global_plan",
+      "model": "openai/gpt-5.2",
+      "target": "Barbershop_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 29.196,
+      "input_chars": 33039,
+      "output_chars": 2308,
+      "input_tokens_est": 8259,
+      "output_tokens_est": 577,
+      "token_usage": {
+        "prompt_tokens": 7792,
+        "completion_tokens": 601,
+        "total_tokens": 8393
+      }
+    },
+    {
+      "call_id": 3,
+      "timestamp": "2026-09-12T02:01:43.611504",
+      "phase": "phase1b_detailed_plan_coupled",
+      "model": "openai/gpt-5.2",
+      "target": "Barbershop_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 43.509,
+      "input_chars": 50345,
+      "output_chars": 14220,
+      "input_tokens_est": 12586,
+      "output_tokens_est": 3555,
+      "token_usage": {
+        "prompt_tokens": 12940,
+        "completion_tokens": 3217,
+        "total_tokens": 16157
+      }
+    },
+    {
+      "call_id": 4,
+      "timestamp": "2026-09-12T02:02:36.912563",
+      "phase": "phase1b_root_plan_reconciliation",
+      "model": "openai/gpt-5.2",
+      "target": "Barbershop_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 53.293,
+      "input_chars": 33084,
+      "output_chars": 17647,
+      "input_tokens_est": 8271,
+      "output_tokens_est": 4411,
+      "token_usage": {
+        "prompt_tokens": 9041,
+        "completion_tokens": 4017,
+        "total_tokens": 13058
+      }
+    },
+    {
+      "call_id": 5,
+      "timestamp": "2026-09-12T02:03:03.062815",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "ScheduleSource",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 26.145,
+      "input_chars": 42842,
+      "output_chars": 3691,
+      "input_tokens_est": 10710,
+      "output_tokens_est": 922,
+      "token_usage": {
+        "prompt_tokens": 10164,
+        "completion_tokens": 842,
+        "total_tokens": 11006
+      }
+    },
+    {
+      "call_id": 6,
+      "timestamp": "2026-09-12T02:03:33.298211",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "Reception",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 30.232,
+      "input_chars": 50451,
+      "output_chars": 6653,
+      "input_tokens_est": 12612,
+      "output_tokens_est": 1663,
+      "token_usage": {
+        "prompt_tokens": 11904,
+        "completion_tokens": 1384,
+        "total_tokens": 13288
+      }
+    },
+    {
+      "call_id": 7,
+      "timestamp": "2026-09-12T02:04:05.906940",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "CheckHair",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 32.606,
+      "input_chars": 52752,
+      "output_chars": 5238,
+      "input_tokens_est": 13188,
+      "output_tokens_est": 1309,
+      "token_usage": {
+        "prompt_tokens": 12424,
+        "completion_tokens": 1240,
+        "total_tokens": 13664
+      }
+    },
+    {
+      "call_id": 8,
+      "timestamp": "2026-09-12T02:04:33.984281",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "CutHair",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 28.074,
+      "input_chars": 50207,
+      "output_chars": 4172,
+      "input_tokens_est": 12551,
+      "output_tokens_est": 1043,
+      "token_usage": {
+        "prompt_tokens": 11842,
+        "completion_tokens": 938,
+        "total_tokens": 12780
+      }
+    },
+    {
+      "call_id": 9,
+      "timestamp": "2026-09-12T02:04:49.489953",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "ScheduleSource",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 15.491,
+      "input_chars": 39525,
+      "output_chars": 5420,
+      "input_tokens_est": 9881,
+      "output_tokens_est": 1355,
+      "token_usage": {
+        "prompt_tokens": 9110,
+        "completion_tokens": 1342,
+        "total_tokens": 10452
+      }
+    },
+    {
+      "call_id": 10,
+      "timestamp": "2026-09-12T02:05:09.056145",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "Reception",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 19.551,
+      "input_chars": 50587,
+      "output_chars": 7281,
+      "input_tokens_est": 12646,
+      "output_tokens_est": 1820,
+      "token_usage": {
+        "prompt_tokens": 11443,
+        "completion_tokens": 1526,
+        "total_tokens": 12969
+      }
+    },
+    {
+      "call_id": 11,
+      "timestamp": "2026-09-12T02:05:40.612835",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "CheckHair",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 31.533,
+      "input_chars": 51718,
+      "output_chars": 9774,
+      "input_tokens_est": 12929,
+      "output_tokens_est": 2443,
+      "token_usage": {
+        "prompt_tokens": 11858,
+        "completion_tokens": 2182,
+        "total_tokens": 14040
+      }
+    },
+    {
+      "call_id": 12,
+      "timestamp": "2026-09-12T02:05:52.213800",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "CutHair",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 11.576,
+      "input_chars": 46160,
+      "output_chars": 4564,
+      "input_tokens_est": 11540,
+      "output_tokens_est": 1141,
+      "token_usage": {
+        "prompt_tokens": 10604,
+        "completion_tokens": 1002,
+        "total_tokens": 11606
+      }
+    },
+    {
+      "call_id": 13,
+      "timestamp": "2026-09-12T02:05:58.153787",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "Barbershop_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 5.916,
+      "input_chars": 49993,
+      "output_chars": 2280,
+      "input_tokens_est": 12498,
+      "output_tokens_est": 570,
+      "token_usage": {
+        "prompt_tokens": 11644,
+        "completion_tokens": 513,
+        "total_tokens": 12157
+      }
+    },
+    {
+      "call_id": 14,
+      "timestamp": "2026-09-12T02:06:05.040661",
+      "phase": "phase4_runner_generation",
+      "model": "openai/gpt-5.2",
+      "target": "Barbershop_D1",
+      "attempt": 1,
+      "status": "success",
+      "duration_sec": 6.864,
+      "input_chars": 18390,
+      "output_chars": 2119,
+      "input_tokens_est": 4597,
+      "output_tokens_est": 529,
+      "token_usage": {
+        "prompt_tokens": 4240,
+        "completion_tokens": 478,
+        "total_tokens": 4718
+      }
+    }
+  ]
+}

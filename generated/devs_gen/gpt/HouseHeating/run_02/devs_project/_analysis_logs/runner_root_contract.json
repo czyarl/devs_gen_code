@@ -1,0 +1,62 @@
+{
+  "House_Heating_D1": {
+    "class_name": "House_Heating_D1",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1.py",
+    "logic_path": "House_Heating_D1",
+    "specification": {
+      "function": "Top-level coupled DEVS model that composes an outdoor-temperature schedule source (stdin-driven) with a deterministic house-heating state process. The schedule source owns reading stdin and the periodic whole-second driving events; the heating process advances once per second upon receiving the selected scheduled outdoor temperature and writes required JSONL observations to stdout. The coupled wrapper only instantiates children and wires DEVS message couplings; it performs no active state updates and no OS I/O.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation duration in seconds (from CLI --simulate_time). The checker uses int(simulation_time) and expects observations for seconds 1..int(simulation_time)."
+        },
+        {
+          "name": "default_outdoor_temp_c",
+          "type": "float",
+          "structure": "Scenario constant: default scheduled outdoor temperature when no stdin reading timestamp is <= query time. Fixed value: 25.0."
+        },
+        {
+          "name": "heat_loss_factor",
+          "type": "float",
+          "structure": "Scenario constant: fraction of (prev_room_temp - effective_outdoor_temp) lost per second. Fixed value: 0.10."
+        },
+        {
+          "name": "heater_gain_c",
+          "type": "float",
+          "structure": "Scenario constant: heater adds this many °C in a step when previous control_signal==1. Fixed value: 0.5."
+        },
+        {
+          "name": "control_threshold_c",
+          "type": "float",
+          "structure": "Scenario constant: set next control_signal to 1 when new room_temp_c < this threshold, else 0. Fixed value: 24.9."
+        },
+        {
+          "name": "initial_room_temp_c",
+          "type": "float",
+          "structure": "Scenario constant: initial room temperature at simulation time 0. Fixed value: 25.0."
+        },
+        {
+          "name": "initial_control_signal",
+          "type": "int",
+          "structure": "Scenario constant: control_signal[0]. Fixed value: 0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

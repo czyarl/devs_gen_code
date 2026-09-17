@@ -1,0 +1,108 @@
+[
+  {
+    "name": "OTrain",
+    "description": "Top-level coupled DEVS model for the O-Train simulation; wires together train movement, 5 station passenger generators/queues, and the in-train passenger store so events occur in simulation time and required JSONL records are produced by the responsible atomic models.",
+    "children_names": [
+      "TrainScheduler",
+      "PassengerGenerator",
+      "StationQueue",
+      "TrainQueue"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022"
+    ]
+  },
+  {
+    "name": "TrainScheduler",
+    "description": "Atomic model controlling the single train route and timing (t=0 at Bayview dir=0, then every 225s along the specified sequence); writes each required `train_arrival` JSONL record to stdout and sends the arrival message to StationQueue and TrainQueue.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R007",
+      "R010",
+      "R011",
+      "R012",
+      "R017",
+      "R018",
+      "R020"
+    ]
+  },
+  {
+    "name": "PassengerGenerator",
+    "description": "Atomic blueprint instantiated 5 times (one per station) that seeds RNG from system time, generates the t=0.5 initialization passenger and then stochastic inter-arrivals with clamped Normal(5min,5min); writes each `passenger_generated` JSONL record to stdout and sends the passenger to its StationQueue instance.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R007",
+      "R008",
+      "R010",
+      "R011",
+      "R013",
+      "R014",
+      "R017",
+      "R018",
+      "R019"
+    ]
+  },
+  {
+    "name": "StationQueue",
+    "description": "Atomic blueprint instantiated 5 times (one per station) maintaining a strict FIFO queue; receives passengers from PassengerGenerator and train-arrival messages from TrainScheduler, performs serial boarding at +0.025s per passenger, writes each `passenger_boarding` JSONL record to stdout, and sends boarded passengers to TrainQueue.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R007",
+      "R010",
+      "R011",
+      "R014",
+      "R015",
+      "R017",
+      "R018",
+      "R021"
+    ]
+  },
+  {
+    "name": "TrainQueue",
+    "description": "Atomic model holding onboard passengers grouped by destination; receives boarded passengers from StationQueue and train-arrival messages from TrainScheduler, performs serial alighting at +0.025s per passenger for the arrived station, and writes each `passenger_exiting` JSONL record to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R007",
+      "R010",
+      "R011",
+      "R014",
+      "R016",
+      "R017",
+      "R018",
+      "R022"
+    ]
+  }
+]

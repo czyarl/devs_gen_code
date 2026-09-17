@@ -1,0 +1,629 @@
+{
+  "class_name": "OTrain",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "OTrain",
+      "file_path": "otrain_model/devs_project/OTrain.py",
+      "logic_path": "OTrain",
+      "specification": {
+        "function": "Top-level coupled model for the O-Train light rail simulation that coordinates train scheduling, passenger generation, station queuing, and in-train passenger management.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "simulate_time",
+            "type": "str",
+            "structure": "Simulation duration in HH:MM:SS:mmm format"
+          },
+          {
+            "name": "initial_station_id",
+            "type": "int",
+            "structure": "Initial station ID where train arrives at t=0.0"
+          },
+          {
+            "name": "initial_direction",
+            "type": "int",
+            "structure": "Initial direction of the train (0=Southbound, 1=Northbound)"
+          },
+          {
+            "name": "travel_interval",
+            "type": "float",
+            "structure": "Seconds between consecutive stations"
+          },
+          {
+            "name": "route_sequence",
+            "type": "list",
+            "structure": "List of tuples (station_id, direction) defining the train's route"
+          },
+          {
+            "name": "initial_arrival_time",
+            "type": "float",
+            "structure": "Time when the first passenger is generated at each station"
+          },
+          {
+            "name": "mean_interval_minutes",
+            "type": "float",
+            "structure": "Mean passenger generation interval in minutes"
+          },
+          {
+            "name": "std_interval_minutes",
+            "type": "float",
+            "structure": "Standard deviation of passenger generation interval in minutes"
+          },
+          {
+            "name": "interval_min_minutes",
+            "type": "float",
+            "structure": "Minimum allowed passenger generation interval in minutes"
+          },
+          {
+            "name": "interval_max_minutes",
+            "type": "float",
+            "structure": "Maximum allowed passenger generation interval in minutes"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "TrainScheduler",
+        "file_path": "otrain_model/devs_project/OTrain_libs/TrainScheduler.py",
+        "logic_path": "OTrain.TrainScheduler",
+        "specification": {
+          "function": "Manages the train's movement along the predefined route and generates train_arrival events at each station. The train starts at Bayview (station 1, direction 0) at t=0.0 and proceeds through the route sequence, repeating indefinitely. The train travels between consecutive stations every 225.0 seconds. At each station stop, it emits a train_arrival event with the station ID and direction. The model uses a simulation clock and maintains internal state to track the current station, direction, and next arrival time. It handles the periodic scheduling of train arrivals without requiring external inputs. The model does not generate or consume any other events directly; it only emits train_arrival events on its output port.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "initial_station_id",
+              "type": "int",
+              "structure": "Initial station ID where train arrives at t=0.0"
+            },
+            {
+              "name": "initial_direction",
+              "type": "int",
+              "structure": "Initial direction of the train (0=Southbound, 1=Northbound)"
+            },
+            {
+              "name": "travel_interval",
+              "type": "float",
+              "structure": "Seconds between consecutive stations"
+            },
+            {
+              "name": "route_sequence",
+              "type": "list",
+              "structure": "List of tuples (station_id, direction) defining the train's route"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "train_arrival",
+              "type": "dict",
+              "structure": "{'station_id': int, 'direction': int}",
+              "protocol": {
+                "initial_signal": "at t=0.0 and after each travel interval",
+                "description": "Sends train arrival event to the relevant station queue and train queue."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "autonomous_periodic_source"
+        }
+      },
+      {
+        "class_name": "PassengerGenerator",
+        "file_path": "otrain_model/devs_project/OTrain_libs/PassengerGenerator.py",
+        "logic_path": "OTrain.PassengerGenerator",
+        "specification": {
+          "function": "Generates passengers at each of the 5 stations following a stochastic passenger generation interval. At t=0.5 seconds, an initialization passenger (ID=0) is generated at every station. Subsequent passengers are generated at intervals drawn from a Normal Distribution with mean=5.0 minutes and std=5.0 minutes, clamped to [1, 9] minutes, converted to seconds, and rounded to the nearest integer. Each passenger has a unique ID encoded as passenger_id = passenger_num * 100 + origin * 10 + destination, where destination is uniformly selected from the other 4 stations. All generated passengers are emitted as passenger_generated events through the output port at their respective generation times. The simulation ends at t=10 seconds real time. The model uses simulation time exclusively and does not use real time for any logic or scheduling.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "At t=0.5 and at regular intervals, write one JSONL record. Format: {'time': float, 'event': 'passenger_generated', 'entity_type': 'passenger_generator', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "initial_arrival_time",
+              "type": "float",
+              "structure": "Time when the first passenger is generated at each station"
+            },
+            {
+              "name": "mean_interval_minutes",
+              "type": "float",
+              "structure": "Mean passenger generation interval in minutes"
+            },
+            {
+              "name": "std_interval_minutes",
+              "type": "float",
+              "structure": "Standard deviation of passenger generation interval in minutes"
+            },
+            {
+              "name": "interval_min_minutes",
+              "type": "float",
+              "structure": "Minimum allowed passenger generation interval in minutes"
+            },
+            {
+              "name": "interval_max_minutes",
+              "type": "float",
+              "structure": "Maximum allowed passenger generation interval in minutes"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "passenger_generated",
+              "type": "dict",
+              "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+              "protocol": {
+                "initial_signal": "at t=0.5 and after each generation interval",
+                "description": "Sends passenger data to the appropriate station queue for boarding."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "autonomous_periodic_source"
+        }
+      },
+      {
+        "class_name": "StationQueue",
+        "file_path": "otrain_model/devs_project/OTrain_libs/StationQueue.py",
+        "logic_path": "OTrain.StationQueue",
+        "specification": {
+          "function": "Manages a FIFO queue of passengers waiting to board at a station. On train arrival, passengers board one by one with a 0.025s delay between each boarding. Each boarding event is emitted as a JSONL record to stdout with the specified format. The model maintains an internal queue of passengers and processes boarding according to FIFO discipline. On initialization, it expects to receive passenger data via the passenger_arrival port and train arrival events via the train_arrival port. The model does not generate any internal events and relies entirely on external triggers for its behavior.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "When a passenger boards, write one JSONL record. Format: {'time': float, 'event': 'passenger_boarding', 'entity_type': 'station_queue', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "station_id",
+              "type": "int",
+              "structure": "Unique identifier for this station (1-5)"
+            },
+            {
+              "name": "station_name",
+              "type": "str",
+              "structure": "Name of this station"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "passenger_arrival",
+              "type": "dict",
+              "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+              "protocol": {
+                "initial_signal": "at t=0.5 and after each passenger generation",
+                "description": "Receives passengers waiting to board at this station."
+              }
+            },
+            {
+              "name": "train_arrival",
+              "type": "dict",
+              "structure": "{'station_id': int, 'direction': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Triggers the boarding process when the train arrives."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "passenger_boarding",
+              "type": "dict",
+              "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends each boarding passenger to the train queue."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      },
+      {
+        "class_name": "TrainQueue",
+        "file_path": "otrain_model/devs_project/OTrain_libs/TrainQueue.py",
+        "logic_path": "OTrain.TrainQueue",
+        "specification": {
+          "function": "Manages passengers currently on the train and handles their alighting process when the train reaches a destination station. On receiving a `train_arrival` event, it groups passengers by destination and schedules their alighting with a 0.025s delay between each passenger. Each alighting passenger is emitted through the `passenger_exiting` port at the appropriate simulation time, with the event recorded to stdout as a JSONL record. The model maintains an internal queue of passengers and ensures FIFO order for alighting at each station. It starts with no passengers and processes alighting sequentially with precise timing.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "When a passenger exits, write one JSONL record. Format: {'time': float, 'event': 'passenger_exiting', 'entity_type': 'train_queue', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "passenger_boarding",
+              "type": "dict",
+              "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives passengers who have boarded the train."
+              }
+            },
+            {
+              "name": "train_arrival",
+              "type": "dict",
+              "structure": "{'station_id': int, 'direction': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Triggers the alighting process when the train arrives at a station."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "passenger_exiting",
+              "type": "dict",
+              "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends each exiting passenger to the station where they arrived."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect TrainScheduler.train_arrival to StationQueue.train_arrival.",
+      "Connect TrainScheduler.train_arrival to TrainQueue.train_arrival.",
+      "Connect PassengerGenerator.passenger_generated to StationQueue.passenger_arrival.",
+      "Connect StationQueue.passenger_boarding to TrainQueue.passenger_boarding.",
+      "Connect TrainQueue.passenger_exiting to StationQueue.passenger_arrival."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "TrainScheduler",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "TrainScheduler",
+          "file_path": "otrain_model/devs_project/OTrain_libs/TrainScheduler.py",
+          "logic_path": "OTrain.TrainScheduler",
+          "specification": {
+            "function": "Manages the train's movement along the predefined route and generates train_arrival events at each station. The train starts at Bayview (station 1, direction 0) at t=0.0 and proceeds through the route sequence, repeating indefinitely. The train travels between consecutive stations every 225.0 seconds. At each station stop, it emits a train_arrival event with the station ID and direction. The model uses a simulation clock and maintains internal state to track the current station, direction, and next arrival time. It handles the periodic scheduling of train arrivals without requiring external inputs. The model does not generate or consume any other events directly; it only emits train_arrival events on its output port.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "initial_station_id",
+                "type": "int",
+                "structure": "Initial station ID where train arrives at t=0.0"
+              },
+              {
+                "name": "initial_direction",
+                "type": "int",
+                "structure": "Initial direction of the train (0=Southbound, 1=Northbound)"
+              },
+              {
+                "name": "travel_interval",
+                "type": "float",
+                "structure": "Seconds between consecutive stations"
+              },
+              {
+                "name": "route_sequence",
+                "type": "list",
+                "structure": "List of tuples (station_id, direction) defining the train's route"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "train_arrival",
+                "type": "dict",
+                "structure": "{'station_id': int, 'direction': int}",
+                "protocol": {
+                  "initial_signal": "at t=0.0 and after each travel interval",
+                  "description": "Sends train arrival event to the relevant station queue and train queue."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "autonomous_periodic_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "PassengerGenerator",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "PassengerGenerator",
+          "file_path": "otrain_model/devs_project/OTrain_libs/PassengerGenerator.py",
+          "logic_path": "OTrain.PassengerGenerator",
+          "specification": {
+            "function": "Generates passengers at each of the 5 stations following a stochastic passenger generation interval. At t=0.5 seconds, an initialization passenger (ID=0) is generated at every station. Subsequent passengers are generated at intervals drawn from a Normal Distribution with mean=5.0 minutes and std=5.0 minutes, clamped to [1, 9] minutes, converted to seconds, and rounded to the nearest integer. Each passenger has a unique ID encoded as passenger_id = passenger_num * 100 + origin * 10 + destination, where destination is uniformly selected from the other 4 stations. All generated passengers are emitted as passenger_generated events through the output port at their respective generation times. The simulation ends at t=10 seconds real time. The model uses simulation time exclusively and does not use real time for any logic or scheduling.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "At t=0.5 and at regular intervals, write one JSONL record. Format: {'time': float, 'event': 'passenger_generated', 'entity_type': 'passenger_generator', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "initial_arrival_time",
+                "type": "float",
+                "structure": "Time when the first passenger is generated at each station"
+              },
+              {
+                "name": "mean_interval_minutes",
+                "type": "float",
+                "structure": "Mean passenger generation interval in minutes"
+              },
+              {
+                "name": "std_interval_minutes",
+                "type": "float",
+                "structure": "Standard deviation of passenger generation interval in minutes"
+              },
+              {
+                "name": "interval_min_minutes",
+                "type": "float",
+                "structure": "Minimum allowed passenger generation interval in minutes"
+              },
+              {
+                "name": "interval_max_minutes",
+                "type": "float",
+                "structure": "Maximum allowed passenger generation interval in minutes"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "passenger_generated",
+                "type": "dict",
+                "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+                "protocol": {
+                  "initial_signal": "at t=0.5 and after each generation interval",
+                  "description": "Sends passenger data to the appropriate station queue for boarding."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "autonomous_periodic_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "StationQueue",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "StationQueue",
+          "file_path": "otrain_model/devs_project/OTrain_libs/StationQueue.py",
+          "logic_path": "OTrain.StationQueue",
+          "specification": {
+            "function": "Manages a FIFO queue of passengers waiting to board at a station. On train arrival, passengers board one by one with a 0.025s delay between each boarding. Each boarding event is emitted as a JSONL record to stdout with the specified format. The model maintains an internal queue of passengers and processes boarding according to FIFO discipline. On initialization, it expects to receive passenger data via the passenger_arrival port and train arrival events via the train_arrival port. The model does not generate any internal events and relies entirely on external triggers for its behavior.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "When a passenger boards, write one JSONL record. Format: {'time': float, 'event': 'passenger_boarding', 'entity_type': 'station_queue', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "station_id",
+                "type": "int",
+                "structure": "Unique identifier for this station (1-5)"
+              },
+              {
+                "name": "station_name",
+                "type": "str",
+                "structure": "Name of this station"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "passenger_arrival",
+                "type": "dict",
+                "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+                "protocol": {
+                  "initial_signal": "at t=0.5 and after each passenger generation",
+                  "description": "Receives passengers waiting to board at this station."
+                }
+              },
+              {
+                "name": "train_arrival",
+                "type": "dict",
+                "structure": "{'station_id': int, 'direction': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Triggers the boarding process when the train arrives."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "passenger_boarding",
+                "type": "dict",
+                "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends each boarding passenger to the train queue."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "TrainQueue",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "TrainQueue",
+          "file_path": "otrain_model/devs_project/OTrain_libs/TrainQueue.py",
+          "logic_path": "OTrain.TrainQueue",
+          "specification": {
+            "function": "Manages passengers currently on the train and handles their alighting process when the train reaches a destination station. On receiving a `train_arrival` event, it groups passengers by destination and schedules their alighting with a 0.025s delay between each passenger. Each alighting passenger is emitted through the `passenger_exiting` port at the appropriate simulation time, with the event recorded to stdout as a JSONL record. The model maintains an internal queue of passengers and ensures FIFO order for alighting at each station. It starts with no passengers and processes alighting sequentially with precise timing.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "When a passenger exits, write one JSONL record. Format: {'time': float, 'event': 'passenger_exiting', 'entity_type': 'train_queue', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "passenger_boarding",
+                "type": "dict",
+                "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives passengers who have boarded the train."
+                }
+              },
+              {
+                "name": "train_arrival",
+                "type": "dict",
+                "structure": "{'station_id': int, 'direction': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Triggers the alighting process when the train arrives at a station."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "passenger_exiting",
+                "type": "dict",
+                "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends each exiting passenger to the station where they arrived."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

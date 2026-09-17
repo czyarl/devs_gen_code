@@ -1,0 +1,57 @@
+{
+  "ABP_D1": {
+    "class_name": "ABP_D1",
+    "file_path": "abp_model/devs_project/ABP_D1.py",
+    "logic_path": "ABP_D1",
+    "specification": {
+      "function": "Top-level Alternating Bit Protocol (ABP) scenario assembly: instantiate one Sender, one Receiver, and two independent deterministic-loss Subnet channels (forward: Sender→Receiver; backward: Receiver→Sender). Provide configuration via constructor arguments and route DEVS messages among children; no active state-transition logic and no OS I/O in this coupled wrapper.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "total_packets",
+          "type": "int",
+          "structure": "CLI --total_packets. Total number of data packets Sender must deliver sequentially (1..total_packets)."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "CLI --seed (default 42). Initial noise-state x for BOTH subnets; each subnet keeps independent x but both start from exactly this value."
+        },
+        {
+          "name": "timeout",
+          "type": "float",
+          "structure": "CLI --timeout (default 20) in ms. Sender internal ACK timeout duration."
+        },
+        {
+          "name": "sender_delay",
+          "type": "float",
+          "structure": "CLI --sender_delay (default 10) in ms. Sender preparation delay before every (re)transmission."
+        },
+        {
+          "name": "receiver_delay",
+          "type": "float",
+          "structure": "CLI --receiver_delay (default 10) in ms. Receiver processing delay per delivered packet."
+        },
+        {
+          "name": "channel_delay",
+          "type": "float",
+          "structure": "CLI --channel_delay (default 3) in ms. Transmission delay applied by each subnet when fate is pass."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "StrategicAirlift_D0": {
+    "class_name": "StrategicAirlift_D0",
+    "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0.py",
+    "logic_path": "StrategicAirlift_D0",
+    "specification": {
+      "function": "Orchestrate the airfreight logistics simulation by instantiating and connecting the Facility, LoadingQueue, FleetCoordinator, a fleet of Aircraft, and Destination. Passes configuration parameters to children and manages the simulation structure.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "structure": "Total simulation time duration"
+        },
+        {
+          "name": "num_aircraft",
+          "type": "int",
+          "structure": "Number of Aircraft instances to create"
+        },
+        {
+          "name": "pallet_interval",
+          "type": "float",
+          "structure": "Time interval between pallet generations"
+        },
+        {
+          "name": "pallet_expiration_time",
+          "type": "float",
+          "structure": "Time window for pallet expiration relative to generation"
+        },
+        {
+          "name": "flight_time",
+          "type": "float",
+          "structure": "Flight duration for aircraft"
+        },
+        {
+          "name": "unload_time",
+          "type": "float",
+          "structure": "Unload duration for aircraft"
+        },
+        {
+          "name": "return_time",
+          "type": "float",
+          "structure": "Return flight duration for aircraft"
+        },
+        {
+          "name": "maintenance_time",
+          "type": "float",
+          "structure": "Maintenance duration for aircraft"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

@@ -1,0 +1,123 @@
+[
+  {
+    "name": "StoreCashier",
+    "description": "Top-level coupled model. Orchestrates the client generation, queue management, and employee service processes.",
+    "children_names": [
+      "ClientGenerator",
+      "FIFOQueue",
+      "Employee1",
+      "Employee2"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R038",
+      "R039",
+      "R040",
+      "R041"
+    ]
+  },
+  {
+    "name": "ClientGenerator",
+    "description": "Atomic model that generates clients according to the inter-arrival time distribution and sends client-generated events to the queue.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R006",
+      "R007",
+      "R010",
+      "R011",
+      "R014",
+      "R033",
+      "R036"
+    ]
+  },
+  {
+    "name": "FIFOQueue",
+    "description": "Atomic model that implements FIFO queue logic for unpaired clients and sends client-paired events to the appropriate employee.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R015",
+      "R016",
+      "R017",
+      "R033",
+      "R037"
+    ]
+  },
+  {
+    "name": "Employee1",
+    "description": "Atomic model representing Employee 1, who serves clients with a fixed service duration, and emits employee-available and client-served events.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R013",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R011",
+      "R028",
+      "R033",
+      "R035",
+      "R038",
+      "R029"
+    ]
+  },
+  {
+    "name": "Employee2",
+    "description": "Atomic model representing Employee 2, who serves clients with a variable service duration based on a normal distribution, and emits employee-available and client-served events.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R013",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R012",
+      "R030",
+      "R031",
+      "R033",
+      "R035",
+      "R038"
+    ]
+  }
+]

@@ -1,0 +1,572 @@
+{
+  "detailed": {
+    "class_name": "Offline_File_Transfer",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Top-level coupled DEVS model that wires together a scheduled-stdin command source, an upload ABP loop (Sender -> SubnetA1 -> Server -> SubnetA2 -> Sender), and a download ABP loop (Server -> SubnetB1 -> Receiver -> SubnetB2 -> Server). The Server is treated strictly as a coupled boundary: all traffic to/from its internal ServerReceiver/ServerSender crosses Server boundary ports only. This root contains no active state-transition logic and performs no OS I/O; it only instantiates children and defines couplings.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "subnet_delay_ms",
+          "type": "float",
+          "structure": "Scenario constant. Fixed reliable FIFO delay (ms) for each subnet channel A1, A2, B1, B2. Value: 3000.0."
+        },
+        {
+          "name": "sender_preparation_ms",
+          "type": "float",
+          "structure": "Scenario constant. Sender preparation delay before each (re)send (ms). Value: 10000.0."
+        },
+        {
+          "name": "sender_timeout_ms",
+          "type": "float",
+          "structure": "Scenario constant. Sender retransmission timeout while waiting for ACK (ms). Value: 20000.0."
+        },
+        {
+          "name": "server_receiver_processing_ms",
+          "type": "float",
+          "structure": "Scenario constant. ServerReceiver ingress processing delay before ACK/queue decision (ms). Value: 3000.0."
+        },
+        {
+          "name": "receiver_processing_ms",
+          "type": "float",
+          "structure": "Scenario constant. Receiver processing delay before sending ACK (ms). Value: 10000.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect StdinScheduleSource.control_out to Sender.control_in.",
+      "Connect StdinScheduleSource.request_out to Server.request_in.",
+      "Connect Sender.data_out to SubnetA1.data_in.",
+      "Connect SubnetA1.data_out to Server.upload_data_in.",
+      "Connect Server.sender_ack_out to SubnetA2.ack_in.",
+      "Connect SubnetA2.ack_out to Sender.ack_in.",
+      "Connect Server.download_data_out to SubnetB1.data_in.",
+      "Connect SubnetB1.data_out to Receiver.data_in.",
+      "Connect Receiver.ack_out to SubnetB2.ack_in.",
+      "Connect SubnetB2.ack_out to Server.receiver_ack_in."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "StdinScheduleSource",
+      "model_type": "atomic",
+      "function": "Sole stdin reader. Reads sys.stdin line-by-line, parses timestamps in formats 'HH:MM:SS type value' or 'HH:MM:SS:mmm type value', and at the scheduled simulation time emits DEVS messages: control commands to Sender and request toggles to Server (boundary).",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "READ. Source: sys.stdin. Read line-by-line until EOF. Each line format: 'HH:MM:SS type value' or 'HH:MM:SS:mmm type value' where type in {'control','request'}. Parse timestamp into absolute simulation time in milliseconds (float). For each parsed line, schedule an internal event at that simulation time to emit exactly one DEVS message on the corresponding output port. Ignore empty lines; for malformed lines, write a diagnostic to stderr (not stdout JSONL) and skip the line."
+        },
+        {
+          "target": "stderr",
+          "content": "WRITE. Diagnostics only (parse errors, malformed lines, unknown command types). Must not write JSONL events here; stdout is reserved for required event stream produced by behavioral models."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "control_out",
+          "type": "dict",
+          "structure": "Control command to Sender. Format: {'n': int}. Semantics: add n packets to Sender upload queue (n may be any int; Sender defines behavior for n<=0).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emitted at the scheduled simulation timestamp parsed from stdin for each 'control <N>' line."
+          }
+        },
+        {
+          "name": "request_out",
+          "type": "dict",
+          "structure": "Download valve toggle to Server boundary. Format: {'allowed': bool}. Semantics: request 1 -> allowed True; request 0 -> allowed False.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emitted at the scheduled simulation timestamp parsed from stdin for each 'request <0|1>' line."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R003",
+        "R005",
+        "R010",
+        "R011",
+        "R017",
+        "R019"
+      ]
+    },
+    {
+      "class_name": "Sender",
+      "model_type": "atomic",
+      "function": "Uploader implementing ABP with 10s preparation and 20s timeout. Consumes control commands and ACKs from SubnetA2, sends data packets to SubnetA1, and writes required Sender JSONL events to stdout in nondecreasing simulation-time order.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "WRITE. Emit ONLY JSONL (one JSON object per line) with schema {'timestamp_ms': float, 'model': 'sender', 'type': str, 'val': dict}. Events produced by this model:\n- type 'control_cmd', val {'added': int, 'total_remaining': int} when a control command is applied.\n- type 'preparation_started', val {'duration': 10000} when the 10s preparation delay begins (duration is constant 10000 ms).\n- type 'packet_sent', val {'seq': int, 'bit': 0|1, 'is_retry': bool} when a data packet is emitted to SubnetA1.\n- type 'ack_received', val {'bit': 0|1} when an ACK arrives from SubnetA2 (regardless of correctness; internal logic decides whether it completes the cycle).\n- type 'timeout', val {'seq': int} when the 20s timeout expires waiting for the expected ACK.\nTimestamp source: current absolute simulation time in ms at the moment the event occurs."
+        },
+        {
+          "target": "stderr",
+          "content": "WRITE. Optional debug/warnings only (never JSONL)."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "preparation_ms",
+          "type": "float",
+          "structure": "From parent sender_preparation_ms. Value: 10000.0."
+        },
+        {
+          "name": "timeout_ms",
+          "type": "float",
+          "structure": "From parent sender_timeout_ms. Value: 20000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "control_in",
+          "type": "dict",
+          "structure": "Control command. Format: {'n': int}. Semantics: total_packets_to_send += n; if idle and resulting remaining>0, begin preparation/send cycle.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives scheduled control commands from StdinScheduleSource."
+          }
+        },
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "ACK from Server via SubnetA2. Format: {'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives ACKs delivered by SubnetA2. Used by ABP to complete current packet or ignore duplicates."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "Data packet for upload ABP. Format: {'seq': int, 'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emitted to SubnetA1 after preparation completes, and on retransmission after timeout if expected ACK not received."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R004",
+        "R005",
+        "R008",
+        "R010",
+        "R012",
+        "R016",
+        "R017",
+        "R020",
+        "R021",
+        "R023",
+        "R026"
+      ]
+    },
+    {
+      "class_name": "Server",
+      "model_type": "coupled",
+      "function": "Coupled server boundary that buffers uploaded packets and conditionally forwards them to the Receiver using a second ABP loop. Exposes only boundary ports for: upload data in, sender ACK out, request toggle in, receiver ACK in, and download data out; routes these internally to ServerReceiver/ServerSender and an internal storage queue.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "server_receiver_processing_ms",
+          "type": "float",
+          "structure": "From root server_receiver_processing_ms. Value: 3000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "upload_data_in",
+          "type": "dict",
+          "structure": "Uploaded data packet from Sender via SubnetA1. Format: {'seq': int, 'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Boundary ingress for upload loop; routed internally to ServerReceiver."
+          }
+        },
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "Download valve toggle from stdin scheduler. Format: {'allowed': bool}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Boundary ingress for download permission changes; routed internally to ServerSender."
+          }
+        },
+        {
+          "name": "receiver_ack_in",
+          "type": "dict",
+          "structure": "ACK from Receiver via SubnetB2. Format: {'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Boundary ingress for download-loop ACKs; routed internally to ServerSender."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "sender_ack_out",
+          "type": "dict",
+          "structure": "ACK back to Sender via SubnetA2. Format: {'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Boundary egress for upload-loop ACKs produced by ServerReceiver."
+          }
+        },
+        {
+          "name": "download_data_out",
+          "type": "dict",
+          "structure": "Forwarded data packet to Receiver via SubnetB1. Format: {'seq': int, 'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Boundary egress for download-loop data produced by ServerSender when allowed and queue non-empty."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R008",
+        "R009",
+        "R011",
+        "R013",
+        "R014",
+        "R016",
+        "R017",
+        "R022",
+        "R024",
+        "R015"
+      ]
+    },
+    {
+      "class_name": "Receiver",
+      "model_type": "atomic",
+      "function": "Downloader endpoint for the download ABP loop. Receives data from SubnetB1, logs processing start, waits 10s processing delay, then sends ACK(bit) to SubnetB2 and logs ack_sent to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "WRITE. Emit ONLY JSONL with schema {'timestamp_ms': float, 'model': 'receiver', 'type': str, 'val': dict}. Events produced by this model:\n- type 'processing_started', val {'seq': int, 'duration': 10000} at the moment processing begins for a received packet (duration constant 10000 ms).\n- type 'ack_sent', val {'bit': 0|1} at the moment the ACK is emitted after processing completes.\nTimestamp source: current absolute simulation time in ms."
+        },
+        {
+          "target": "stderr",
+          "content": "WRITE. Optional debug/warnings only (never JSONL)."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "processing_ms",
+          "type": "float",
+          "structure": "From parent receiver_processing_ms. Value: 10000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "Forwarded data packet from Server via SubnetB1. Format: {'seq': int, 'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives packets delivered by SubnetB1; each triggers a 10s processing delay before ACK."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "ACK back to Server via SubnetB2. Format: {'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emitted after processing delay completes for a received packet."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R004",
+        "R005",
+        "R008",
+        "R015",
+        "R016",
+        "R017",
+        "R020",
+        "R025",
+        "R026",
+        "R009",
+        "R011",
+        "R013",
+        "R014",
+        "R024"
+      ]
+    },
+    {
+      "class_name": "SubnetA1",
+      "model_type": "atomic",
+      "function": "Reliable FIFO channel with fixed 3s delay carrying upload data packets from Sender to Server boundary. Receives a data packet, enqueues it, and outputs it after the fixed delay preserving order.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "delay_ms",
+          "type": "float",
+          "structure": "From parent subnet_delay_ms. Value: 3000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "Data packet from Sender. Format: {'seq': int, 'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Enqueue on arrival; deliver after fixed delay in FIFO order."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "Data packet to Server boundary. Format: {'seq': int, 'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Dequeue and emit after delay_ms; preserve FIFO ordering."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R008",
+        "R012",
+        "R013",
+        "R016",
+        "R017"
+      ]
+    },
+    {
+      "class_name": "SubnetA2",
+      "model_type": "atomic",
+      "function": "Reliable FIFO channel with fixed 3s delay carrying upload-loop ACKs from Server boundary back to Sender. Receives an ACK, enqueues it, and outputs it after the fixed delay preserving order.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "delay_ms",
+          "type": "float",
+          "structure": "From parent subnet_delay_ms. Value: 3000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "ACK from Server boundary. Format: {'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Enqueue on arrival; deliver after fixed delay in FIFO order."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "ACK to Sender. Format: {'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Dequeue and emit after delay_ms; preserve FIFO ordering."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R008",
+        "R012",
+        "R013",
+        "R016",
+        "R017"
+      ]
+    },
+    {
+      "class_name": "SubnetB1",
+      "model_type": "atomic",
+      "function": "Reliable FIFO channel with fixed 3s delay carrying download data packets from Server boundary to Receiver. Receives a data packet, enqueues it, and outputs it after the fixed delay preserving order.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "delay_ms",
+          "type": "float",
+          "structure": "From parent subnet_delay_ms. Value: 3000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "Data packet from Server boundary. Format: {'seq': int, 'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Enqueue on arrival; deliver after fixed delay in FIFO order."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "Data packet to Receiver. Format: {'seq': int, 'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Dequeue and emit after delay_ms; preserve FIFO ordering."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R008",
+        "R014",
+        "R015",
+        "R016",
+        "R017"
+      ]
+    },
+    {
+      "class_name": "SubnetB2",
+      "model_type": "atomic",
+      "function": "Reliable FIFO channel with fixed 3s delay carrying download-loop ACKs from Receiver back to Server boundary. Receives an ACK, enqueues it, and outputs it after the fixed delay preserving order.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "delay_ms",
+          "type": "float",
+          "structure": "From parent subnet_delay_ms. Value: 3000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "ACK from Receiver. Format: {'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Enqueue on arrival; deliver after fixed delay in FIFO order."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "ACK to Server boundary. Format: {'bit': 0|1}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Dequeue and emit after delay_ms; preserve FIFO ordering."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R008",
+        "R014",
+        "R015",
+        "R016",
+        "R017"
+      ]
+    }
+  ]
+}

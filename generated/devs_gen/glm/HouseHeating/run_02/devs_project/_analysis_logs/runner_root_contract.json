@@ -1,0 +1,27 @@
+{
+  "House_Heating_D1": {
+    "class_name": "House_Heating_D1",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1.py",
+    "logic_path": "House_Heating_D1",
+    "specification": {
+      "function": "Root coupled model for the house heating simulation. It contains the HouseHeatingProcess atomic model which manages the simulation logic, reading outdoor temperature schedules and emitting observation records. The root itself does not perform I/O or state transitions.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

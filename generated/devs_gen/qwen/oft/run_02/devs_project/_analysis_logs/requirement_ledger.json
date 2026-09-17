@@ -1,0 +1,641 @@
+{
+  "sources": [
+    {
+      "id": "S01",
+      "title": "General",
+      "text": "general:\n### General Implementation Requirements\n1. Language & Environment:\n- Target Language: Python 3.10+\n- Standard Libraries: `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `simpy`, `xdevs`.\n\n2. Input Interface (Arguments):\n- **CLI Arguments:** You MUST use the `argparse` library to handle configuration parameters.\n- **Data Stream:** If dynamic input is required, read from `sys.stdin` line-by-line.\n\n3. Output Interface:\n- Stream 1: Final State (sys.stdout)\n    - You MUST print ONLY JSONL objects containing the required events.\n    - Emit records in nondecreasing absolute simulation-time order.\n    - Schema: The objects MUST follow the structure described later. \n    - Example: `print(json.dumps({...}))`\n- Stream 2: Debug/Log data (sys.stderr)\n    - Print any other information (debug, progress, warnings) to Standard Error.\n\n4. Entry point: executable via `python run.py`\n\nDo not use real time, use simulation time, and guarantee the simulation ends in 10 seconds in real time."
+    },
+    {
+      "id": "S02",
+      "title": "Scenario",
+      "text": "scenario:\n1. System Objective: \nSimulate a \"Dropbox-like\" synchronization flow using two independent Alternating Bit Protocol (ABP) loops.\n- **Loop 1 (Upload):** Sender -> SubnetA -> Server.\n- **Loop 2 (Download):** Server -> SubnetB -> Receiver.\n- The Server acts as a buffer, decoupling the Sender from the Receiver.\n- The Server is a coupled entity containing ServerReceiver and\n  ServerSender. Components outside Server communicate through Server's\n  declared boundary ports; Server then routes those messages internally.\n  A top-level coupling must not address ServerReceiver or ServerSender\n  directly.\n2. Input Command Logic (Crucial):\n\n**Command A: \"control\" (The Upload Job)**\n- **Target:** The **Sender** entity.\n- **Semantics:** \"Add packets to the upload queue.\"\n- **Behavior:** - When `control <N>` is received: Update `total_packets_to_send += N`.\n    - If Sender was idle, it wakes up and starts uploading.\n    - If Sender was already busy, it just extends the current job.\n- **Frequency:** Can occur multiple times.\n\n**Command B: \"request\" (The Download Valve)**\n- **Target:** The **FileServerSender** (The component inside Server that talks to Receiver).\n- **Semantics:** \"Permission to download.\"\n- **Behavior:** Updates an internal boolean flag `download_allowed`.\n    - `request 1` -> Set `download_allowed = True`.\n    - `request 0` -> Set `download_allowed = False`.\n- **Frequency:** Can occur multiple times (toggle ON/OFF/ON).\n\n\n3. Functional Entity Behaviors:\n\n**The Sender (Uploader):**\n- **Behavior:** \n    - When `control` input > 0, add that many packets to `packets_remaining`. When `packets_remaining` > 0, start sending packets.\n    - When decides to send, first spends 10s preparing.\n    - ABP Logic: Sends Packet(seq=1, bit=0). Waits for ACK(bit=0).\n    - Timeout: If ACK not received in 20s, retransmits.\n    - Success: On correct ACK, flips bit, increments seq, update `packets_remaining`.\n    - Done: When all packets acknowledged, goes back to idle.\n\n**ServerReceiver (Ingress Logic):**\n- Receives Data from Sender.\n- **Processing:** 3s delay.\n- **Logic:** \n    - Wait for 3s, then check and send ACK:\n    - If Data packet bit matches expected bit:\n        1. Send ACK(bit) back to Sender **immediately**.\n        2. Push Data into the **Storage Queue**.\n        3. Flip expected bit.\n    - If mismatch (duplicate): Resend ACK(previous_bit) (standard ABP).\n\n**ServerSender (Egress Logic):**\n- **Processing:** No processing delay. \n- **Logic:** It attempts to send data to Receiver ONLY IF:\n    1. `request` input is 1 (Download Enabled).\n    2. **Storage Queue** is not empty.\n    3. Currently not waiting for an ACK.\n- **ABP Logic:** Pops packet from Queue -> Sends to Receiver -> Waits for ACK.\n- **Graceful Stop:** If `request` becomes 0 *during* a transfer, finish the current packet-ACK cycle, then stop sending.\n\n**The Receiver (Downloader):**\n- Receives Data from Server.\n- **Processing:** 10s delay (simulating slow download/write).\n- **Logic:** After processing, sends ACK(bit) back to Server.\n\n**The Subnets (A1, A2, B1, B2):**\n- Reliable, FIFO, fixed 3s delay. \n- A1: Sender -> Server. A2: Server -> Sender.\n- B1: Server -> Receiver. B2: Receiver -> Server.\n\n4. Simulation Message Directions (independent of stdout event names):\n- Sender receives `control` commands from InputHandler and ACKs from A2;\n  it sends data packets to A1. `preparation_started`, `timeout`, and\n  `ack_received` are observations of Sender behavior, not additional\n  outgoing DEVS messages.\n- Server receives uploaded packets from A1, download-valve changes from\n  InputHandler, and Receiver ACKs from B2. It sends Sender ACKs to A2 and\n  downloadable packets to B1. These five flows cross Server's coupled\n  boundary before being routed to ServerReceiver or ServerSender.\n- Receiver receives data packets from B1 and sends ACKs to B2.\n  `processing_started` is a stdout observation emitted when packet\n  processing begins; it is not the name or payload of a network input."
+    },
+    {
+      "id": "S03",
+      "title": "Args Input Output",
+      "text": "args_input_output:\n1. Command Line Arguments:\nThe script MUST accept the following arguments using `argparse`:\n* `--simulation_time` (float, optional): Simulation duration in milliseconds (simulation time). Default: 10000_000.0\n\n2. Input Format (stdin):\nInput is read from standard input (stdin) with the following format:\n* Each line: `HH:MM:SS type value` or `HH:MM:SS:mmm type value`\n* type:\n    - `control`: Sets the number of packets for the Sender to upload.\n    - `request`: Toggles the download permission for the Server (1 = Start/Resume Download, 0 = Pause/Stop).\n* Example stdin content:\n    ```\n    00:00:10:000 control 1\n    00:01:00:000 request 1\n    00:02:00:000 request 0\n    ```\n* The first line means: at 10 seconds, send 1 packet (control event)\n* The second line means: at 60 seconds, request download (request event)\n* The third line means: at 120 seconds, stop requesting (request event)\n\n3. Stdout JSON Schema (Event-Stream):\nThe automated checker validates the logic timing and sequence based on this stream.\nEach line is a single JSON object.\n\nStructure:\n```json\n{\n    \"timestamp_ms\": <float>,\n    \"model\": \"<model_name>\",\n    \"type\": \"<EVENT_TYPE>\",\n    \"val\": <dict>\n}\n```\n\n**Required Event Types:**\n\n**A. Inputs (Triggering Changes)**\n* `{\"model\": \"sender\", \"type\": \"control_cmd\", \"val\": {\"added\": <int>, \"total_remaining\": <int>}}`\n* `{\"model\": \"server_sender\", \"type\": \"download_valve_change\", \"val\": {\"allowed\": <bool>}}`\n\n**B. Sender Lifecycle (Upload)**\n* `{\"model\": \"sender\", \"type\": \"preparation_started\", \"val\": {\"duration\": 10000}}`: Log when the 10s wait begins\n* `{\"model\": \"sender\", \"type\": \"packet_sent\", \"val\": {\"seq\": <int>, \"bit\": <0|1>, \"is_retry\": <bool>}}`\n* `{\"model\": \"sender\", \"type\": \"ack_received\", \"val\": {\"bit\": <0|1>}}`\n* `{\"model\": \"sender\", \"type\": \"timeout\", \"val\": {\"seq\": <int>}}`\n\n**C. Server Lifecycle (Storage & Forwarding)**\n* `{\"model\": \"server_receiver\", \"type\": \"packet_received\", \"val\": {\"seq\": <int>, \"bit\": <0|1>}}`: Log arrival before processing\n* `{\"model\": \"server_receiver\", \"type\": \"ack_sent_to_sender\", \"val\": {\"bit\": <0|1>}}`\n* `{\"model\": \"server_sender\", \"type\": \"packet_forwarded\", \"val\": {\"seq\": <int>, \"bit\": <0|1>}}`\n* `{\"model\": \"server_sender\", \"type\": \"ack_received_from_receiver\", \"val\": {\"bit\": <0|1>}}`\n\n**D. Receiver Lifecycle (Download)**\n* `{\"model\": \"receiver\", \"type\": \"processing_started\", \"val\": {\"seq\": <int>, \"duration\": 10000}}` # Marks start of the 10s delay\n* `{\"model\": \"receiver\", \"type\": \"ack_sent\", \"val\": {\"bit\": <0|1>}}` # marks end of processing, and ack sent"
+    }
+  ],
+  "items": [
+    {
+      "id": "R001",
+      "detail": "The script MUST use the `argparse` library to handle configuration parameters.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R002",
+      "detail": "The script MUST read input from `sys.stdin` line-by-line if dynamic input is required.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R003",
+      "detail": "The script MUST print only JSONL objects containing the required events to `sys.stdout`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R004",
+      "detail": "The script MUST emit records in nondecreasing absolute simulation-time order.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R005",
+      "detail": "The script MUST print debug/log data to `sys.stderr`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R006",
+      "detail": "The script MUST be executable via `python run.py`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R007",
+      "detail": "Do not use real time, use simulation time, and guarantee the simulation ends in 10 seconds in real time.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R008",
+      "detail": "The system simulates a \"Dropbox-like\" synchronization flow using two independent Alternating Bit Protocol (ABP) loops.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R009",
+      "detail": "Loop 1 (Upload): Sender -> SubnetA -> Server.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R010",
+      "detail": "Loop 2 (Download): Server -> SubnetB -> Receiver.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R011",
+      "detail": "The Server acts as a buffer, decoupling the Sender from the Receiver.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R012",
+      "detail": "The Server is a coupled entity containing ServerReceiver and ServerSender.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R013",
+      "detail": "Components outside Server communicate through Server's declared boundary ports; Server then routes those messages internally.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R014",
+      "detail": "A top-level coupling must not address ServerReceiver or ServerSender directly.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R015",
+      "detail": "When `control <N>` is received, update `total_packets_to_send += N`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R016",
+      "detail": "If Sender was idle, it wakes up and starts uploading.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R017",
+      "detail": "If Sender was already busy, it just extends the current job.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R018",
+      "detail": "When `request 1` is received, set `download_allowed = True`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R019",
+      "detail": "When `request 0` is received, set `download_allowed = False`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R020",
+      "detail": "When `control` input > 0, add that many packets to `packets_remaining`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R021",
+      "detail": "When `packets_remaining` > 0, start sending packets.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R022",
+      "detail": "When decides to send, first spends 10s preparing.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R023",
+      "detail": "ABP Logic: Sends Packet(seq=1, bit=0). Waits for ACK(bit=0).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R024",
+      "detail": "Timeout: If ACK not received in 20s, retransmits.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R025",
+      "detail": "Success: On correct ACK, flips bit, increments seq, update `packets_remaining`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R026",
+      "detail": "Done: When all packets acknowledged, goes back to idle.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R027",
+      "detail": "ServerReceiver receives Data from Sender.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R028",
+      "detail": "ServerReceiver processes with 3s delay.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R029",
+      "detail": "After 3s, check and send ACK: If Data packet bit matches expected bit, send ACK(bit) back to Sender immediately.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R030",
+      "detail": "If Data packet bit matches expected bit, push Data into the Storage Queue.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R031",
+      "detail": "If Data packet bit matches expected bit, flip expected bit.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R032",
+      "detail": "If mismatch (duplicate), resend ACK(previous_bit).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R033",
+      "detail": "ServerSender receives download-valve changes from InputHandler and Receiver ACKs from B2.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R034",
+      "detail": "ServerSender sends Sender ACKs to A2 and downloadable packets to B1.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R035",
+      "detail": "ServerSender attempts to send data to Receiver ONLY IF `request` input is 1 (Download Enabled).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R036",
+      "detail": "ServerSender attempts to send data to Receiver ONLY IF Storage Queue is not empty.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R037",
+      "detail": "ServerSender attempts to send data to Receiver ONLY IF Currently not waiting for an ACK.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R038",
+      "detail": "ServerSender ABP Logic: Pops packet from Queue -> Sends to Receiver -> Waits for ACK.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R039",
+      "detail": "If `request` becomes 0 during a transfer, finish the current packet-ACK cycle, then stop sending.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R040",
+      "detail": "Receiver receives Data from Server.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R041",
+      "detail": "Receiver processes with 10s delay.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R042",
+      "detail": "After processing, sends ACK(bit) back to Server.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R043",
+      "detail": "Subnets (A1, A2, B1, B2) are reliable, FIFO, fixed 3s delay.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R044",
+      "detail": "A1: Sender -> Server. A2: Server -> Sender.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R045",
+      "detail": "B1: Server -> Receiver. B2: Receiver -> Server.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R046",
+      "detail": "Sender receives `control` commands from InputHandler and ACKs from A2; it sends data packets to A1.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "input_handler",
+          "consumer": "sender",
+          "producer_port": "",
+          "consumer_port": "control",
+          "payload": "control_cmd",
+          "trigger": ""
+        },
+        {
+          "producer": "a2",
+          "consumer": "sender",
+          "producer_port": "",
+          "consumer_port": "ack",
+          "payload": "ack_received",
+          "trigger": ""
+        },
+        {
+          "producer": "sender",
+          "consumer": "a1",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "packet_sent",
+          "trigger": ""
+        }
+      ]
+    },
+    {
+      "id": "R047",
+      "detail": "Server receives uploaded packets from A1, download-valve changes from InputHandler, and Receiver ACKs from B2.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "a1",
+          "consumer": "server",
+          "producer_port": "",
+          "consumer_port": "data_in",
+          "payload": "packet_received",
+          "trigger": ""
+        },
+        {
+          "producer": "input_handler",
+          "consumer": "server",
+          "producer_port": "",
+          "consumer_port": "download_valve",
+          "payload": "download_valve_change",
+          "trigger": ""
+        },
+        {
+          "producer": "b2",
+          "consumer": "server",
+          "producer_port": "",
+          "consumer_port": "ack_in",
+          "payload": "ack_received_from_receiver",
+          "trigger": ""
+        }
+      ]
+    },
+    {
+      "id": "R048",
+      "detail": "Server sends Sender ACKs to A2 and downloadable packets to B1.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "server",
+          "consumer": "a2",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "ack_sent_to_sender",
+          "trigger": ""
+        },
+        {
+          "producer": "server",
+          "consumer": "b1",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "packet_forwarded",
+          "trigger": ""
+        }
+      ]
+    },
+    {
+      "id": "R049",
+      "detail": "Receiver receives data packets from B1 and sends ACKs to B2.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "b1",
+          "consumer": "receiver",
+          "producer_port": "",
+          "consumer_port": "data_in",
+          "payload": "processing_started",
+          "trigger": ""
+        },
+        {
+          "producer": "receiver",
+          "consumer": "b2",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "ack_sent",
+          "trigger": ""
+        }
+      ]
+    },
+    {
+      "id": "R050",
+      "detail": "The script MUST accept the following arguments using `argparse`: `--simulation_time` (float, optional): Simulation duration in milliseconds (simulation time). Default: 10000_000.0",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R051",
+      "detail": "Input is read from standard input (stdin) with the following format: Each line: `HH:MM:SS type value` or `HH:MM:SS:mmm type value`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R052",
+      "detail": "type can be `control` or `request`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R053",
+      "detail": "Each line means: at HH:MM:SS:mmm, send a command of type with value.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R054",
+      "detail": "The automated checker validates the logic timing and sequence based on the stdout event stream.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R055",
+      "detail": "Each line is a single JSON object with structure: {\"timestamp_ms\": <float>, \"model\": \"<model_name>\", \"type\": \"<EVENT_TYPE>\", \"val\": <dict>}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R056",
+      "detail": "Required Event Type: {\"model\": \"sender\", \"type\": \"control_cmd\", \"val\": {\"added\": <int>, \"total_remaining\": <int>}}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R057",
+      "detail": "Required Event Type: {\"model\": \"server_sender\", \"type\": \"download_valve_change\", \"val\": {\"allowed\": <bool>}}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R058",
+      "detail": "Required Event Type: {\"model\": \"sender\", \"type\": \"preparation_started\", \"val\": {\"duration\": 10000}}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R059",
+      "detail": "Required Event Type: {\"model\": \"sender\", \"type\": \"packet_sent\", \"val\": {\"seq\": <int>, \"bit\": <0|1>, \"is_retry\": <bool>}}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R060",
+      "detail": "Required Event Type: {\"model\": \"sender\", \"type\": \"ack_received\", \"val\": {\"bit\": <0|1>}}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R061",
+      "detail": "Required Event Type: {\"model\": \"sender\", \"type\": \"timeout\", \"val\": {\"seq\": <int>}}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R062",
+      "detail": "Required Event Type: {\"model\": \"server_receiver\", \"type\": \"packet_received\", \"val\": {\"seq\": <int>, \"bit\": <0|1>}}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R063",
+      "detail": "Required Event Type: {\"model\": \"server_receiver\", \"type\": \"ack_sent_to_sender\", \"val\": {\"bit\": <0|1>}}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R064",
+      "detail": "Required Event Type: {\"model\": \"server_sender\", \"type\": \"packet_forwarded\", \"val\": {\"seq\": <int>, \"bit\": <0|1>}}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R065",
+      "detail": "Required Event Type: {\"model\": \"server_sender\", \"type\": \"ack_received_from_receiver\", \"val\": {\"bit\": <0|1>}}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R066",
+      "detail": "Required Event Type: {\"model\": \"receiver\", \"type\": \"processing_started\", \"val\": {\"seq\": <int>, \"duration\": 10000}}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R067",
+      "detail": "Required Event Type: {\"model\": \"receiver\", \"type\": \"ack_sent\", \"val\": {\"bit\": <0|1>}}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    }
+  ]
+}

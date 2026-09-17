@@ -1,0 +1,62 @@
+{
+  "StoreCashier": {
+    "class_name": "StoreCashier",
+    "file_path": "store_cashier_model/devs_project/StoreCashier.py",
+    "logic_path": "StoreCashier",
+    "specification": {
+      "function": "Top-level coupled DEVS model for the two-employee store cashier scenario. It instantiates one ClientGenerator, one FIFO Queue/dispatcher, and two Employee instances, and wires them so that generated clients flow into the queue, employee availability flows back to the queue, and instantaneous pairings flow from the queue to the selected employee; all JSONL event logging is performed by the atomic children, not by this coupled wrapper.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "client_mean",
+          "type": "float",
+          "structure": "Client inter-arrival mean in seconds; provided by runner/CLI (default 10.0) and passed to ClientGenerator."
+        },
+        {
+          "name": "client_stddev",
+          "type": "float",
+          "structure": "Client inter-arrival stddev in seconds; provided by runner/CLI (default 5.0) and passed to ClientGenerator."
+        },
+        {
+          "name": "employee_1_mean",
+          "type": "float",
+          "structure": "Employee 1 service-time mean in seconds; provided by runner/CLI (default 20.0) and passed to Employee instance with employee_id=1."
+        },
+        {
+          "name": "employee_1_stddev",
+          "type": "float",
+          "structure": "Employee 1 service-time stddev in seconds; provided by runner/CLI (default 0.0) and passed to Employee instance with employee_id=1."
+        },
+        {
+          "name": "employee_2_mean",
+          "type": "float",
+          "structure": "Employee 2 service-time mean in seconds; provided by runner/CLI (default 30.0) and passed to Employee instance with employee_id=2."
+        },
+        {
+          "name": "employee_2_stddev",
+          "type": "float",
+          "structure": "Employee 2 service-time stddev in seconds; provided by runner/CLI (default 4.0) and passed to Employee instance with employee_id=2."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Optional RNG seed for reproducibility; if provided by runner/CLI it is passed to stochastic children that sample times (ClientGenerator and Employee_2; Employee_1 is deterministic when stddev=0)."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

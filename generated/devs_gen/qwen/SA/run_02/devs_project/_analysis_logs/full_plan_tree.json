@@ -1,0 +1,783 @@
+{
+  "class_name": "StrategicAirlift_D0",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "StrategicAirlift_D0",
+      "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0.py",
+      "logic_path": "StrategicAirlift_D0",
+      "specification": {
+        "function": "Top-level coupled system that orchestrates the airfreight logistics simulation. Contains all major entities and manages their interactions.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "duration",
+            "type": "float",
+            "structure": "Total simulation time in time units"
+          },
+          {
+            "name": "num_aircraft",
+            "type": "int",
+            "structure": "Number of aircraft in the system. An integer >= 1"
+          },
+          {
+            "name": "pallet_interval",
+            "type": "float",
+            "structure": "Time interval between pallet generations in time units"
+          },
+          {
+            "name": "pallet_expiration_time",
+            "type": "float",
+            "structure": "Time window for pallet expiration (relative to generation)"
+          },
+          {
+            "name": "flight_time",
+            "type": "float",
+            "structure": "Flight duration for aircraft transport in time units"
+          },
+          {
+            "name": "unload_time",
+            "type": "float",
+            "structure": "Time required for unloading cargo at destination"
+          },
+          {
+            "name": "return_time",
+            "type": "float",
+            "structure": "Return flight duration for aircraft"
+          },
+          {
+            "name": "maintenance_time",
+            "type": "float",
+            "structure": "Duration of maintenance phase for aircraft"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "Facility",
+        "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0_libs/Facility.py",
+        "logic_path": "StrategicAirlift_D0.Facility",
+        "specification": {
+          "function": "Generates pallets at fixed intervals starting at t=0, with each pallet receiving a unique ID and an expiration time calculated as generation_time + pallet_expiration_time. Each generated pallet is immediately sent to the LoadingQueue via the pallet_out output port. For each generated pallet, a 'pallet_generated' event is written to stdout in JSONL format. The generation process stops when t >= duration. The model uses simulation time exclusively and does not use real time.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "For each generated pallet write one JSONL record with event 'pallet_generated' to stdout."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "pallet_interval",
+              "type": "float",
+              "structure": "Time interval between pallet generations in time units"
+            },
+            {
+              "name": "duration",
+              "type": "float",
+              "structure": "Total simulation time in time units"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "pallet_out",
+              "type": "dict",
+              "structure": "{'pallet_id': int, 'expiration_time': float}",
+              "protocol": {
+                "initial_signal": "at t=0",
+                "description": "Send generated pallet to LoadingQueue."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "autonomous_periodic_source"
+        }
+      },
+      {
+        "class_name": "LoadingQueue",
+        "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0_libs/LoadingQueue.py",
+        "logic_path": "StrategicAirlift_D0.LoadingQueue",
+        "specification": {
+          "function": "The LoadingQueue holds incoming pallets and monitors their deadlines. It maintains a FIFO queue of pallets, discarding any pallet whose expiration_time is reached before it is assigned to an aircraft. Each pallet remains owned by the queue and subject to its deadline until the Fleet Coordinator assigns it. When a pallet enters the queue, it emits a 'pallet_queued' event. When a pallet's deadline is reached, it emits a 'pallet_expired' event. The queue accepts pallets from Facility via 'pallet_in' and responds to assignment requests from FleetCoordinator via 'assignment_request_in'. It outputs assigned pallets to FleetCoordinator through 'pallet_claimed_out'. The queue operates on a simulation clock and processes events in time order. Pallets are stored in a list maintaining FIFO order. Expiration checks occur at each internal transition and when new pallets arrive. The model does not produce any output through DEVS ports beyond the required 'pallet_claimed_out'; all events are written to stdout as JSONL records. The queue starts empty and terminates when the simulation ends.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Write required queued and expired JSONL records when those state changes occur."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "pallet_in",
+              "type": "dict",
+              "structure": "{'pallet_id': int, 'expiration_time': float}",
+              "protocol": {
+                "initial_signal": "at t=0",
+                "description": "Receive pallets from Facility."
+              }
+            },
+            {
+              "name": "assignment_request_in",
+              "type": "dict",
+              "structure": "{'aircraft_id': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive the allocator's selected resource ID."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "pallet_claimed_out",
+              "type": "dict",
+              "structure": "{'aircraft_id': int, 'pallet_id': int, 'generation_time': float}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Return one FIFO work item in response to assignment_request_in."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_exclusive_dispatch_queue"
+        }
+      },
+      {
+        "class_name": "FleetCoordinator",
+        "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0_libs/FleetCoordinator.py",
+        "logic_path": "StrategicAirlift_D0.FleetCoordinator",
+        "specification": {
+          "function": "The FleetCoordinator monitors aircraft availability and pallet demand to assign cargo to idle aircraft. It maintains a queue of available pallets and a set of idle aircraft. When both resources are available, it assigns the next pallet (FIFO) to the next idle aircraft. The assignment is broadcast to the specific aircraft via its assignment_in port. The coordinator writes 'assignment_created' events to stdout when an assignment is made. Aircraft idle notifications are received through aircraft_idle_in, and pallet availability is signaled via pallet_available_in. The model does not maintain any persistent state beyond tracking which aircraft are idle and which pallets are queued. It operates on a zero-delay reactive basis, responding immediately to incoming messages. The model does not generate any internal events or timers. All actions are triggered by external messages. The model assumes that pallets are owned by the LoadingQueue until assignment is created. The model does not handle expiration of pallets or aircraft state changes directly; it only reacts to the availability signals. The model terminates when the simulation ends.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "For each completed match write one JSONL assignment record."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "aircraft_idle_in",
+              "type": "dict",
+              "structure": "{'aircraft_id': int}",
+              "protocol": {
+                "initial_signal": "at t=0",
+                "description": "Receive aircraft availability from Aircraft."
+              }
+            },
+            {
+              "name": "pallet_available_in",
+              "type": "dict",
+              "structure": "{'aircraft_id': int, 'pallet_id': int, 'generation_time': float}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive pallet availability from LoadingQueue."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "assignment_out",
+              "type": "dict",
+              "structure": "{'aircraft_id': int, 'pallet_id': int, 'generation_time': float}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Broadcast a tagged assignment; only the addressed Aircraft accepts it."
+              }
+            },
+            {
+              "name": "aircraft_request_out",
+              "type": "dict",
+              "structure": "{'aircraft_id': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Offer an available aircraft ID to LoadingQueue."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_exclusive_dispatch_queue"
+        }
+      },
+      {
+        "class_name": "Aircraft",
+        "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0_libs/Aircraft.py",
+        "logic_path": "StrategicAirlift_D0.Aircraft",
+        "specification": {
+          "function": "Represents a single aircraft with a stable ID. Executes the cyclic transport process: Wait idle at facility (until assigned) → Load assigned cargo (0s) → Fly to destination (takes `flight_time`) → Unload cargo (takes `unload_time`) → Return to facility (takes `return_time`) → Undergo maintenance/rest (takes `maintenance_time`) → Idle. Reports lifecycle events to stdout and emits DEVS events at appropriate simulation times. Aircraft state includes current phase, assigned pallet ID, and simulation time tracking. Aircraft starts idle at t=0 and reports availability immediately. Upon assignment, begins the transport cycle and emits 'depart' event when loading completes. After unloading, emits 'pallet_delivered' to Destination. After return, emits 'return' and 'maintenance_start'. After maintenance, emits 'maintenance_end' and becomes idle again. Each aircraft ignores assignments whose aircraft_id does not match its own. Aircraft state is fully deterministic: no external randomness or scheduling is used. Aircraft lifecycle is a cyclic process with fixed durations for each phase.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "aircraft_id",
+              "type": "int",
+              "structure": "Stable 1-based runtime instance ID"
+            },
+            {
+              "name": "flight_time",
+              "type": "float",
+              "structure": "Flight duration for aircraft transport in time units"
+            },
+            {
+              "name": "unload_time",
+              "type": "float",
+              "structure": "Time required for unloading cargo at destination"
+            },
+            {
+              "name": "return_time",
+              "type": "float",
+              "structure": "Return flight duration for aircraft"
+            },
+            {
+              "name": "maintenance_time",
+              "type": "float",
+              "structure": "Duration of maintenance phase for aircraft"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "assignment_in",
+              "type": "dict",
+              "structure": "{'aircraft_id': int, 'pallet_id': int, 'generation_time': float}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Accept only assignments whose aircraft_id matches this instance."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "aircraft_idle_out",
+              "type": "dict",
+              "structure": "{'aircraft_id': int}",
+              "protocol": {
+                "initial_signal": "at t=0 and after every completion",
+                "description": "Report availability to FleetCoordinator."
+              }
+            },
+            {
+              "name": "depart_out",
+              "type": "dict",
+              "structure": "{'aircraft_id': int, 'pallet_id': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send departure event to Destination."
+              }
+            },
+            {
+              "name": "return_out",
+              "type": "dict",
+              "structure": "{'aircraft_id': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send return event to FleetCoordinator."
+              }
+            },
+            {
+              "name": "maintenance_start_out",
+              "type": "dict",
+              "structure": "{'aircraft_id': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send maintenance start event to Destination."
+              }
+            },
+            {
+              "name": "maintenance_end_out",
+              "type": "dict",
+              "structure": "{'aircraft_id': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send maintenance end event to FleetCoordinator."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_available_worker"
+        }
+      },
+      {
+        "class_name": "Destination",
+        "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0_libs/Destination.py",
+        "logic_path": "StrategicAirlift_D0.Destination",
+        "specification": {
+          "function": "Receives delivered pallets from aircraft and computes latency. For each completed input, writes one JSONL record containing the pallet_id, aircraft_id, and computed latency to stdout. The model maintains no internal state beyond the received delivery information. Latency is calculated as delivery_time - generation_time, where delivery_time is the simulation time when the 'delivery_in' port receives a message. The model emits no DEVS output ports and requires no external input streams beyond its defined input port.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "For each completed input write one JSONL delivery record."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "delivery_in",
+              "type": "dict",
+              "structure": "{'pallet_id': int, 'aircraft_id': int, 'generation_time': float}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive delivery information from Aircraft."
+              }
+            }
+          ],
+          "output_ports": [],
+          "implementation_mechanisms": [],
+          "implementation_example": "jsonl_event_sink"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect Facility.pallet_out to LoadingQueue.pallet_in.",
+      "Connect FleetCoordinator.aircraft_request_out to LoadingQueue.assignment_request_in.",
+      "Connect LoadingQueue.pallet_claimed_out to FleetCoordinator.pallet_available_in.",
+      "Connect FleetCoordinator.assignment_out to Aircraft.assignment_in.",
+      "Connect Aircraft.aircraft_idle_out to FleetCoordinator.aircraft_idle_in.",
+      "Connect Aircraft.depart_out to Destination.delivery_in.",
+      "Connect Aircraft.return_out to FleetCoordinator.aircraft_idle_in.",
+      "Connect Aircraft.maintenance_start_out to Destination.delivery_in.",
+      "Connect Aircraft.maintenance_end_out to FleetCoordinator.aircraft_idle_in."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "Facility",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Facility",
+          "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0_libs/Facility.py",
+          "logic_path": "StrategicAirlift_D0.Facility",
+          "specification": {
+            "function": "Generates pallets at fixed intervals starting at t=0, with each pallet receiving a unique ID and an expiration time calculated as generation_time + pallet_expiration_time. Each generated pallet is immediately sent to the LoadingQueue via the pallet_out output port. For each generated pallet, a 'pallet_generated' event is written to stdout in JSONL format. The generation process stops when t >= duration. The model uses simulation time exclusively and does not use real time.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "For each generated pallet write one JSONL record with event 'pallet_generated' to stdout."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "pallet_interval",
+                "type": "float",
+                "structure": "Time interval between pallet generations in time units"
+              },
+              {
+                "name": "duration",
+                "type": "float",
+                "structure": "Total simulation time in time units"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "pallet_out",
+                "type": "dict",
+                "structure": "{'pallet_id': int, 'expiration_time': float}",
+                "protocol": {
+                  "initial_signal": "at t=0",
+                  "description": "Send generated pallet to LoadingQueue."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "autonomous_periodic_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "LoadingQueue",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "LoadingQueue",
+          "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0_libs/LoadingQueue.py",
+          "logic_path": "StrategicAirlift_D0.LoadingQueue",
+          "specification": {
+            "function": "The LoadingQueue holds incoming pallets and monitors their deadlines. It maintains a FIFO queue of pallets, discarding any pallet whose expiration_time is reached before it is assigned to an aircraft. Each pallet remains owned by the queue and subject to its deadline until the Fleet Coordinator assigns it. When a pallet enters the queue, it emits a 'pallet_queued' event. When a pallet's deadline is reached, it emits a 'pallet_expired' event. The queue accepts pallets from Facility via 'pallet_in' and responds to assignment requests from FleetCoordinator via 'assignment_request_in'. It outputs assigned pallets to FleetCoordinator through 'pallet_claimed_out'. The queue operates on a simulation clock and processes events in time order. Pallets are stored in a list maintaining FIFO order. Expiration checks occur at each internal transition and when new pallets arrive. The model does not produce any output through DEVS ports beyond the required 'pallet_claimed_out'; all events are written to stdout as JSONL records. The queue starts empty and terminates when the simulation ends.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Write required queued and expired JSONL records when those state changes occur."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "pallet_in",
+                "type": "dict",
+                "structure": "{'pallet_id': int, 'expiration_time': float}",
+                "protocol": {
+                  "initial_signal": "at t=0",
+                  "description": "Receive pallets from Facility."
+                }
+              },
+              {
+                "name": "assignment_request_in",
+                "type": "dict",
+                "structure": "{'aircraft_id': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive the allocator's selected resource ID."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "pallet_claimed_out",
+                "type": "dict",
+                "structure": "{'aircraft_id': int, 'pallet_id': int, 'generation_time': float}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Return one FIFO work item in response to assignment_request_in."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_exclusive_dispatch_queue"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "FleetCoordinator",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "FleetCoordinator",
+          "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0_libs/FleetCoordinator.py",
+          "logic_path": "StrategicAirlift_D0.FleetCoordinator",
+          "specification": {
+            "function": "The FleetCoordinator monitors aircraft availability and pallet demand to assign cargo to idle aircraft. It maintains a queue of available pallets and a set of idle aircraft. When both resources are available, it assigns the next pallet (FIFO) to the next idle aircraft. The assignment is broadcast to the specific aircraft via its assignment_in port. The coordinator writes 'assignment_created' events to stdout when an assignment is made. Aircraft idle notifications are received through aircraft_idle_in, and pallet availability is signaled via pallet_available_in. The model does not maintain any persistent state beyond tracking which aircraft are idle and which pallets are queued. It operates on a zero-delay reactive basis, responding immediately to incoming messages. The model does not generate any internal events or timers. All actions are triggered by external messages. The model assumes that pallets are owned by the LoadingQueue until assignment is created. The model does not handle expiration of pallets or aircraft state changes directly; it only reacts to the availability signals. The model terminates when the simulation ends.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "For each completed match write one JSONL assignment record."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "aircraft_idle_in",
+                "type": "dict",
+                "structure": "{'aircraft_id': int}",
+                "protocol": {
+                  "initial_signal": "at t=0",
+                  "description": "Receive aircraft availability from Aircraft."
+                }
+              },
+              {
+                "name": "pallet_available_in",
+                "type": "dict",
+                "structure": "{'aircraft_id': int, 'pallet_id': int, 'generation_time': float}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive pallet availability from LoadingQueue."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "assignment_out",
+                "type": "dict",
+                "structure": "{'aircraft_id': int, 'pallet_id': int, 'generation_time': float}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Broadcast a tagged assignment; only the addressed Aircraft accepts it."
+                }
+              },
+              {
+                "name": "aircraft_request_out",
+                "type": "dict",
+                "structure": "{'aircraft_id': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Offer an available aircraft ID to LoadingQueue."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_exclusive_dispatch_queue"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Aircraft",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Aircraft",
+          "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0_libs/Aircraft.py",
+          "logic_path": "StrategicAirlift_D0.Aircraft",
+          "specification": {
+            "function": "Represents a single aircraft with a stable ID. Executes the cyclic transport process: Wait idle at facility (until assigned) → Load assigned cargo (0s) → Fly to destination (takes `flight_time`) → Unload cargo (takes `unload_time`) → Return to facility (takes `return_time`) → Undergo maintenance/rest (takes `maintenance_time`) → Idle. Reports lifecycle events to stdout and emits DEVS events at appropriate simulation times. Aircraft state includes current phase, assigned pallet ID, and simulation time tracking. Aircraft starts idle at t=0 and reports availability immediately. Upon assignment, begins the transport cycle and emits 'depart' event when loading completes. After unloading, emits 'pallet_delivered' to Destination. After return, emits 'return' and 'maintenance_start'. After maintenance, emits 'maintenance_end' and becomes idle again. Each aircraft ignores assignments whose aircraft_id does not match its own. Aircraft state is fully deterministic: no external randomness or scheduling is used. Aircraft lifecycle is a cyclic process with fixed durations for each phase.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "aircraft_id",
+                "type": "int",
+                "structure": "Stable 1-based runtime instance ID"
+              },
+              {
+                "name": "flight_time",
+                "type": "float",
+                "structure": "Flight duration for aircraft transport in time units"
+              },
+              {
+                "name": "unload_time",
+                "type": "float",
+                "structure": "Time required for unloading cargo at destination"
+              },
+              {
+                "name": "return_time",
+                "type": "float",
+                "structure": "Return flight duration for aircraft"
+              },
+              {
+                "name": "maintenance_time",
+                "type": "float",
+                "structure": "Duration of maintenance phase for aircraft"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "assignment_in",
+                "type": "dict",
+                "structure": "{'aircraft_id': int, 'pallet_id': int, 'generation_time': float}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Accept only assignments whose aircraft_id matches this instance."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "aircraft_idle_out",
+                "type": "dict",
+                "structure": "{'aircraft_id': int}",
+                "protocol": {
+                  "initial_signal": "at t=0 and after every completion",
+                  "description": "Report availability to FleetCoordinator."
+                }
+              },
+              {
+                "name": "depart_out",
+                "type": "dict",
+                "structure": "{'aircraft_id': int, 'pallet_id': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send departure event to Destination."
+                }
+              },
+              {
+                "name": "return_out",
+                "type": "dict",
+                "structure": "{'aircraft_id': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send return event to FleetCoordinator."
+                }
+              },
+              {
+                "name": "maintenance_start_out",
+                "type": "dict",
+                "structure": "{'aircraft_id': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send maintenance start event to Destination."
+                }
+              },
+              {
+                "name": "maintenance_end_out",
+                "type": "dict",
+                "structure": "{'aircraft_id': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send maintenance end event to FleetCoordinator."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_available_worker"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Destination",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Destination",
+          "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0_libs/Destination.py",
+          "logic_path": "StrategicAirlift_D0.Destination",
+          "specification": {
+            "function": "Receives delivered pallets from aircraft and computes latency. For each completed input, writes one JSONL record containing the pallet_id, aircraft_id, and computed latency to stdout. The model maintains no internal state beyond the received delivery information. Latency is calculated as delivery_time - generation_time, where delivery_time is the simulation time when the 'delivery_in' port receives a message. The model emits no DEVS output ports and requires no external input streams beyond its defined input port.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "For each completed input write one JSONL delivery record."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "delivery_in",
+                "type": "dict",
+                "structure": "{'pallet_id': int, 'aircraft_id': int, 'generation_time': float}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive delivery information from Aircraft."
+                }
+              }
+            ],
+            "output_ports": [],
+            "implementation_mechanisms": [],
+            "implementation_example": "jsonl_event_sink"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

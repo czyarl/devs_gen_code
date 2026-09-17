@@ -1,0 +1,272 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "Offline_File_Transfer",
+      "model_type": "coupled",
+      "function": "Simulate a 'Dropbox-like' synchronization flow using two independent Alternating Bit Protocol (ABP) loops.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Simulation duration in milliseconds"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "Sender",
+        "model_type": "atomic",
+        "function": "Send data packets to Server via SubnetA.",
+        "external_io": [
+          {
+            "target": "stdin",
+            "content": "Read control commands"
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "control_cmd",
+            "type": "dict",
+            "structure": "{'added': int, 'total_remaining': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive control commands"
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "data_out",
+            "type": "dict",
+            "structure": "{'seq': int, 'bit': int, 'is_retry': bool}",
+            "protocol": {
+              "initial_signal": "after preparation",
+              "description": "Send data packets to SubnetA."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R008",
+          "R009",
+          "R012",
+          "R013",
+          "R014",
+          "R016"
+        ]
+      },
+      {
+        "class_name": "Server",
+        "model_type": "coupled",
+        "function": "Route packets between Sender and Receiver.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "uploaded_packets_in",
+            "type": "dict",
+            "structure": "{'seq': int, 'bit': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive uploaded packets from SubnetA."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "downloadable_packets_out",
+            "type": "dict",
+            "structure": "{'seq': int, 'bit': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send downloadable packets to SubnetB."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R008",
+          "R010",
+          "R015",
+          "R016"
+        ]
+      },
+      {
+        "class_name": "Receiver",
+        "model_type": "atomic",
+        "function": "Receive data packets from Server via SubnetB.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Print processing started and completion records"
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "data_in",
+            "type": "dict",
+            "structure": "{'seq': int, 'bit': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive data packets from SubnetB."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "ack_out",
+            "type": "dict",
+            "structure": "{'bit': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send ACKs to Server."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R011",
+          "R017"
+        ]
+      },
+      {
+        "class_name": "SubnetA",
+        "model_type": "atomic",
+        "function": "Apply a reliable, FIFO, fixed 3s delay.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "data_in",
+            "type": "dict",
+            "structure": "{'seq': int, 'bit': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive data packets from Sender."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "data_out",
+            "type": "dict",
+            "structure": "{'seq': int, 'bit': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send data packets to Server."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R018"
+        ]
+      },
+      {
+        "class_name": "SubnetB",
+        "model_type": "atomic",
+        "function": "Apply a reliable, FIFO, fixed 3s delay.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "data_in",
+            "type": "dict",
+            "structure": "{'seq': int, 'bit': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive data packets from Server."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "data_out",
+            "type": "dict",
+            "structure": "{'seq': int, 'bit': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send data packets to Receiver."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R018"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect Sender.data_out to SubnetA.data_in.",
+      "Connect SubnetA.data_out to Server.uploaded_packets_in.",
+      "Connect Server.downloadable_packets_out to SubnetB.data_in.",
+      "Connect SubnetB.data_out to Receiver.data_in.",
+      "Connect Receiver.ack_out to Server.ack_in.",
+      "Connect Server.ack_out to Sender.ack_in."
+    ]
+  }
+]

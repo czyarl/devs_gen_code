@@ -1,0 +1,92 @@
+[
+  {
+    "name": "StrategicAirlift_D0",
+    "description": "Coupled root. Contains the complete logistics process and routes messages between Facility, LoadingQueue, FleetCoordinator, Aircraft instances, and Destination.",
+    "children_names": [
+      "Facility",
+      "LoadingQueue",
+      "FleetCoordinator",
+      "Aircraft",
+      "Destination"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010"
+    ]
+  },
+  {
+    "name": "Facility",
+    "description": "Atomic model. Generates new pallets at regular intervals until `duration`, sends them to LoadingQueue, and writes `pallet_generated` records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R010"
+    ]
+  },
+  {
+    "name": "LoadingQueue",
+    "description": "Atomic model. Buffers pallets in FIFO order, monitors deadlines to discard expired pallets, responds to FleetCoordinator requests by returning the next pallet, and writes `pallet_queued` and `pallet_expired` records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R003",
+      "R005",
+      "R006",
+      "R009",
+      "R010",
+      "R004"
+    ]
+  },
+  {
+    "name": "FleetCoordinator",
+    "description": "Atomic model. Matches idle aircraft reports from Aircraft with available pallets by sending a request to LoadingQueue, then sends the resulting assignment to the selected Aircraft and writes `assignment_created` records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R003",
+      "R006",
+      "R007",
+      "R010",
+      "R005"
+    ]
+  },
+  {
+    "name": "Aircraft",
+    "description": "Atomic blueprint instantiated `num_aircraft` times by StrategicAirlift_D0 with a stable ID. Cycles through idle, load, fly, unload, return, and maintenance states, reports idle status to FleetCoordinator, sends delivery info to Destination, and writes `depart`, `return`, `maintenance_start`, and `maintenance_end` records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R005"
+    ]
+  },
+  {
+    "name": "Destination",
+    "description": "Atomic model. Receives delivery confirmation from Aircraft, computes latency, and writes `pallet_delivered` records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R003",
+      "R008",
+      "R009",
+      "R010"
+    ]
+  }
+]

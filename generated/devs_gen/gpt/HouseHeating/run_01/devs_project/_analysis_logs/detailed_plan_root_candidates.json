@@ -1,0 +1,197 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "House_Heating_D1",
+      "model_type": "coupled",
+      "function": "Top-level coupled DEVS model that composes one stdin-driven outdoor temperature schedule source with one room heating process. It wires scheduled outdoor temperatures into the heating dynamics so that the heating process can emit one JSONL observation per integer simulation second.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "default_outdoor_temp_c",
+          "type": "float",
+          "structure": "Scenario constant. Default scheduled outdoor temperature (degC) used when no stdin reading timestamp is <= current simulation time. Fixed value: 25.0."
+        },
+        {
+          "name": "heat_loss_factor",
+          "type": "float",
+          "structure": "Scenario constant. Fraction of the (room_temp - effective_outdoor_temp) gap lost each second. Fixed value: 0.10."
+        },
+        {
+          "name": "heater_gain_c",
+          "type": "float",
+          "structure": "Scenario constant. Heater adds this many degC during a step when previous control signal was 1. Fixed value: 0.5."
+        },
+        {
+          "name": "control_threshold_c",
+          "type": "float",
+          "structure": "Scenario constant. After updating room temperature at time t, set next control_signal to 1 if room_temp_c < this threshold else 0. Fixed value: 24.9."
+        },
+        {
+          "name": "initial_room_temp_c",
+          "type": "float",
+          "structure": "Scenario constant. Initial room temperature at simulation time 0 (degC). Fixed value: 25.0."
+        },
+        {
+          "name": "initial_control_signal",
+          "type": "int",
+          "structure": "Scenario constant. control_signal[0] initial value. Fixed value: 0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "OutdoorTempScheduleSource",
+        "model_type": "atomic",
+        "function": "Read the complete timestamped outdoor temperature schedule from sys.stdin once at initialization, store it as a time-indexed schedule, and autonomously emit the scheduled outdoor temperature (degC) for each integer simulation second t=0..(N-1) as a DEVS message to HeatingRoomProcess. The emitted value for a given second is the reading with greatest timestamp <= that second; if none exists, use default_outdoor_temp_c.",
+        "external_io": [
+          {
+            "target": "stdin",
+            "content": "READ. At model initialization, consume sys.stdin fully. Each non-empty line must be parsed as '<HH:MM:SS> <numeric_temp>'. Convert HH:MM:SS to integer seconds since 00:00:00. Store all successfully parsed readings; if multiple readings share the same second, the last one encountered in stdin order is used for that timestamp. Malformed/empty lines are ignored. No further stdin reads occur after initialization."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE (optional). Debug/validation messages about ignored malformed lines or parsing issues may be written to stderr; must not write any non-JSONL content to stdout."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "default_outdoor_temp_c",
+            "type": "float",
+            "structure": "From parent init arg. Default scheduled outdoor temperature when no reading timestamp is <= queried time. Value: 25.0."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "outdoor_temp_c_out",
+            "type": "dict",
+            "structure": "Per-second scheduled outdoor temperature message. Format: {'time_sec': int, 'outdoor_temp_c': float}. time_sec is the simulation second the value applies to (0,1,2,...).",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Autonomously send one message per integer second starting at time_sec=0 and then 1,2,... as the simulation advances. The receiver uses the message's time_sec to align it with its step update (which produces observations for time_sec>=1 using the previous second's outdoor value)."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R002",
+          "R006",
+          "R007",
+          "R008",
+          "R019"
+        ]
+      },
+      {
+        "class_name": "HeatingRoomProcess",
+        "model_type": "atomic",
+        "function": "Maintain room temperature and previous control signal. For each received scheduled outdoor temperature message for second (t-1), compute the deterministic update for observation time t: cap outdoor temperature to not exceed previous room temperature, apply 10% heat loss toward that effective outdoor temperature, apply delayed heater gain of 0.5 degC only if previous control signal was 1, then compute next control signal (1 if new room temp < 24.9 else 0). Write exactly one JSONL observation to stdout for each integer second t=1..int(simulate_time) as driven by the runner/coordinator stop condition.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "WRITE. Emit JSONL with exactly one JSON object per integer observation second in nondecreasing simulation-time order. Each record schema is exactly: {'time_sec': int, 'room_temp_c': float, 'heat_loss_temp_c': float, 'control_signal': int, 'heater_output_c': float}. For time_sec=t, values are derived from the step update using the scheduled outdoor temperature for second (t-1) capped to not exceed previous room_temp_c; heat_loss_temp_c is the post-loss temperature before heater gain; heater_output_c is 0.5 if previous control_signal was 1 else 0.0; room_temp_c = heat_loss_temp_c + heater_output_c; control_signal is the NEXT control signal after observing room_temp_c (1 if room_temp_c < 24.9 else 0). control_signal must be integer 0/1; time_sec must be integer-valued."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE (optional). Debug/progress messages may be written to stderr; must not write any non-JSONL content to stdout."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "initial_room_temp_c",
+            "type": "float",
+            "structure": "From parent init arg. Initial room temperature at time 0 (degC). Value: 25.0."
+          },
+          {
+            "name": "initial_control_signal",
+            "type": "int",
+            "structure": "From parent init arg. Initial control_signal[0]. Value: 0."
+          },
+          {
+            "name": "heat_loss_factor",
+            "type": "float",
+            "structure": "From parent init arg. Heat loss fraction per second. Value: 0.10."
+          },
+          {
+            "name": "heater_gain_c",
+            "type": "float",
+            "structure": "From parent init arg. Heater gain applied when previous control signal was 1. Value: 0.5."
+          },
+          {
+            "name": "control_threshold_c",
+            "type": "float",
+            "structure": "From parent init arg. Threshold for next control signal decision. Value: 24.9."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "outdoor_temp_c_in",
+            "type": "dict",
+            "structure": "Per-second scheduled outdoor temperature message. Format: {'time_sec': int, 'outdoor_temp_c': float}. Expected to arrive for time_sec=0,1,2,... in order.",
+            "protocol": {
+              "initial_signal": "expects to receive a first message for time_sec=0",
+              "description": "Receive one message per integer second. Upon receiving message with time_sec=k, treat it as the scheduled outdoor temperature for second k. For k>=0, the model performs the step update that produces the observation at time_sec=k+1 (using retained state from time_sec=k). The model must tolerate that the runner may stop before all potential messages are processed; it writes observations only for steps it actually executes."
+            }
+          }
+        ],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R001",
+          "R002",
+          "R005",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R019",
+          "R020",
+          "R021",
+          "R022",
+          "R023",
+          "R024",
+          "R025"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect OutdoorTempScheduleSource.outdoor_temp_c_out -> HeatingRoomProcess.outdoor_temp_c_in."
+    ]
+  }
+]

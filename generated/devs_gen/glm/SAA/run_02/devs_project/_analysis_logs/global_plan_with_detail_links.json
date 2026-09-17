@@ -1,0 +1,72 @@
+[
+  {
+    "name": "SAA_System",
+    "description": "Coupled root. Routes input requests through the processing pipeline and routes observable facts to the final report collector.",
+    "children_names": [
+      "InputSource",
+      "AlarmPipeline",
+      "ReportCollector"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016"
+    ]
+  },
+  {
+    "name": "InputSource",
+    "description": "The only atomic model that reads the input file. It sends each parsed request to AlarmPipeline and sends the corresponding input_reader event record to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R007",
+      "R016"
+    ]
+  },
+  {
+    "name": "AlarmPipeline",
+    "description": "Atomic model. Manages the AlarmAdmin busy state, applies the ordered delays for accepted requests, and sends alarmAdmin, authentication, and display event records along with operation facts to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R005",
+      "R006",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R016"
+    ]
+  },
+  {
+    "name": "ReportCollector",
+    "description": "Atomic model. Aggregates event and operation facts from other modules, determines the final state and simulation time, and writes exactly one combined JSON object to stdout when the simulation exits.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R015",
+      "R016"
+    ]
+  }
+]

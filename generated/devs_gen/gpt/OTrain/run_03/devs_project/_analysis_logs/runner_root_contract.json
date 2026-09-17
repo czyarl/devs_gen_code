@@ -1,0 +1,77 @@
+{
+  "OTrain": {
+    "class_name": "OTrain",
+    "file_path": "otrain_model/devs_project/OTrain.py",
+    "logic_path": "OTrain",
+    "specification": {
+      "function": "Top-level coupled DEVS model for the Ottawa O-Train scenario. It instantiates and wires together the single-train scheduler, five per-station passenger generators, five per-station FIFO boarding queues, and the onboard train passenger store so that: (1) train arrivals trigger station boarding and onboard alighting, (2) passenger generation feeds the correct station queue, and (3) each atomic model that changes state writes the required JSONL events to stdout in simulation-time order. The coupled wrapper itself contains no active state-transition logic and performs no OS I/O.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "station_ids",
+          "type": "list",
+          "structure": "Ordered station IDs for the scenario. Format: [1, 2, 3, 4, 5]. Used to instantiate per-station PassengerGenerator and StationQueue children."
+        },
+        {
+          "name": "station_names",
+          "type": "dict",
+          "structure": "Mapping from station_id to station name. Format: {1: 'Bayview', 2: 'Carling', 3: 'Carleton', 4: 'Confed', 5: 'Greenboro'}."
+        },
+        {
+          "name": "train_travel_interval_s",
+          "type": "float",
+          "structure": "Exact travel time between consecutive stations in seconds. Scenario constant: 225.0."
+        },
+        {
+          "name": "train_route_sequence",
+          "type": "list",
+          "structure": "Repeating route as a list of stops. Format: [{'station_id': int, 'direction': int}, ...]. Scenario constant sequence: [{'station_id': 1, 'direction': 0}, {'station_id': 2, 'direction': 0}, {'station_id': 3, 'direction': 0}, {'station_id': 4, 'direction': 0}, {'station_id': 5, 'direction': 1}, {'station_id': 4, 'direction': 1}, {'station_id': 3, 'direction': 1}, {'station_id': 2, 'direction': 1}, {'station_id': 1, 'direction': 0}]."
+        },
+        {
+          "name": "passenger_init_time_s",
+          "type": "float",
+          "structure": "Initialization passenger generation time in seconds. Scenario constant: 0.5."
+        },
+        {
+          "name": "passenger_interarrival_mean_min",
+          "type": "float",
+          "structure": "Mean of Normal inter-arrival distribution in minutes. Scenario constant: 5.0."
+        },
+        {
+          "name": "passenger_interarrival_std_min",
+          "type": "float",
+          "structure": "Std dev of Normal inter-arrival distribution in minutes. Scenario constant: 5.0."
+        },
+        {
+          "name": "passenger_interarrival_clamp_min_min",
+          "type": "float",
+          "structure": "Lower clamp bound for sampled inter-arrival in minutes. Scenario constant: 1.0."
+        },
+        {
+          "name": "passenger_interarrival_clamp_max_min",
+          "type": "float",
+          "structure": "Upper clamp bound for sampled inter-arrival in minutes. Scenario constant: 9.0."
+        },
+        {
+          "name": "boarding_alighting_step_s",
+          "type": "float",
+          "structure": "Serial per-passenger delay for boarding and alighting in seconds. Scenario constant: 0.025."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

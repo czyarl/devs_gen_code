@@ -1,0 +1,416 @@
+{
+  "detailed": {
+    "class_name": "Offline_File_Transfer",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Orchestrate a Dropbox-like synchronization flow using two independent Alternating Bit Protocol (ABP) loops. The root connects an InputSource to the Sender and Server, routes data through SubnetA and SubnetB between the Sender, Server, and Receiver, and manages the simulation boundary. It does not perform IO or state transitions itself.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Simulation duration in milliseconds (simulation time). Passed from CLI args."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect InputSource.control_out to Sender.control_in.",
+      "Connect InputSource.request_out to Server.request_in.",
+      "Connect Sender.data_out to SubnetA.in_from_sender.",
+      "Connect SubnetA.out_to_server to Server.data_in.",
+      "Connect Server.ack_out to SubnetA.in_from_server.",
+      "Connect SubnetA.out_to_sender to Sender.ack_in.",
+      "Connect Server.data_out to SubnetB.in_from_server.",
+      "Connect SubnetB.out_to_receiver to Receiver.data_in.",
+      "Connect Receiver.ack_out to SubnetB.in_from_receiver.",
+      "Connect SubnetB.out_to_server to Server.ack_in."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "InputSource",
+      "model_type": "atomic",
+      "function": "Read timestamped commands from stdin. Parse 'control' commands and forward them to the Sender. Parse 'request' commands and forward them to the ServerSender (via the Server boundary).",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Read lines from stdin. Format: HH:MM:SS[:mmm] type value. 'type' is 'control' or 'request'. 'value' is an integer. Parse timestamp to simulation time (milliseconds) and schedule output at that time."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "control_out",
+          "type": "dict",
+          "structure": "{'added': int, 'total_remaining': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send control command to Sender when the simulation time reaches the timestamp."
+          }
+        },
+        {
+          "name": "request_out",
+          "type": "dict",
+          "structure": "{'allowed': bool}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send request command to ServerSender when the simulation time reaches the timestamp."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R003",
+        "R011",
+        "R012",
+        "R023"
+      ]
+    },
+    {
+      "class_name": "Sender",
+      "model_type": "atomic",
+      "function": "Implement the Upload ABP logic. Manage packet queue, preparation delay, timeouts, and retransmissions. Send data packets to SubnetA and receive ACKs. Emit lifecycle events to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write JSONL records for 'control_cmd', 'preparation_started', 'packet_sent', 'ack_received', and 'timeout'."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "control_in",
+          "type": "dict",
+          "structure": "{'added': int, 'total_remaining': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive control command from InputSource to add packets to the queue."
+          }
+        },
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive ACK from SubnetA (from Server)."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send data packet to SubnetA."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R011",
+        "R013",
+        "R014",
+        "R019",
+        "R024",
+        "R025",
+        "R027",
+        "R028",
+        "R029",
+        "R030"
+      ]
+    },
+    {
+      "class_name": "Server",
+      "model_type": "coupled",
+      "function": "Encapsulate ServerReceiver and ServerSender. Route incoming data from SubnetA to ServerReceiver, incoming ACKs from SubnetB to ServerSender, and route outgoing ACKs and data to the appropriate subnets. Expose boundary ports for external communication.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive data from SubnetA (from Sender)."
+          }
+        },
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive ACK from SubnetB (from Receiver)."
+          }
+        },
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "{'allowed': bool}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive download valve request from InputSource."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send ACK to SubnetA (to Sender)."
+          }
+        },
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send data to SubnetB (to Receiver)."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R008",
+        "R009",
+        "R010",
+        "R015",
+        "R016",
+        "R020"
+      ]
+    },
+    {
+      "class_name": "Receiver",
+      "model_type": "atomic",
+      "function": "Implement the Download logic. Receive data packets from SubnetB, process with a fixed delay, and send ACKs back. Emit lifecycle events to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write JSONL records for 'processing_started' and 'ack_sent'."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive data from SubnetB (from Server)."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send ACK to SubnetB (to Server)."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R017",
+        "R021",
+        "R024",
+        "R035",
+        "R036"
+      ]
+    },
+    {
+      "class_name": "SubnetA",
+      "model_type": "atomic",
+      "function": "Simulate the network link between Sender and Server. Apply a fixed 3s delay to all messages passing through in either direction.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "in_from_sender",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive data from Sender."
+          }
+        },
+        {
+          "name": "in_from_server",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive ACK from Server."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "out_to_server",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Forward data to Server after delay."
+          }
+        },
+        {
+          "name": "out_to_sender",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Forward ACK to Sender after delay."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R014",
+        "R015",
+        "R018"
+      ]
+    },
+    {
+      "class_name": "SubnetB",
+      "model_type": "atomic",
+      "function": "Simulate the network link between Server and Receiver. Apply a fixed 3s delay to all messages passing through in either direction.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "in_from_server",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive data from Server."
+          }
+        },
+        {
+          "name": "in_from_receiver",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive ACK from Receiver."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "out_to_receiver",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Forward data to Receiver after delay."
+          }
+        },
+        {
+          "name": "out_to_server",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Forward ACK to Server after delay."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R016",
+        "R017",
+        "R018"
+      ]
+    }
+  ]
+}

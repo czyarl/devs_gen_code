@@ -1,0 +1,287 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "SAA_System",
+      "model_type": "coupled",
+      "function": "Top-level coupled DEVS model for the Secure Area Access Control scenario. It instantiates the request source, the access-processing pipeline, and the final report collector, and wires them so that parsed input requests drive the pipeline while all required observable facts (events and per-request operation results) are collected into exactly one final JSON report written after simulation end. The coupled wrapper itself contains no active state-transition logic and performs no external I/O.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "From CLI --test_name (required). Copied into the final output JSON field 'test_name'."
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "From CLI --input_file (optional). Path to the request text file. If omitted, the source behaves as having zero requests."
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "From CLI --alarm_admin_delay (optional), default 10.0 seconds. Used by AccessPipeline timing."
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "From CLI --authentication_delay (optional), default 2.0 seconds. Used by AccessPipeline timing."
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "From CLI --display_delay (optional), default 3.0 seconds. Used by AccessPipeline timing."
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "From CLI --max_simulation_time (optional), default 1000.0 seconds. Used by ReportCollector to cap reported simulation_time if the runner stops early before all display events are produced."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "InputFileSource",
+        "model_type": "atomic",
+        "function": "Read the request text file specified by input_file once at initialization, parse each non-empty line of the form 'HH:MM:SS 0 value', convert the timestamp to seconds, and deterministically schedule a DEVS message at that simulation time. For each parsed request, send (1) a business request message to AccessPipeline and (2) a corresponding public 'input_reader' event fact to ReportCollector. It does not write stdout/stderr.",
+        "external_io": [
+          {
+            "target": "file",
+            "content": "READ once during initialization from path input_file (if provided). Format: text lines; ignore blank lines. Each non-empty line must contain timestamp 'HH:MM:SS', port (assumed always '0'), and value ('0' disarm or '1' arm). Convert timestamp to seconds (hours*3600 + minutes*60 + seconds) and store as request_time float seconds for deterministic scheduling. If input_file is omitted or empty, produce no requests."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "input_file",
+            "type": "str",
+            "structure": "Parent init arg input_file (optional path)."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "request_out",
+            "type": "dict",
+            "structure": "Business request to be processed. Format: {'input_time': float, 'port': int, 'value': int, 'message': str}. Where message is exactly '{port value}' (e.g., '{0 1}').",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "At each parsed request timestamp t, emit one request dict with input_time=t, port=0, value in {0,1}, and message formatted exactly '{0 0}' or '{0 1}'. This message field is provided so downstream producers can reuse the exact formatting required for event messages."
+            }
+          },
+          {
+            "name": "input_event_fact_out",
+            "type": "dict",
+            "structure": "Public event fact for the required input_reader event. Format: {'time': float, 'component': str, 'message': str}. component must be 'input_reader'; message must be exactly '{port value}'.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "At each parsed request timestamp t, emit exactly one event fact with time=t, component='input_reader', and message exactly matching the input line's '{port value}' representation."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R002",
+          "R003",
+          "R005",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R014",
+          "R020",
+          "R021",
+          "R023",
+          "R025"
+        ]
+      },
+      {
+        "class_name": "AccessPipeline",
+        "model_type": "atomic",
+        "function": "Implement the AlarmAdmin busy/ignore rule and the timed AlarmAdmin→Authentication→Display chain using deterministic simulation time. It receives each request from InputFileSource; for every request it sends exactly one operation fact to ReportCollector (completed true/false). For accepted requests it also schedules and sends stage event facts to ReportCollector at the required times: 'alarmAdmin' at t+alarm_admin_delay, 'authentication' at t+alarm_admin_delay+authentication_delay (also freeing busy), and 'display' at t+...+display_delay. It maintains the system state internally starting at 'Disarmed' and updates it on accepted authentication completion; redundant accepted requests still run through the full chain.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "alarm_admin_delay",
+            "type": "float",
+            "structure": "Parent init arg alarm_admin_delay (seconds)."
+          },
+          {
+            "name": "authentication_delay",
+            "type": "float",
+            "structure": "Parent init arg authentication_delay (seconds)."
+          },
+          {
+            "name": "display_delay",
+            "type": "float",
+            "structure": "Parent init arg display_delay (seconds)."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "request_in",
+            "type": "dict",
+            "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int, 'message': str} where message is exactly '{port value}'.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive each scheduled request. Apply busy/ignore rule: if AlarmAdmin is working on a previous accepted request at arrival time, ignore this request (but still produce an operation fact with completed=false). If arrival time equals the authentication completion time of the previous accepted request, treat as not busy and accept (per rule)."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "stage_event_fact_out",
+            "type": "dict",
+            "structure": "Public stage event fact. Format: {'time': float, 'component': str, 'message': str, 'state': str (optional)}. 'state' is present only for authentication and display events: authentication state is 'DisarmValid' for value 0 or 'ArmValid' for value 1; display state is 'Disarmed' for value 0 or 'Armed' for value 1. message must be exactly '{port value}'.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "For each accepted request at time t: emit alarmAdmin event at t+alarm_admin_delay with component='alarmAdmin' and no state; emit authentication event at t+alarm_admin_delay+authentication_delay with component='authentication' and state as specified; emit display event at t+alarm_admin_delay+authentication_delay+display_delay with component='display' and state as specified. All emitted events reuse the request message exactly '{port value}'."
+            }
+          },
+          {
+            "name": "operation_fact_out",
+            "type": "dict",
+            "structure": "Per-request operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}. action is 'disarm' for value 0, 'arm' for value 1. completion_time is the authentication event time for accepted requests, else None.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Emit exactly one operation fact for every received request. If ignored due to busy, completed=false and completion_time=None. If accepted, completed=true and completion_time equals the authentication event time (t+alarm_admin_delay+authentication_delay)."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R002",
+          "R003",
+          "R008",
+          "R012",
+          "R013",
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R020",
+          "R021",
+          "R022",
+          "R023",
+          "R024",
+          "R025"
+        ]
+      },
+      {
+        "class_name": "ReportCollector",
+        "model_type": "atomic",
+        "function": "Collect all public event facts (input_reader from InputFileSource; alarmAdmin/authentication/display from AccessPipeline) and all per-request operation facts, then at simulation end sort and assemble exactly one final JSON object and write it to stdout. If any debug/progress output is produced, it is written only to stderr. It derives initial_state='Disarmed', final_state as the state after the last accepted request, and simulation_time as the time of the last emitted event unless capped by max_simulation_time when the runner stops early.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "WRITE exactly once at simulation end (e.g., in exit()). Output must be exactly one JSON object (not JSONL) with fields: {'test_name': str, 'simulation_time': float, 'initial_state': str, 'final_state': str, 'events': list[{'time': float, 'component': str, 'message': str, 'state': str (only for authentication/display)}], 'operations': list[{'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or null}]}. events sorted by nondecreasing 'time'; operations sorted by 'input_time'. All event 'message' values must be exactly '{port value}'. simulation_time is normally the max event time observed; if the simulation is terminated by the runner before all accepted display events occur, report simulation_time as max_simulation_time (the configured cap) to match the scenario rule."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE optional debug/progress text only (never JSON). If used, include minimal human-readable diagnostics; do not affect stdout JSON."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "test_name",
+            "type": "str",
+            "structure": "Parent init arg test_name copied into final JSON."
+          },
+          {
+            "name": "max_simulation_time",
+            "type": "float",
+            "structure": "Parent init arg max_simulation_time (seconds). Used only to cap reported simulation_time when the runner stops at the max before all display events are produced."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "input_event_fact_in",
+            "type": "dict",
+            "structure": "Public input_reader event fact. Format: {'time': float, 'component': str, 'message': str}. component is 'input_reader'.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive one input_reader event per input request from InputFileSource."
+            }
+          },
+          {
+            "name": "stage_event_fact_in",
+            "type": "dict",
+            "structure": "Public stage event fact. Format: {'time': float, 'component': str, 'message': str, 'state': str (optional)} as produced by AccessPipeline.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive alarmAdmin/authentication/display event facts for accepted requests from AccessPipeline."
+            }
+          },
+          {
+            "name": "operation_fact_in",
+            "type": "dict",
+            "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive exactly one operation record per input request from AccessPipeline, including ignored requests."
+            }
+          }
+        ],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R001",
+          "R002",
+          "R003",
+          "R004",
+          "R006",
+          "R007",
+          "R019",
+          "R020",
+          "R021",
+          "R022",
+          "R023",
+          "R024",
+          "R025"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect InputFileSource.request_out -> AccessPipeline.request_in.",
+      "Connect InputFileSource.input_event_fact_out -> ReportCollector.input_event_fact_in.",
+      "Connect AccessPipeline.stage_event_fact_out -> ReportCollector.stage_event_fact_in.",
+      "Connect AccessPipeline.operation_fact_out -> ReportCollector.operation_fact_in."
+    ]
+  }
+]

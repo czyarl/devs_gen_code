@@ -1,0 +1,99 @@
+[
+  {
+    "name": "SAA_System",
+    "description": "Top-level coupled DEVS model for the secure area access control simulation. Routes scheduled requests through the processing pipeline and routes structured event/operation facts to the final report collector.",
+    "children_names": [
+      "InputFileSource",
+      "AccessPipeline",
+      "ReportCollector"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  },
+  {
+    "name": "InputFileSource",
+    "description": "Atomic source that directly reads the request text file given by `--input_file`, parses `HH:MM:SS port value` lines into deterministic scheduled inputs, and sends each request at its timestamp to AccessPipeline while also sending the corresponding `input_reader` event fact to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R003",
+      "R005",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R014",
+      "R020",
+      "R021",
+      "R023",
+      "R025"
+    ]
+  },
+  {
+    "name": "AccessPipeline",
+    "description": "Atomic model implementing the AlarmAdmin→Authentication→Display timing chain and the AlarmAdmin busy/ignore rule; on each accepted request it schedules internal transitions at `t+alarm_admin_delay`, `t+alarm_admin_delay+authentication_delay` (also frees busy), and `t+...+display_delay`, sending the corresponding component event facts and operation completion facts to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R003",
+      "R008",
+      "R012",
+      "R013",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  },
+  {
+    "name": "ReportCollector",
+    "description": "Atomic collector that receives structured event and operation facts from InputFileSource and AccessPipeline, sorts events by nondecreasing time and operations by input_time, derives `initial_state`, `final_state`, and `simulation_time`, and writes exactly one combined JSON object to stdout at the end of simulation (debug only to stderr if needed).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R006",
+      "R007",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  }
+]

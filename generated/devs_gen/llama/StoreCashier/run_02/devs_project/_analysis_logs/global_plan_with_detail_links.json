@@ -1,0 +1,114 @@
+[
+  {
+    "name": "StoreCashier",
+    "description": "Coupled root. Routes messages through the store cashier system.",
+    "children_names": [
+      "ClientGenerator",
+      "Queue",
+      "Employee1",
+      "Employee2"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031"
+    ]
+  },
+  {
+    "name": "ClientGenerator",
+    "description": "Atomic model. Generates clients at specified inter-arrival times and sends them to the queue.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R006",
+      "R007",
+      "R008",
+      "R011",
+      "R013",
+      "R029",
+      "R028",
+      "R030",
+      "R031"
+    ]
+  },
+  {
+    "name": "Queue",
+    "description": "Atomic model. Manages the FIFO queue of clients and pairs them with available employees.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R006",
+      "R015",
+      "R014",
+      "R016",
+      "R030",
+      "R028",
+      "R029",
+      "R031"
+    ]
+  },
+  {
+    "name": "Employee1",
+    "description": "Atomic model. Simulates the behavior of employee 1, including service times and availability.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R006",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R018",
+      "R019",
+      "R028",
+      "R023",
+      "R029",
+      "R030",
+      "R031"
+    ]
+  },
+  {
+    "name": "Employee2",
+    "description": "Atomic model. Simulates the behavior of employee 2, including service times and availability.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R006",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R018",
+      "R019",
+      "R028",
+      "R023",
+      "R029",
+      "R030",
+      "R031"
+    ]
+  }
+]

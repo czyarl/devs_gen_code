@@ -1,0 +1,309 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "ABP_D1",
+      "model_type": "coupled",
+      "function": "Top-level Alternating Bit Protocol (ABP) scenario assembly: instantiate one Sender, one Receiver, and two independent deterministic-loss Subnet channels (forward: Sender→Receiver; backward: Receiver→Sender). Provide configuration via constructor arguments and route DEVS messages among children; no active state-transition logic and no OS I/O in this coupled wrapper.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "total_packets",
+          "type": "int",
+          "structure": "CLI --total_packets. Total number of data packets Sender must deliver sequentially (1..total_packets)."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "CLI --seed (default 42). Initial noise-state x for BOTH subnets; each subnet keeps independent x but both start from exactly this value."
+        },
+        {
+          "name": "timeout",
+          "type": "float",
+          "structure": "CLI --timeout (default 20) in ms. Sender internal ACK timeout duration."
+        },
+        {
+          "name": "sender_delay",
+          "type": "float",
+          "structure": "CLI --sender_delay (default 10) in ms. Sender preparation delay before every (re)transmission."
+        },
+        {
+          "name": "receiver_delay",
+          "type": "float",
+          "structure": "CLI --receiver_delay (default 10) in ms. Receiver processing delay per delivered packet."
+        },
+        {
+          "name": "channel_delay",
+          "type": "float",
+          "structure": "CLI --channel_delay (default 3) in ms. Transmission delay applied by each subnet when fate is pass."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "Sender",
+        "model_type": "atomic",
+        "function": "Autonomously starts at simulation time 0.0, repeatedly schedules a preparation delay then sends the current data packet (seq_num, alternating bit) as a DEVS message to the forward subnet; starts and manages an internal timeout for ACK reception, triggers retransmission on expiry, and validates/cancels pending retransmissions on matching ACK arrival. Writes required Sender JSONL event records to stdout when preparation starts, when a packet is handed to the subnet, and when an ACK is received/validated.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Write-only. Emit JSONL event records (one JSON object per line) and nothing else to stdout. Records must be emitted in nondecreasing absolute simulation-time order with time as float (ms, >=2 decimals). Schema per line: {\"time\": float, \"entity\": \"sender\", \"event\": str, \"payload\": dict}. Events produced by this model: (1) event=\"delay_start\" at the moment Sender starts a preparation delay; payload={\"type\":\"preparation\",\"duration\": float} where duration=sender_delay. (2) event=\"packet_sent\" at the moment preparation completes and the packet is handed to the forward subnet; payload={\"seq_num\": int, \"bit\": 0|1, \"is_retry\": bool}. (3) event=\"ack_received\" at the moment an ACK is delivered from the backward subnet; payload={\"ack_bit\": 0|1, \"is_valid\": bool} where is_valid indicates whether ack_bit matches current packet bit. No other stdout output."
+          },
+          {
+            "target": "stderr",
+            "content": "Write-only. Any non-KPI diagnostic/logging (if enabled) must go to stderr, never stdout."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "total_packets",
+            "type": "int",
+            "structure": "From ABP_D1.total_packets."
+          },
+          {
+            "name": "sender_delay",
+            "type": "float",
+            "structure": "From ABP_D1.sender_delay (ms)."
+          },
+          {
+            "name": "timeout",
+            "type": "float",
+            "structure": "From ABP_D1.timeout (ms)."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "ack_in",
+            "type": "dict",
+            "structure": "Delivered ACK from backward subnet. Format: {'ack_bit': int} where ack_bit is 0 or 1.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive ACKs delivered by backward subnet after channel_delay when fate=pass. On arrival, emit ack_received JSONL with is_valid computed against current packet bit; if valid, advance to next packet (or stop if done) and cancel any pending timeout/retransmission preparation per ABP rules including same-time ordering handled internally."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "pkt_out",
+            "type": "dict",
+            "structure": "Data packet handed to forward subnet. Format: {'seq_num': int, 'bit': int} where bit is 0 or 1.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "After each preparation delay (original or retransmission), send the current packet to the forward subnet. The Sender internally tracks whether this send is a retry for stdout logging (packet_sent.is_retry) but the subnet only requires seq_num and bit to deliver."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R004",
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R019",
+          "R020",
+          "R021",
+          "R022",
+          "R023",
+          "R032",
+          "R033",
+          "R034",
+          "R037",
+          "R038"
+        ]
+      },
+      {
+        "class_name": "Receiver",
+        "model_type": "atomic",
+        "function": "Accepts delivered data packets from the forward subnet, applies a processing delay, and manages a single additional waiting buffer slot while busy (drop further arrivals when buffer full). After processing each packet, writes required Receiver JSONL records to stdout and immediately sends an ACK (same bit) as a DEVS message to the backward subnet.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Write-only. Emit JSONL event records (one JSON object per line) and nothing else to stdout. Records must be emitted in nondecreasing absolute simulation-time order with time as float (ms, >=2 decimals). Schema per line: {\"time\": float, \"entity\": \"receiver\", \"event\": str, \"payload\": dict}. Events produced by this model: (1) event=\"delay_start\" at the moment Receiver starts processing a packet (must be emitted at start, not retrospectively); payload={\"type\":\"processing\",\"duration\": float} where duration=receiver_delay. (2) event=\"packet_received\" at the moment processing completes for that packet; payload={\"seq_num\": int, \"bit\": 0|1}. No other stdout output."
+          },
+          {
+            "target": "stderr",
+            "content": "Write-only. Any non-KPI diagnostic/logging (if enabled) must go to stderr, never stdout."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "receiver_delay",
+            "type": "float",
+            "structure": "From ABP_D1.receiver_delay (ms)."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "pkt_in",
+            "type": "dict",
+            "structure": "Delivered data packet from forward subnet. Format: {'seq_num': int, 'bit': int} where bit is 0 or 1.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive packets delivered by forward subnet after channel_delay when fate=pass. If idle, immediately start processing (emit delay_start) for receiver_delay; if busy and buffer empty, store first arrival in one-slot waiting buffer; if busy and buffer occupied, drop additional arrivals until slot released. After processing completes, emit packet_received and immediately enqueue/send an ACK with the same bit via ack_out; if a buffered packet exists, start its processing immediately (emit delay_start at that start time)."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "ack_out",
+            "type": "dict",
+            "structure": "ACK packet to backward subnet. Format: {'ack_bit': int} where ack_bit is 0 or 1.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Immediately after completing processing of a packet, send an ACK carrying the processed packet's bit to the backward subnet."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R004",
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R024",
+          "R025",
+          "R026",
+          "R035",
+          "R036",
+          "R037",
+          "R038"
+        ]
+      },
+      {
+        "class_name": "Subnet",
+        "model_type": "atomic",
+        "function": "Deterministic-loss uni-directional channel instance: on packet arrival, immediately compute noise update x_new=(17*x_old+11) mod 100, decide drop if x_new<10 else pass, update internal x_old=x_new, and write the required subnet packet_get JSONL record to stdout. If pass, schedule delivery after exactly channel_delay as a DEVS message to the configured endpoint port; if drop, emit nothing further for that packet.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Write-only. Emit JSONL event records (one JSON object per line) and nothing else to stdout. Records must be emitted in nondecreasing absolute simulation-time order with time as float (ms, >=2 decimals). Schema per line: {\"time\": float, \"entity\": \"subnet\", \"event\": \"packet_get\", \"payload\": {\"behavior\": \"drop\"|\"pass\", \"channel\": \"forward\"|\"backward\", \"noise_value\": int}}. Emit exactly once per packet arrival at the subnet, at the arrival time (immediately after fate determination, before any transmission delay). channel is a constructor-fixed label for the instance (\"forward\" for Sender→Receiver, \"backward\" for Receiver→Sender). noise_value is x_new used for the decision. No other stdout output."
+          },
+          {
+            "target": "stderr",
+            "content": "Write-only. Any non-KPI diagnostic/logging (if enabled) must go to stderr, never stdout."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "channel",
+            "type": "str",
+            "structure": "Explicit scenario constant set by ABP_D1 per instance: 'forward' for Sender->Receiver subnet, 'backward' for Receiver->Sender subnet."
+          },
+          {
+            "name": "seed",
+            "type": "int",
+            "structure": "From ABP_D1.seed. Initial internal noise state x_old for this subnet instance (both instances start from the same seed but evolve independently)."
+          },
+          {
+            "name": "channel_delay",
+            "type": "float",
+            "structure": "From ABP_D1.channel_delay (ms). Fixed delivery delay applied only when fate=pass."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "in_pkt",
+            "type": "dict",
+            "structure": "Incoming unit to be fate-determined. Tagged union by keys. Format either: (A) data packet {'seq_num': int, 'bit': int} for forward channel, or (B) ACK {'ack_bit': int} for backward channel.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive an arriving unit (data or ACK) from the upstream endpoint. Immediately compute x_new and fate; emit packet_get JSONL with behavior and noise_value; if pass, retain the unit and schedule delivery after exactly channel_delay on out_pkt; if drop, discard. The channel label is fixed by constructor and must match the upstream/downstream wiring (forward instance receives data packets; backward instance receives ACKs)."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "out_pkt",
+            "type": "dict",
+            "structure": "Delivered unit after channel_delay when fate=pass. Tagged union by keys, matching input: either {'seq_num': int, 'bit': int} or {'ack_bit': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "If and only if fate=pass for an arrival, output the same unit after exactly channel_delay to the downstream endpoint (Receiver for forward; Sender for backward)."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R004",
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R027",
+          "R028",
+          "R029",
+          "R030",
+          "R031",
+          "R037",
+          "R038"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect Sender.pkt_out to Subnet(forward).in_pkt.",
+      "Connect Subnet(forward).out_pkt to Receiver.pkt_in.",
+      "Connect Receiver.ack_out to Subnet(backward).in_pkt.",
+      "Connect Subnet(backward).out_pkt to Sender.ack_in."
+    ]
+  }
+]

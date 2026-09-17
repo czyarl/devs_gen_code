@@ -1,0 +1,30 @@
+[
+  {
+    "name": "StoreCashier",
+    "description": "Coupled root. Contains the complete cashier process, including client generation, queuing, and service.",
+    "children_names": [
+      "CashierProcess"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006"
+    ]
+  },
+  {
+    "name": "CashierProcess",
+    "description": "Atomic model. Manages client generation, FIFO queue, and two employees based on CLI parameters; writes all required JSONL events to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006"
+    ]
+  }
+]

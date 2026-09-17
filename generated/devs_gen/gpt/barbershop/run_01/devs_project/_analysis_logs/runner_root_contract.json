@@ -1,0 +1,47 @@
+{
+  "Barbershop_D1": {
+    "class_name": "Barbershop_D1",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1.py",
+    "logic_path": "Barbershop_D1",
+    "specification": {
+      "function": "Top-level coupled DEVS model for the barbershop scenario. It instantiates the required direct children (ScheduleSource, Reception, Checkhair, Cuthair) and provides only DEVS message routing so scheduled arrivals flow ScheduleSource -> Reception -> Checkhair -> Cuthair and completion feedback flows Cuthair -> Checkhair -> Reception. The coupled wrapper contains no active logic; same-time ordering is achieved by DEVS semantics within atomic models (internal completions and their immediate handoffs occur before processing external arrivals at the same simulation time).",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "reception_queue_capacity",
+          "type": "int",
+          "structure": "Strict maximum number of customers allowed in reception waiting area. Scenario constant: 8."
+        },
+        {
+          "name": "reception_checkin_time_s",
+          "type": "float",
+          "structure": "Reception check-in processing time per customer in seconds. Scenario constant: 5.0."
+        },
+        {
+          "name": "checkhair_consult_time_s",
+          "type": "float",
+          "structure": "Hair inspection/consultation time per customer in seconds. Scenario constant: 7.0."
+        },
+        {
+          "name": "cuthair_cut_time_s",
+          "type": "float",
+          "structure": "Hair cutting time per customer in seconds. Scenario constant: 20.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

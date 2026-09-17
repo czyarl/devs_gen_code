@@ -1,0 +1,167 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "SEIRD_D1",
+      "model_type": "coupled",
+      "function": "Top-level coupled model for the SEIRD epidemic simulation. Contains the complete SEIRD process and delegates the actual simulation to its child SEIRDModel.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "Mortality rate as percentage (0-100)"
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "Average days a person stays infectious"
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "Time step for numerical integration in days"
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "Average days from exposure to becoming infectious"
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "Total population size"
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "Initial number of infected individuals"
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "Transmission rate (β) per day"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in days"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "SEIRDModel",
+        "model_type": "atomic",
+        "function": "Initialize the complete SEIRD state from constructor parameters, advance at positive fixed steps strictly before simulation_time, and write exactly one final state with time=simulation_time.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "At the end of simulation, write exactly one JSON object to stdout. Format: {\"time\": float, \"susceptible\": float, \"exposed\": float, \"infective\": float, \"recovered\": float, \"deceased\": float}. Values come from this model's final internal state."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "mortality",
+            "type": "float",
+            "structure": "Mortality rate as percentage (0-100)"
+          },
+          {
+            "name": "infectivity_period",
+            "type": "float",
+            "structure": "Average days a person stays infectious"
+          },
+          {
+            "name": "dt",
+            "type": "float",
+            "structure": "Time step for numerical integration in days"
+          },
+          {
+            "name": "incubation_period",
+            "type": "float",
+            "structure": "Average days from exposure to becoming infectious"
+          },
+          {
+            "name": "total_population",
+            "type": "int",
+            "structure": "Total population size"
+          },
+          {
+            "name": "initial_infective",
+            "type": "int",
+            "structure": "Initial number of infected individuals"
+          },
+          {
+            "name": "transmission_rate",
+            "type": "float",
+            "structure": "Transmission rate (β) per day"
+          },
+          {
+            "name": "simulation_time",
+            "type": "float",
+            "structure": "Total simulation time in days"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R001",
+          "R002",
+          "R004",
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R019",
+          "R020",
+          "R021",
+          "R022",
+          "R023",
+          "R024",
+          "R025",
+          "R026",
+          "R027",
+          "R028",
+          "R029",
+          "R030",
+          "R031",
+          "R032",
+          "R033",
+          "R034",
+          "R035"
+        ]
+      }
+    ],
+    "coupling_rules": []
+  }
+]

@@ -1,0 +1,475 @@
+{
+  "class_name": "StoreCashier",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "StoreCashier",
+      "file_path": "store_cashier_model/devs_project/StoreCashier.py",
+      "logic_path": "StoreCashier",
+      "specification": {
+        "function": "Top-level two-employee store cashier simulation: composes a ClientGenerator, a FIFO Queue/dispatcher, and two Employee instances (Employee_1, Employee_2). Routes generated clients to the queue, routes queue pairing assignments to the addressed employee, and routes employee availability back to the queue. The coupled wrapper contains only structural composition and DEVS couplings; all timing, random sampling, and JSONL stdout logging are performed by atomic children.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "client_mean",
+            "type": "float",
+            "structure": "Client inter-arrival mean in seconds. Source: command line arg --client_mean. Default 10.0."
+          },
+          {
+            "name": "client_stddev",
+            "type": "float",
+            "structure": "Client inter-arrival stddev in seconds. Source: command line arg --client_stddev. Default 5.0."
+          },
+          {
+            "name": "employee_1_mean",
+            "type": "float",
+            "structure": "Employee 1 service mean in seconds. Source: command line arg --employee_1_mean. Default 20.0."
+          },
+          {
+            "name": "employee_1_stddev",
+            "type": "float",
+            "structure": "Employee 1 service stddev in seconds. Source: command line arg --employee_1_stddev. Default 0.0."
+          },
+          {
+            "name": "employee_2_mean",
+            "type": "float",
+            "structure": "Employee 2 service mean in seconds. Source: command line arg --employee_2_mean. Default 30.0."
+          },
+          {
+            "name": "employee_2_stddev",
+            "type": "float",
+            "structure": "Employee 2 service stddev in seconds. Source: command line arg --employee_2_stddev. Default 4.0."
+          },
+          {
+            "name": "seed",
+            "type": "int",
+            "structure": "Optional RNG seed for reproducibility. Source: command line arg --seed. If omitted, children may use an unseeded RNG or a deterministic fallback."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "ClientGenerator",
+        "file_path": "store_cashier_model/devs_project/StoreCashier_libs/ClientGenerator.py",
+        "logic_path": "StoreCashier.ClientGenerator",
+        "specification": {
+          "function": "ClientGenerator is an autonomous (no input ports) DEVS atomic source that produces a stream of client arrival messages over deterministic simulation time.\n\nResponsibilities and observable behavior\n- Generate sequential clients with strictly increasing client_id starting at 1.\n- Emit the first client at simulation time t = 0.0.\n- For each generated client, simultaneously:\n  1) send one DEVS message on output port clients_out with payload {'client_id': int, 'arrival_time': float} where arrival_time equals the current simulation time, and\n  2) write exactly one JSONL stdout record (event='client_generated') at that same simulation time, matching the locked external_io schema.\n- Continue generating clients until the next scheduled generation time would be strictly greater than the simulation horizon; do not emit any DEVS output or JSONL record after the horizon.\n\nSimulation clock and timing\n- Simulation time unit is seconds (float).\n- The model maintains a “next generation time” internal deadline. When the internal deadline is reached, it emits exactly one client and immediately schedules the next internal deadline based on a sampled inter-arrival interval.\n- Time ordering: because the simulator guarantees nondecreasing time order, the model must only emit at its current internal firing time and must not backdate timestamps.\n\nInter-arrival sampling and bounds\n- For client_id = 1: generation time is exactly 0.0 (no sampling).\n- For each subsequent client:\n  - Sample a candidate interval from a normal distribution with mean=client_mean and stddev=client_stddev using the model’s RNG stream.\n  - Enforce the required admissible range by bounding the interval to: 0 <= interval <= client_mean + 5*client_stddev.\n    - If client_stddev == 0.0, the interval must be exactly client_mean (within floating-point tolerance), and the upper bound equals client_mean.\n    - If the normal sample is outside the admissible range, resample until a value within range is obtained (equivalently acceptable to clamp, but resampling is preferred to preserve distribution shape within the allowed range).\n  - The next generation time is current_time + interval.\n  - Zero interval is allowed; in that case multiple clients may be generated at the same simulation time in successive zero-delay internal events, still producing sequential client_id and nondecreasing timestamps.\n\nState that must be remembered\n- next_client_id (int), initialized to 1.\n- next_time (float), initialized to 0.0.\n- RNG state:\n  - If seed is provided, derive a stable sub-seed for this component (e.g., seed + a fixed constant unique to ClientGenerator) and initialize a local RNG with it.\n  - If seed is not provided, use an unseeded RNG instance local to this component.\n\nStartup and termination\n- Startup: schedule the first internal event at t=0.0.\n- At each firing at time t:\n  - If t is within the simulation horizon (t <= horizon), emit the client message and JSONL record.\n  - Compute and schedule the next_time as described.\n  - If the computed next_time would be > horizon, become passive (no further internal events).\n- The model has no external transition behavior (no inputs).\n\nJSONL stdout record requirements (per emission)\n- Emit one line per generated client with fields:\n  {'time': float, 'time_str': 'HH:MM:SS:mmm', 'event': 'client_generated', 'entity_type': 'client_generator', 'entity': 'ClientGenerator', 'payload': {'client_id': int, 'arrival_time': float}}\n- time equals the current generation simulation time; payload.arrival_time equals time.\n- time_str must be formatted to match time in HH:MM:SS:mmm.\n\nEdge cases\n- client_mean may be 0.0: then all intervals must be 0.0 when stddev is also 0.0; otherwise bounded sampling still applies with upper bound 5*client_stddev.\n- client_stddev must be treated as nonnegative; if a negative value is provided, behavior should be to treat it as invalid configuration (raise an error at initialization) rather than silently proceed, because bounds become ill-defined.\n- Floating point rounding: comparisons to horizon should be robust; emissions must not occur for times that are strictly greater than horizon.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Write JSONL (one line per generated client) to stdout at the exact generation simulation time (nondecreasing time order guaranteed by the simulator). Schema per line: {'time': float, 'time_str': str(HH:MM:SS:mmm), 'event': 'client_generated', 'entity_type': 'client_generator', 'entity': 'ClientGenerator', 'payload': {'client_id': int, 'arrival_time': float}} where arrival_time equals the generation time (same as 'time'). Do not emit events after the simulation horizon."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name."
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None."
+            },
+            {
+              "name": "client_mean",
+              "type": "float",
+              "structure": "Inter-arrival mean in seconds. Source: StoreCashier.client_mean (default 10.0)."
+            },
+            {
+              "name": "client_stddev",
+              "type": "float",
+              "structure": "Inter-arrival stddev in seconds. Source: StoreCashier.client_stddev (default 5.0)."
+            },
+            {
+              "name": "seed",
+              "type": "int",
+              "structure": "Optional seed used to initialize this generator's RNG stream. Source: StoreCashier.seed. If provided, implementation should derive a stable sub-seed for this component (e.g., seed + constant) to avoid cross-component coupling."
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "clients_out",
+              "type": "dict",
+              "structure": "Generated client message. Format: {'client_id': int, 'arrival_time': float}.",
+              "protocol": {
+                "initial_signal": "at t=0.0",
+                "description": "At t=0.0 emit the first client with client_id=1 and arrival_time=0.0. For each subsequent client, schedule the next internal event after an inter-arrival interval constrained to 0 <= interval <= client_mean + 5*client_stddev, then emit the next sequential client_id with arrival_time equal to the current simulation time."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "autonomous_periodic_source"
+        }
+      },
+      {
+        "class_name": "Queue",
+        "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Queue.py",
+        "logic_path": "StoreCashier.Queue",
+        "specification": {
+          "function": "Queue is an atomic FIFO dispatcher that (1) buffers unpaired clients in strict arrival order and (2) tracks which employees are currently idle. It reacts to two kinds of incoming messages and, whenever possible, produces instantaneous (zero-simulation-time-delay) pairing assignments and a corresponding JSONL log line.\n\nSimulation time and horizon\n- The model’s notion of time is the simulator’s deterministic simulation clock in seconds (float).\n- All pairings occur at the current simulation time t when the model detects that at least one queued client and at least one available employee exist.\n- The model must not emit any pairing_out message or stdout JSONL record for a pairing whose pairing time t is strictly greater than the simulation horizon. (The horizon value is assumed to be enforced/known by the simulation runner; if the runner stops at the horizon, no further output will occur.)\n\nState to retain\n- waiting_clients: an unbounded FIFO queue of client records, each record retaining at least {'client_id': int, 'arrival_time': float}. FIFO order is the order of receipt on client_in (which corresponds to generation/arrival time order).\n- available_employees: a set or FIFO/priority list of currently idle employee_ids (ints). The model must ensure an employee_id is treated as available at most once at a time (i.e., do not accumulate duplicates).\n- pending_pairings: a transient list of pairing assignments computed to be emitted at the next immediate internal step (same simulation time).\n\nStartup behavior\n- The model does not autonomously emit any DEVS outputs at t=0.0.\n- It passively awaits external inputs. It may receive employee availability notifications at t=0.0 and client arrivals at t=0.0.\n\nInput handling: client_in\n- On receipt of a client_in message m = {'client_id': int, 'arrival_time': float} at simulation time t:\n  - Append the client record to waiting_clients (FIFO). The arrival_time must be preserved unchanged with that client until it is paired.\n  - After enqueueing, attempt to form as many pairings as possible at the same simulation time t (see “Pairing rule”).\n\nInput handling: employee_available_in\n- On receipt of an employee_available_in message m = {'employee_id': int} at simulation time t:\n  - Mark that employee_id as available/idle by adding it to available_employees if not already present.\n  - After recording availability, attempt to form as many pairings as possible at the same simulation time t (see “Pairing rule”).\n\nPairing rule (instantaneous, possibly multiple)\n- Whenever the model processes any external input at time t (either port), it must compute pairings repeatedly while both conditions hold:\n  (a) waiting_clients is non-empty, and\n  (b) available_employees is non-empty.\n- Each pairing consumes exactly one client (the oldest FIFO client) and exactly one available employee_id.\n- Employee selection policy: any deterministic policy is acceptable (e.g., smallest employee_id first) as long as it only uses currently available employees and does not violate FIFO client order.\n- For each pairing at time t, create an assignment dict:\n  {'client_id': <client_id>, 'arrival_time': <arrival_time>, 'employee_id': <employee_id>, 'paired_time': t}\n  and add it to pending_pairings.\n\nOutput timing and multiplicity\n- If pending_pairings is non-empty after processing inputs at time t, the model must schedule an immediate (zero-delay) internal output step at the same simulation time t.\n- At that internal step, emit exactly one pairing_out message per pending pairing (broadcast by the coupled model to both employees; only the addressed employee accepts).\n- At that same internal step and same simulation time t, write exactly one JSONL stdout record per pending pairing with:\n  {'time': t, 'time_str': HH:MM:SS:mmm formatted from t, 'event': 'client_paired', 'entity_type': 'queue', 'entity': 'Queue', 'payload': {'client_id': int, 'employee_id': 1|2, 'paired_time': t}}\n  where payload.paired_time equals t.\n- After emitting, clear pending_pairings.\n\nOrdering and simultaneity\n- If multiple pairings occur at the same simulation time t, the model emits multiple pairing_out messages and multiple JSONL lines all stamped with time=t. Their relative order among themselves may follow the internal deterministic employee selection order.\n- Across the whole simulation, the model’s stdout emissions must be in nondecreasing simulation-time order; this is satisfied by only printing at the time of the pairing decision.\n\nEdge cases and validity constraints\n- Duplicate availability notifications: if an employee_id that is already in available_employees is reported available again before being consumed by a pairing, the model must ignore the duplicate (do not create multiple “slots” for the same employee).\n- If a client arrives when no employees are available, it remains queued until an availability arrives.\n- If an availability arrives when no clients are waiting, the employee remains available until a client arrives.\n- The model must not drop or reorder clients; FIFO order is strict.\n- The model does not generate or modify client_id values.\n\nTermination\n- The model has no special autonomous termination action. It remains passive when no pending_pairings exist and waits for further inputs until the simulator stops at the horizon.\n- No stdout record is emitted after the horizon cutoff (enforced by the simulator/horizon-aware runner).",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Write JSONL (one line per pairing decision) to stdout at the exact pairing simulation time. Schema per line: {'time': float, 'time_str': str(HH:MM:SS:mmm), 'event': 'client_paired', 'entity_type': 'queue', 'entity': 'Queue', 'payload': {'client_id': int, 'employee_id': int(1|2), 'paired_time': float}} where paired_time equals the pairing time (same as 'time'). Do not emit events after the simulation horizon."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name."
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "client_in",
+              "type": "dict",
+              "structure": "Generated client message. Format: {'client_id': int, 'arrival_time': float}.",
+              "protocol": {
+                "initial_signal": "at t=0.0 from ClientGenerator.clients_out",
+                "description": "Enqueue each arriving client in FIFO order. The arrival_time must remain associated with the client while queued so it can be included in the later pairing assignment sent to the employee."
+              }
+            },
+            {
+              "name": "employee_available_in",
+              "type": "dict",
+              "structure": "Employee availability notification. Format: {'employee_id': int}.",
+              "protocol": {
+                "initial_signal": "at t=0.0 from each Employee.available_out",
+                "description": "Record that the given employee_id is idle and eligible to be paired with the next FIFO client. Availability can arrive at t=0.0 and after each service completion."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "pairing_out",
+              "type": "dict",
+              "structure": "Pairing assignment broadcast. Format: {'client_id': int, 'arrival_time': float, 'employee_id': int, 'paired_time': float}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Whenever both (a) at least one queued client and (b) at least one available employee exist, immediately (zero-time) pair the oldest queued client with one available employee. Emit one pairing_out message per pairing; paired_time equals current simulation time. Message is broadcast to all Employee instances; each employee accepts only if employee_id matches its own."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_exclusive_dispatch_queue"
+        }
+      },
+      {
+        "class_name": "Employee",
+        "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Employee.py",
+        "logic_path": "StoreCashier.Employee",
+        "specification": {
+          "function": "Behavioral contract (atomic Employee instance, instantiated as Employee_1 and Employee_2):\n\nResponsibility and observable behavior\n- Represents a single cashier employee that alternates between idle (available) and busy (serving one client).\n- Produces two observable effects:\n  1) DEVS output on available_out announcing readiness: payload {'employee_id': int}.\n  2) JSONL stdout records for employee_available and client_served exactly at the simulation times those semantic events occur.\n- Accepts pairing assignments on pairing_in that are broadcast by Queue; this instance must accept only assignments addressed to its own employee_id and must ignore all others.\n\nSimulation time and horizon\n- Simulation clock unit: seconds (float).\n- The model must not emit JSONL records whose event time is strictly greater than the global simulation horizon. (The horizon value is provided/managed by the simulator/runtime; this model must respect the runtime’s “do not print past horizon” rule when deciding whether to log at a given time.)\n\nState that must be remembered\n- employee_id: immutable identifier for filtering pairings and for payloads.\n- busy flag: whether currently serving a client.\n- current_client: None when idle; otherwise a dict retaining at least:\n  {'client_id': int, 'arrived': float, 'paired_time': float} where:\n  - arrived is the client’s original generation time (arrival_time from Queue pairing message).\n  - paired_time is the time the Queue paired the client to this employee (paired_time from pairing message).\n- service_deadline (float) or remaining_time until completion: defined only while busy.\n- RNG stream dedicated to this employee instance:\n  - If seed is provided, derive a stable per-employee sub-seed (e.g., seed + employee_id) so Employee_1 and Employee_2 have independent, reproducible streams.\n  - If seed is not provided, any deterministic fallback consistent within a run is acceptable.\n\nStartup behavior (t = 0.0)\n- At simulation time t=0.0, the employee is idle.\n- It must announce initial availability in two ways at t=0.0:\n  1) Emit available_out with {'employee_id': self.employee_id}.\n  2) Write one JSONL stdout record with event='employee_available' and payload {'employee_id': self.employee_id}.\n- After emitting this initial availability, the model remains idle awaiting a pairing assignment.\n\nInput handling: pairing_in\n- On receiving one or more pairing_in messages at a simulation time t:\n  - For each message m, first validate it is a dict with keys: client_id, arrival_time, employee_id, paired_time.\n  - If m['employee_id'] != self.employee_id: ignore it completely (no state change, no outputs).\n  - If m['employee_id'] == self.employee_id:\n    - If the employee is idle, accept exactly one such addressed pairing at that time and begin service for that client.\n    - If the employee is already busy, ignore the addressed pairing (the system design should prevent this, but the employee must remain safe: do not preempt, do not queue internally, do not change the current service).\n\nService start and duration sampling\n- When an addressed pairing is accepted at simulation time t_pair:\n  - Set busy = True and store current_client = {\n      'client_id': m['client_id'],\n      'arrived': m['arrival_time'],\n      'paired_time': m['paired_time']\n    }.\n  - Determine service duration d (seconds) as follows:\n    - If service_stddev == 0.0: set d = service_mean (within floating-point tolerance; no randomness).\n    - Else: sample a candidate from a normal distribution with mean=service_mean and stddev=service_stddev using this employee’s RNG; then enforce the required bound by constraining the final duration to the closed interval:\n        [service_mean - 3*service_stddev, service_mean + 3*service_stddev].\n      The constraint may be implemented by clamping or by resampling until in range; in all cases the final d must satisfy the bound.\n  - Schedule a single service completion internal event at time t_done = t_pair + d.\n\nService completion behavior (at t_done)\n- At the exact simulation time t_done when service completes (and only if t_done is not beyond the simulation horizon):\n  1) Write one JSONL stdout record for event='client_served' with:\n     - time = t_done\n     - entity_type='employee'\n     - entity = this model’s name (Employee_1 or Employee_2)\n     - payload:\n       {\n         'client_id': current_client['client_id'],\n         'employee_id': self.employee_id,\n         'arrived': current_client['arrived'],\n         'dispatched': t_done,\n         'delay': t_done - current_client['arrived']\n       }\n     Note: dispatched must equal the event time, and delay must be dispatched - arrived.\n  2) Immediately after completion at the same simulation time t_done, transition to idle and announce availability again:\n     - Emit available_out with {'employee_id': self.employee_id}.\n     - Write one JSONL stdout record for event='employee_available' at time t_done with payload {'employee_id': self.employee_id}.\n- After completion, clear current_client and return to waiting for the next addressed pairing.\n\nOutput timing and ordering\n- Availability and served-client outputs occur only at:\n  - t=0.0 (initial availability), and\n  - each service completion time.\n- Both the DEVS available_out message and the JSONL employee_available record must correspond to the same semantic availability moments.\n- All JSONL records emitted by this model must be timestamped with the current simulation time and rely on the simulator to preserve nondecreasing global time order.\n\nEdge cases and validity rules\n- Multiple pairing messages at the same time:\n  - If idle, accept at most one addressed pairing; ignore additional addressed pairings at that same time.\n  - Always ignore non-addressed pairings.\n- Zero or extremely small durations:\n  - If the bounded sampling yields d==0.0, completion occurs at the same simulation time as pairing; the model must still emit client_served and employee_available at that time (subject to horizon cutoff).\n- If service_stddev > 0 but service_mean - 3*service_stddev is negative, the lower bound is still that arithmetic value; the final duration must lie within the specified interval (which could include negative values). However, to preserve causal DEVS time, the implementation should ensure d is not negative; if a negative duration would otherwise occur, it must be adjusted to 0.0 (minimum) while still respecting the “bounded” intent as closely as possible.\n\nTermination\n- No special termination action is required beyond ceasing to emit JSONL beyond the simulation horizon. If a service completion would occur after the horizon, the model must not print the corresponding client_served or employee_available records (and may effectively remain busy/unfinished at stop).",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Write JSONL to stdout for two event types produced by this employee instance: (1) employee_available: emitted at t=0.0 and after each service completion time; schema: {'time': float, 'time_str': str(HH:MM:SS:mmm), 'event': 'employee_available', 'entity_type': 'employee', 'entity': 'Employee_1'|'Employee_2', 'payload': {'employee_id': int}}. (2) client_served: emitted at service completion time; schema: {'time': float, 'time_str': str(HH:MM:SS:mmm), 'event': 'client_served', 'entity_type': 'employee', 'entity': 'Employee_1'|'Employee_2', 'payload': {'client_id': int, 'employee_id': int, 'arrived': float, 'dispatched': float, 'delay': float}} where dispatched equals the completion time (same as 'time') and delay = dispatched - arrived. Do not emit events after the simulation horizon."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name (expected 'Employee_1' or 'Employee_2')."
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None."
+            },
+            {
+              "name": "employee_id",
+              "type": "int",
+              "structure": "Stable 1-based employee identifier. Source: StoreCashier constructs two instances with employee_id=1 and employee_id=2."
+            },
+            {
+              "name": "service_mean",
+              "type": "float",
+              "structure": "Service-time mean in seconds for this employee instance. Source: StoreCashier.employee_1_mean or StoreCashier.employee_2_mean."
+            },
+            {
+              "name": "service_stddev",
+              "type": "float",
+              "structure": "Service-time stddev in seconds for this employee instance. Source: StoreCashier.employee_1_stddev or StoreCashier.employee_2_stddev."
+            },
+            {
+              "name": "seed",
+              "type": "int",
+              "structure": "Optional seed used to initialize this employee's RNG stream. Source: StoreCashier.seed. If provided, implementation should derive a stable per-employee sub-seed (e.g., seed + employee_id) to keep streams independent."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "pairing_in",
+              "type": "dict",
+              "structure": "Pairing assignment broadcast from Queue. Format: {'client_id': int, 'arrival_time': float, 'employee_id': int, 'paired_time': float}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive pairing assignments broadcast by Queue. This instance must ignore any message whose employee_id does not equal its own employee_id. Upon accepting a pairing, it becomes busy (serving at most one client at a time) and schedules service completion after a duration constrained to service_mean-3*service_stddev <= duration <= service_mean+3*service_stddev; if service_stddev==0.0 then duration must equal service_mean within floating-point tolerance."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "available_out",
+              "type": "dict",
+              "structure": "Employee availability notification. Format: {'employee_id': int}.",
+              "protocol": {
+                "initial_signal": "at t=0.0",
+                "description": "Emit at t=0.0 to indicate initial availability, and emit again immediately upon service completion (at the completion simulation time) to indicate readiness for the next client."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_available_worker"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect ClientGenerator.clients_out to Queue.client_in.",
+      "Connect Queue.pairing_out to Employee_1.pairing_in and to Employee_2.pairing_in (broadcast); each Employee instance accepts only messages whose payload employee_id matches its own employee_id.",
+      "Connect Employee_1.available_out to Queue.employee_available_in.",
+      "Connect Employee_2.available_out to Queue.employee_available_in."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "ClientGenerator",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "ClientGenerator",
+          "file_path": "store_cashier_model/devs_project/StoreCashier_libs/ClientGenerator.py",
+          "logic_path": "StoreCashier.ClientGenerator",
+          "specification": {
+            "function": "ClientGenerator is an autonomous (no input ports) DEVS atomic source that produces a stream of client arrival messages over deterministic simulation time.\n\nResponsibilities and observable behavior\n- Generate sequential clients with strictly increasing client_id starting at 1.\n- Emit the first client at simulation time t = 0.0.\n- For each generated client, simultaneously:\n  1) send one DEVS message on output port clients_out with payload {'client_id': int, 'arrival_time': float} where arrival_time equals the current simulation time, and\n  2) write exactly one JSONL stdout record (event='client_generated') at that same simulation time, matching the locked external_io schema.\n- Continue generating clients until the next scheduled generation time would be strictly greater than the simulation horizon; do not emit any DEVS output or JSONL record after the horizon.\n\nSimulation clock and timing\n- Simulation time unit is seconds (float).\n- The model maintains a “next generation time” internal deadline. When the internal deadline is reached, it emits exactly one client and immediately schedules the next internal deadline based on a sampled inter-arrival interval.\n- Time ordering: because the simulator guarantees nondecreasing time order, the model must only emit at its current internal firing time and must not backdate timestamps.\n\nInter-arrival sampling and bounds\n- For client_id = 1: generation time is exactly 0.0 (no sampling).\n- For each subsequent client:\n  - Sample a candidate interval from a normal distribution with mean=client_mean and stddev=client_stddev using the model’s RNG stream.\n  - Enforce the required admissible range by bounding the interval to: 0 <= interval <= client_mean + 5*client_stddev.\n    - If client_stddev == 0.0, the interval must be exactly client_mean (within floating-point tolerance), and the upper bound equals client_mean.\n    - If the normal sample is outside the admissible range, resample until a value within range is obtained (equivalently acceptable to clamp, but resampling is preferred to preserve distribution shape within the allowed range).\n  - The next generation time is current_time + interval.\n  - Zero interval is allowed; in that case multiple clients may be generated at the same simulation time in successive zero-delay internal events, still producing sequential client_id and nondecreasing timestamps.\n\nState that must be remembered\n- next_client_id (int), initialized to 1.\n- next_time (float), initialized to 0.0.\n- RNG state:\n  - If seed is provided, derive a stable sub-seed for this component (e.g., seed + a fixed constant unique to ClientGenerator) and initialize a local RNG with it.\n  - If seed is not provided, use an unseeded RNG instance local to this component.\n\nStartup and termination\n- Startup: schedule the first internal event at t=0.0.\n- At each firing at time t:\n  - If t is within the simulation horizon (t <= horizon), emit the client message and JSONL record.\n  - Compute and schedule the next_time as described.\n  - If the computed next_time would be > horizon, become passive (no further internal events).\n- The model has no external transition behavior (no inputs).\n\nJSONL stdout record requirements (per emission)\n- Emit one line per generated client with fields:\n  {'time': float, 'time_str': 'HH:MM:SS:mmm', 'event': 'client_generated', 'entity_type': 'client_generator', 'entity': 'ClientGenerator', 'payload': {'client_id': int, 'arrival_time': float}}\n- time equals the current generation simulation time; payload.arrival_time equals time.\n- time_str must be formatted to match time in HH:MM:SS:mmm.\n\nEdge cases\n- client_mean may be 0.0: then all intervals must be 0.0 when stddev is also 0.0; otherwise bounded sampling still applies with upper bound 5*client_stddev.\n- client_stddev must be treated as nonnegative; if a negative value is provided, behavior should be to treat it as invalid configuration (raise an error at initialization) rather than silently proceed, because bounds become ill-defined.\n- Floating point rounding: comparisons to horizon should be robust; emissions must not occur for times that are strictly greater than horizon.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Write JSONL (one line per generated client) to stdout at the exact generation simulation time (nondecreasing time order guaranteed by the simulator). Schema per line: {'time': float, 'time_str': str(HH:MM:SS:mmm), 'event': 'client_generated', 'entity_type': 'client_generator', 'entity': 'ClientGenerator', 'payload': {'client_id': int, 'arrival_time': float}} where arrival_time equals the generation time (same as 'time'). Do not emit events after the simulation horizon."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name."
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None."
+              },
+              {
+                "name": "client_mean",
+                "type": "float",
+                "structure": "Inter-arrival mean in seconds. Source: StoreCashier.client_mean (default 10.0)."
+              },
+              {
+                "name": "client_stddev",
+                "type": "float",
+                "structure": "Inter-arrival stddev in seconds. Source: StoreCashier.client_stddev (default 5.0)."
+              },
+              {
+                "name": "seed",
+                "type": "int",
+                "structure": "Optional seed used to initialize this generator's RNG stream. Source: StoreCashier.seed. If provided, implementation should derive a stable sub-seed for this component (e.g., seed + constant) to avoid cross-component coupling."
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "clients_out",
+                "type": "dict",
+                "structure": "Generated client message. Format: {'client_id': int, 'arrival_time': float}.",
+                "protocol": {
+                  "initial_signal": "at t=0.0",
+                  "description": "At t=0.0 emit the first client with client_id=1 and arrival_time=0.0. For each subsequent client, schedule the next internal event after an inter-arrival interval constrained to 0 <= interval <= client_mean + 5*client_stddev, then emit the next sequential client_id with arrival_time equal to the current simulation time."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "autonomous_periodic_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Queue",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Queue",
+          "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Queue.py",
+          "logic_path": "StoreCashier.Queue",
+          "specification": {
+            "function": "Queue is an atomic FIFO dispatcher that (1) buffers unpaired clients in strict arrival order and (2) tracks which employees are currently idle. It reacts to two kinds of incoming messages and, whenever possible, produces instantaneous (zero-simulation-time-delay) pairing assignments and a corresponding JSONL log line.\n\nSimulation time and horizon\n- The model’s notion of time is the simulator’s deterministic simulation clock in seconds (float).\n- All pairings occur at the current simulation time t when the model detects that at least one queued client and at least one available employee exist.\n- The model must not emit any pairing_out message or stdout JSONL record for a pairing whose pairing time t is strictly greater than the simulation horizon. (The horizon value is assumed to be enforced/known by the simulation runner; if the runner stops at the horizon, no further output will occur.)\n\nState to retain\n- waiting_clients: an unbounded FIFO queue of client records, each record retaining at least {'client_id': int, 'arrival_time': float}. FIFO order is the order of receipt on client_in (which corresponds to generation/arrival time order).\n- available_employees: a set or FIFO/priority list of currently idle employee_ids (ints). The model must ensure an employee_id is treated as available at most once at a time (i.e., do not accumulate duplicates).\n- pending_pairings: a transient list of pairing assignments computed to be emitted at the next immediate internal step (same simulation time).\n\nStartup behavior\n- The model does not autonomously emit any DEVS outputs at t=0.0.\n- It passively awaits external inputs. It may receive employee availability notifications at t=0.0 and client arrivals at t=0.0.\n\nInput handling: client_in\n- On receipt of a client_in message m = {'client_id': int, 'arrival_time': float} at simulation time t:\n  - Append the client record to waiting_clients (FIFO). The arrival_time must be preserved unchanged with that client until it is paired.\n  - After enqueueing, attempt to form as many pairings as possible at the same simulation time t (see “Pairing rule”).\n\nInput handling: employee_available_in\n- On receipt of an employee_available_in message m = {'employee_id': int} at simulation time t:\n  - Mark that employee_id as available/idle by adding it to available_employees if not already present.\n  - After recording availability, attempt to form as many pairings as possible at the same simulation time t (see “Pairing rule”).\n\nPairing rule (instantaneous, possibly multiple)\n- Whenever the model processes any external input at time t (either port), it must compute pairings repeatedly while both conditions hold:\n  (a) waiting_clients is non-empty, and\n  (b) available_employees is non-empty.\n- Each pairing consumes exactly one client (the oldest FIFO client) and exactly one available employee_id.\n- Employee selection policy: any deterministic policy is acceptable (e.g., smallest employee_id first) as long as it only uses currently available employees and does not violate FIFO client order.\n- For each pairing at time t, create an assignment dict:\n  {'client_id': <client_id>, 'arrival_time': <arrival_time>, 'employee_id': <employee_id>, 'paired_time': t}\n  and add it to pending_pairings.\n\nOutput timing and multiplicity\n- If pending_pairings is non-empty after processing inputs at time t, the model must schedule an immediate (zero-delay) internal output step at the same simulation time t.\n- At that internal step, emit exactly one pairing_out message per pending pairing (broadcast by the coupled model to both employees; only the addressed employee accepts).\n- At that same internal step and same simulation time t, write exactly one JSONL stdout record per pending pairing with:\n  {'time': t, 'time_str': HH:MM:SS:mmm formatted from t, 'event': 'client_paired', 'entity_type': 'queue', 'entity': 'Queue', 'payload': {'client_id': int, 'employee_id': 1|2, 'paired_time': t}}\n  where payload.paired_time equals t.\n- After emitting, clear pending_pairings.\n\nOrdering and simultaneity\n- If multiple pairings occur at the same simulation time t, the model emits multiple pairing_out messages and multiple JSONL lines all stamped with time=t. Their relative order among themselves may follow the internal deterministic employee selection order.\n- Across the whole simulation, the model’s stdout emissions must be in nondecreasing simulation-time order; this is satisfied by only printing at the time of the pairing decision.\n\nEdge cases and validity constraints\n- Duplicate availability notifications: if an employee_id that is already in available_employees is reported available again before being consumed by a pairing, the model must ignore the duplicate (do not create multiple “slots” for the same employee).\n- If a client arrives when no employees are available, it remains queued until an availability arrives.\n- If an availability arrives when no clients are waiting, the employee remains available until a client arrives.\n- The model must not drop or reorder clients; FIFO order is strict.\n- The model does not generate or modify client_id values.\n\nTermination\n- The model has no special autonomous termination action. It remains passive when no pending_pairings exist and waits for further inputs until the simulator stops at the horizon.\n- No stdout record is emitted after the horizon cutoff (enforced by the simulator/horizon-aware runner).",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Write JSONL (one line per pairing decision) to stdout at the exact pairing simulation time. Schema per line: {'time': float, 'time_str': str(HH:MM:SS:mmm), 'event': 'client_paired', 'entity_type': 'queue', 'entity': 'Queue', 'payload': {'client_id': int, 'employee_id': int(1|2), 'paired_time': float}} where paired_time equals the pairing time (same as 'time'). Do not emit events after the simulation horizon."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name."
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "client_in",
+                "type": "dict",
+                "structure": "Generated client message. Format: {'client_id': int, 'arrival_time': float}.",
+                "protocol": {
+                  "initial_signal": "at t=0.0 from ClientGenerator.clients_out",
+                  "description": "Enqueue each arriving client in FIFO order. The arrival_time must remain associated with the client while queued so it can be included in the later pairing assignment sent to the employee."
+                }
+              },
+              {
+                "name": "employee_available_in",
+                "type": "dict",
+                "structure": "Employee availability notification. Format: {'employee_id': int}.",
+                "protocol": {
+                  "initial_signal": "at t=0.0 from each Employee.available_out",
+                  "description": "Record that the given employee_id is idle and eligible to be paired with the next FIFO client. Availability can arrive at t=0.0 and after each service completion."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "pairing_out",
+                "type": "dict",
+                "structure": "Pairing assignment broadcast. Format: {'client_id': int, 'arrival_time': float, 'employee_id': int, 'paired_time': float}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Whenever both (a) at least one queued client and (b) at least one available employee exist, immediately (zero-time) pair the oldest queued client with one available employee. Emit one pairing_out message per pairing; paired_time equals current simulation time. Message is broadcast to all Employee instances; each employee accepts only if employee_id matches its own."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_exclusive_dispatch_queue"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Employee",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Employee",
+          "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Employee.py",
+          "logic_path": "StoreCashier.Employee",
+          "specification": {
+            "function": "Behavioral contract (atomic Employee instance, instantiated as Employee_1 and Employee_2):\n\nResponsibility and observable behavior\n- Represents a single cashier employee that alternates between idle (available) and busy (serving one client).\n- Produces two observable effects:\n  1) DEVS output on available_out announcing readiness: payload {'employee_id': int}.\n  2) JSONL stdout records for employee_available and client_served exactly at the simulation times those semantic events occur.\n- Accepts pairing assignments on pairing_in that are broadcast by Queue; this instance must accept only assignments addressed to its own employee_id and must ignore all others.\n\nSimulation time and horizon\n- Simulation clock unit: seconds (float).\n- The model must not emit JSONL records whose event time is strictly greater than the global simulation horizon. (The horizon value is provided/managed by the simulator/runtime; this model must respect the runtime’s “do not print past horizon” rule when deciding whether to log at a given time.)\n\nState that must be remembered\n- employee_id: immutable identifier for filtering pairings and for payloads.\n- busy flag: whether currently serving a client.\n- current_client: None when idle; otherwise a dict retaining at least:\n  {'client_id': int, 'arrived': float, 'paired_time': float} where:\n  - arrived is the client’s original generation time (arrival_time from Queue pairing message).\n  - paired_time is the time the Queue paired the client to this employee (paired_time from pairing message).\n- service_deadline (float) or remaining_time until completion: defined only while busy.\n- RNG stream dedicated to this employee instance:\n  - If seed is provided, derive a stable per-employee sub-seed (e.g., seed + employee_id) so Employee_1 and Employee_2 have independent, reproducible streams.\n  - If seed is not provided, any deterministic fallback consistent within a run is acceptable.\n\nStartup behavior (t = 0.0)\n- At simulation time t=0.0, the employee is idle.\n- It must announce initial availability in two ways at t=0.0:\n  1) Emit available_out with {'employee_id': self.employee_id}.\n  2) Write one JSONL stdout record with event='employee_available' and payload {'employee_id': self.employee_id}.\n- After emitting this initial availability, the model remains idle awaiting a pairing assignment.\n\nInput handling: pairing_in\n- On receiving one or more pairing_in messages at a simulation time t:\n  - For each message m, first validate it is a dict with keys: client_id, arrival_time, employee_id, paired_time.\n  - If m['employee_id'] != self.employee_id: ignore it completely (no state change, no outputs).\n  - If m['employee_id'] == self.employee_id:\n    - If the employee is idle, accept exactly one such addressed pairing at that time and begin service for that client.\n    - If the employee is already busy, ignore the addressed pairing (the system design should prevent this, but the employee must remain safe: do not preempt, do not queue internally, do not change the current service).\n\nService start and duration sampling\n- When an addressed pairing is accepted at simulation time t_pair:\n  - Set busy = True and store current_client = {\n      'client_id': m['client_id'],\n      'arrived': m['arrival_time'],\n      'paired_time': m['paired_time']\n    }.\n  - Determine service duration d (seconds) as follows:\n    - If service_stddev == 0.0: set d = service_mean (within floating-point tolerance; no randomness).\n    - Else: sample a candidate from a normal distribution with mean=service_mean and stddev=service_stddev using this employee’s RNG; then enforce the required bound by constraining the final duration to the closed interval:\n        [service_mean - 3*service_stddev, service_mean + 3*service_stddev].\n      The constraint may be implemented by clamping or by resampling until in range; in all cases the final d must satisfy the bound.\n  - Schedule a single service completion internal event at time t_done = t_pair + d.\n\nService completion behavior (at t_done)\n- At the exact simulation time t_done when service completes (and only if t_done is not beyond the simulation horizon):\n  1) Write one JSONL stdout record for event='client_served' with:\n     - time = t_done\n     - entity_type='employee'\n     - entity = this model’s name (Employee_1 or Employee_2)\n     - payload:\n       {\n         'client_id': current_client['client_id'],\n         'employee_id': self.employee_id,\n         'arrived': current_client['arrived'],\n         'dispatched': t_done,\n         'delay': t_done - current_client['arrived']\n       }\n     Note: dispatched must equal the event time, and delay must be dispatched - arrived.\n  2) Immediately after completion at the same simulation time t_done, transition to idle and announce availability again:\n     - Emit available_out with {'employee_id': self.employee_id}.\n     - Write one JSONL stdout record for event='employee_available' at time t_done with payload {'employee_id': self.employee_id}.\n- After completion, clear current_client and return to waiting for the next addressed pairing.\n\nOutput timing and ordering\n- Availability and served-client outputs occur only at:\n  - t=0.0 (initial availability), and\n  - each service completion time.\n- Both the DEVS available_out message and the JSONL employee_available record must correspond to the same semantic availability moments.\n- All JSONL records emitted by this model must be timestamped with the current simulation time and rely on the simulator to preserve nondecreasing global time order.\n\nEdge cases and validity rules\n- Multiple pairing messages at the same time:\n  - If idle, accept at most one addressed pairing; ignore additional addressed pairings at that same time.\n  - Always ignore non-addressed pairings.\n- Zero or extremely small durations:\n  - If the bounded sampling yields d==0.0, completion occurs at the same simulation time as pairing; the model must still emit client_served and employee_available at that time (subject to horizon cutoff).\n- If service_stddev > 0 but service_mean - 3*service_stddev is negative, the lower bound is still that arithmetic value; the final duration must lie within the specified interval (which could include negative values). However, to preserve causal DEVS time, the implementation should ensure d is not negative; if a negative duration would otherwise occur, it must be adjusted to 0.0 (minimum) while still respecting the “bounded” intent as closely as possible.\n\nTermination\n- No special termination action is required beyond ceasing to emit JSONL beyond the simulation horizon. If a service completion would occur after the horizon, the model must not print the corresponding client_served or employee_available records (and may effectively remain busy/unfinished at stop).",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Write JSONL to stdout for two event types produced by this employee instance: (1) employee_available: emitted at t=0.0 and after each service completion time; schema: {'time': float, 'time_str': str(HH:MM:SS:mmm), 'event': 'employee_available', 'entity_type': 'employee', 'entity': 'Employee_1'|'Employee_2', 'payload': {'employee_id': int}}. (2) client_served: emitted at service completion time; schema: {'time': float, 'time_str': str(HH:MM:SS:mmm), 'event': 'client_served', 'entity_type': 'employee', 'entity': 'Employee_1'|'Employee_2', 'payload': {'client_id': int, 'employee_id': int, 'arrived': float, 'dispatched': float, 'delay': float}} where dispatched equals the completion time (same as 'time') and delay = dispatched - arrived. Do not emit events after the simulation horizon."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name (expected 'Employee_1' or 'Employee_2')."
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None."
+              },
+              {
+                "name": "employee_id",
+                "type": "int",
+                "structure": "Stable 1-based employee identifier. Source: StoreCashier constructs two instances with employee_id=1 and employee_id=2."
+              },
+              {
+                "name": "service_mean",
+                "type": "float",
+                "structure": "Service-time mean in seconds for this employee instance. Source: StoreCashier.employee_1_mean or StoreCashier.employee_2_mean."
+              },
+              {
+                "name": "service_stddev",
+                "type": "float",
+                "structure": "Service-time stddev in seconds for this employee instance. Source: StoreCashier.employee_1_stddev or StoreCashier.employee_2_stddev."
+              },
+              {
+                "name": "seed",
+                "type": "int",
+                "structure": "Optional seed used to initialize this employee's RNG stream. Source: StoreCashier.seed. If provided, implementation should derive a stable per-employee sub-seed (e.g., seed + employee_id) to keep streams independent."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "pairing_in",
+                "type": "dict",
+                "structure": "Pairing assignment broadcast from Queue. Format: {'client_id': int, 'arrival_time': float, 'employee_id': int, 'paired_time': float}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive pairing assignments broadcast by Queue. This instance must ignore any message whose employee_id does not equal its own employee_id. Upon accepting a pairing, it becomes busy (serving at most one client at a time) and schedules service completion after a duration constrained to service_mean-3*service_stddev <= duration <= service_mean+3*service_stddev; if service_stddev==0.0 then duration must equal service_mean within floating-point tolerance."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "available_out",
+                "type": "dict",
+                "structure": "Employee availability notification. Format: {'employee_id': int}.",
+                "protocol": {
+                  "initial_signal": "at t=0.0",
+                  "description": "Emit at t=0.0 to indicate initial availability, and emit again immediately upon service completion (at the completion simulation time) to indicate readiness for the next client."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_available_worker"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

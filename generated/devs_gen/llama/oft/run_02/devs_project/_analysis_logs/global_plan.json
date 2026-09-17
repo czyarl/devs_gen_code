@@ -1,0 +1,122 @@
+[
+  {
+    "name": "Offline_File_Transfer",
+    "description": "Top-level coupled model. Routes messages through the file transfer process.",
+    "children_names": [
+      "InputHandler",
+      "Sender",
+      "Server",
+      "Receiver"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026"
+    ]
+  },
+  {
+    "name": "InputHandler",
+    "description": "Atomic model. Reads control and request commands from stdin and sends them to the Sender and Server.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R014",
+      "R017",
+      "R024",
+      "R025"
+    ]
+  },
+  {
+    "name": "Sender",
+    "description": "Atomic model. Manages the upload of packets to the Server.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R015",
+      "R018",
+      "R019",
+      "R010",
+      "R011",
+      "R012",
+      "R014",
+      "R016",
+      "R017",
+      "R021"
+    ]
+  },
+  {
+    "name": "Server",
+    "description": "Coupled model. Routes messages between the Sender, Receiver, and network.",
+    "children_names": [
+      "ServerReceiver",
+      "ServerSender"
+    ],
+    "related_requirement_ids": [
+      "R010",
+      "R011",
+      "R020",
+      "R021",
+      "R012",
+      "R013",
+      "R017",
+      "R019"
+    ]
+  },
+  {
+    "name": "ServerReceiver",
+    "description": "Atomic model. Receives packets from the Sender and sends ACKs.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R020",
+      "R011",
+      "R019"
+    ]
+  },
+  {
+    "name": "ServerSender",
+    "description": "Atomic model. Sends packets to the Receiver based on the download request.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R021",
+      "R011",
+      "R014",
+      "R017",
+      "R019"
+    ]
+  },
+  {
+    "name": "Receiver",
+    "description": "Atomic model. Receives packets from the Server and sends ACKs.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R022",
+      "R010",
+      "R011",
+      "R013",
+      "R019",
+      "R020",
+      "R021"
+    ]
+  }
+]

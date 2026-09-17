@@ -1,0 +1,160 @@
+{
+  "detailed": {
+    "class_name": "SEIRD_D1",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Contain the autonomous epidemic simulation process. It receives configuration parameters from the command line and instantiates the atomic model responsible for the SEIRD logic. It does not perform any state transitions or IO operations itself.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "Time step for numerical integration in days. Source: CLI arg --dt."
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in days. Source: CLI arg --simulation_time."
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "Total population size. Source: CLI arg --total_population."
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "Initial number of infected individuals. Source: CLI arg --initial_infective."
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "Transmission rate (β) per day. Source: CLI arg --transmission_rate."
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "Average days from exposure to becoming infectious. Source: CLI arg --incubation_period."
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "Average days a person stays infectious. Source: CLI arg --infectivity_period."
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "Mortality rate as percentage (0-100). Source: CLI arg --mortality."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": []
+  },
+  "children": [
+    {
+      "class_name": "SeirdEpidemicModel",
+      "model_type": "atomic",
+      "function": "Simulate the SEIRD epidemic model using discrete-time updates. It initializes the compartmental state (S, E, I, R, D) based on input parameters, advances the state at fixed time intervals (dt) until simulation_time is reached, and writes the final state to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "At the end of simulation, write exactly one JSON object representing the final state. Schema: {'time': float, 'susceptible': float, 'exposed': float, 'infective': float, 'recovered': float, 'deceased': float}. The 'time' field must equal simulation_time. All float values must have at least 2 decimal places."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "Parent init arg."
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Parent init arg."
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "Parent init arg."
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "Parent init arg."
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "Parent init arg."
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "Parent init arg."
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "Parent init arg."
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "Parent init arg."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "related_requirement_ids": [
+        "R005",
+        "R006",
+        "R008",
+        "R009",
+        "R010",
+        "R011",
+        "R012",
+        "R013",
+        "R014",
+        "R015",
+        "R016",
+        "R017",
+        "R018",
+        "R019",
+        "R020",
+        "R021",
+        "R022",
+        "R023",
+        "R024",
+        "R025",
+        "R026",
+        "R027",
+        "R038",
+        "R039"
+      ]
+    }
+  ]
+}

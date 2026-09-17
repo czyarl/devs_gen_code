@@ -1,0 +1,562 @@
+{
+  "class_name": "Barbershop_D1",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "Barbershop_D1",
+      "file_path": "barbershop_model/devs_project/Barbershop_D1.py",
+      "logic_path": "Barbershop_D1",
+      "specification": {
+        "function": "Orchestrate the barbershop simulation by managing the flow of customers from input through reception, inspection, and cutting phases. This root model initializes the components, routes messages between them according to the business logic, and ensures the simulation runs until the specified time or all work is complete.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "simulation_time",
+            "type": "float",
+            "structure": "Total simulation time in seconds. Default: 1000000.0."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "InputSource",
+        "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/InputSource.py",
+        "logic_path": "Barbershop_D1.InputSource",
+        "specification": {
+          "function": "During model initialization, this atomic model reads all available lines from standard input (stdin) until EOF is reached. It parses each line according to the format 'HH:MM:SS:mm EventName', where 'EventName' is expected to be 'newcust'. The timestamp is converted from hours, minutes, seconds, and milliseconds into a single floating-point value representing absolute simulation time in seconds. These parsed events are stored in an internal list sorted by time. During the simulation cycle, the model schedules internal transitions to coincide with the timestamps of the stored events. When an internal transition triggers at a specific simulation time, the model outputs the literal string 'newcust' on its 'cust_arrival' output port. The model processes all events sequentially and becomes passive (time advance = infinity) once the schedule is exhausted. It does not process external inputs.",
+          "external_io": [
+            {
+              "target": "stdin",
+              "content": "Reads all lines from stdin. Each line format: 'HH:MM:SS:mm EventName'. EventName is 'newcust'. Consumes all input before the simulation loop starts to build an initial event schedule."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "cust_arrival",
+              "type": "str",
+              "structure": "Literal string 'newcust'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends 'newcust' to Reception at the absolute simulation time specified in the input schedule."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "stdin_plaintext_timestamped_event_source"
+        }
+      },
+      {
+        "class_name": "Reception",
+        "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/Reception.py",
+        "logic_path": "Barbershop_D1.Reception",
+        "specification": {
+          "function": "Manages a FIFO waiting queue with a maximum capacity of 8. Upon receiving 'newcust' on input port 'arrival_in', enqueues the customer if capacity is not exceeded; otherwise, ignores the arrival. Processes the customer at the head of the queue for a fixed duration of 5 seconds (check-in). Upon completion of processing, if the CheckHair phase is tracked as available, sends 'newcust' on output port 'cust', dequeues the customer, and marks CheckHair as unavailable. If CheckHair is not available, the model holds the processed customer in a 'ready' state until a 'done' signal is received on input port 'service_done', at which point the handoff occurs immediately. Upon receiving 'service_done' while idle or processing, updates the CheckHair availability flag to true. Writes JSONL records to stdout for state changes (queue size) and message emissions (port 'cust').",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes JSONL records for state changes ('total customers num') and messages sent on port 'cust'."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "capacity",
+              "type": "int",
+              "structure": "Max queue size. Value: 8."
+            },
+            {
+              "name": "process_time",
+              "type": "float",
+              "structure": "Check-in duration in seconds. Value: 5.0."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "arrival_in",
+              "type": "str",
+              "structure": "Literal string 'newcust'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives 'newcust' from InputSource."
+              }
+            },
+            {
+              "name": "service_done",
+              "type": "str",
+              "structure": "Literal string 'done'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives 'done' notification from CheckHair indicating a customer has finished the full service cycle."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "cust",
+              "type": "str",
+              "structure": "Literal string 'newcust'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends 'newcust' to CheckHair after 5s processing and when CheckHair is available."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      },
+      {
+        "class_name": "CheckHair",
+        "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/CheckHair.py",
+        "logic_path": "Barbershop_D1.CheckHair",
+        "specification": {
+          "function": "This atomic model implements the Hair Inspection Phase. It starts in an 'available' state. Upon receiving 'newcust' on input port 'cust_in', it transitions to a 'busy_inspecting' state, logs a state change ('customer': 'newcust'), and schedules an internal transition after 'process_time' (7.0 seconds). When the internal transition occurs, it outputs 'newcust' on port 'to_cut', logs the message, and transitions to a 'waiting_for_cut' state with an infinite time advance. While in 'waiting_for_cut', receiving 'done' on input port 'cut_done' triggers an external transition: it logs a state change ('customer': 'done') and schedules an internal transition at time 0 (zero-delay). This immediate internal transition outputs 'done' on port 'to_reception', logs the message, and returns to the 'available' state. The model ignores 'cust_in' inputs while not 'available'. All state changes and message emissions are written as JSONL records to stdout.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes JSONL records for state changes ('customer') and messages sent on ports 'to_cut' and 'to_reception'."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "process_time",
+              "type": "float",
+              "structure": "Inspection duration in seconds. Value: 7.0."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "cust_in",
+              "type": "str",
+              "structure": "Literal string 'newcust'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives 'newcust' from Reception."
+              }
+            },
+            {
+              "name": "cut_done",
+              "type": "str",
+              "structure": "Literal string 'done'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives 'done' from CutHair indicating cutting is finished."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "to_cut",
+              "type": "str",
+              "structure": "Literal string 'newcust'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends 'newcust' to CutHair after 7s processing."
+              }
+            },
+            {
+              "name": "to_reception",
+              "type": "str",
+              "structure": "Literal string 'done'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends 'done' to Reception after receiving 'done' from CutHair."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "timed_then_zero_delay_reply"
+        }
+      },
+      {
+        "class_name": "CutHair",
+        "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/CutHair.py",
+        "logic_path": "Barbershop_D1.CutHair",
+        "specification": {
+          "function": "Simulates the hair cutting phase of the barbershop. The model maintains a cumulative counter of customers who have finished cutting (`total customer done`) and operates in two phases: `idle` and `busy`. Upon initialization, the model starts in the `idle` phase with an infinite time advance. When an external input 'newcust' is received on port `cust_in` while in the `idle` phase, the model transitions to the `busy` phase and sets its time advance to the `process_time` (20.0 seconds). Any inputs received while in the `busy` phase are ignored to enforce the single-customer constraint. When the internal transition fires (after 20.0 seconds), the model increments the `total customer done` counter, writes a state change record to stdout, outputs the literal string 'done' on port `out`, writes a message event record to stdout, and transitions back to the `idle` phase with an infinite time advance. All records written to stdout follow the JSONL format specified in the requirements.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes JSONL records for state changes ('total customer done') and messages sent on port 'out'."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "process_time",
+              "type": "float",
+              "structure": "Cutting duration in seconds. Value: 20.0."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "cust_in",
+              "type": "str",
+              "structure": "Literal string 'newcust'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives 'newcust' from CheckHair."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "out",
+              "type": "str",
+              "structure": "Literal string 'done'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends 'done' to CheckHair after 20s processing."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "single_inflight_timed_service"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect InputSource.cust_arrival to Reception.arrival_in.",
+      "Connect Reception.cust to CheckHair.cust_in.",
+      "Connect CheckHair.to_cut to CutHair.cust_in.",
+      "Connect CutHair.out to CheckHair.cut_done.",
+      "Connect CheckHair.to_reception to Reception.service_done."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "InputSource",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "InputSource",
+          "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/InputSource.py",
+          "logic_path": "Barbershop_D1.InputSource",
+          "specification": {
+            "function": "During model initialization, this atomic model reads all available lines from standard input (stdin) until EOF is reached. It parses each line according to the format 'HH:MM:SS:mm EventName', where 'EventName' is expected to be 'newcust'. The timestamp is converted from hours, minutes, seconds, and milliseconds into a single floating-point value representing absolute simulation time in seconds. These parsed events are stored in an internal list sorted by time. During the simulation cycle, the model schedules internal transitions to coincide with the timestamps of the stored events. When an internal transition triggers at a specific simulation time, the model outputs the literal string 'newcust' on its 'cust_arrival' output port. The model processes all events sequentially and becomes passive (time advance = infinity) once the schedule is exhausted. It does not process external inputs.",
+            "external_io": [
+              {
+                "target": "stdin",
+                "content": "Reads all lines from stdin. Each line format: 'HH:MM:SS:mm EventName'. EventName is 'newcust'. Consumes all input before the simulation loop starts to build an initial event schedule."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "cust_arrival",
+                "type": "str",
+                "structure": "Literal string 'newcust'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends 'newcust' to Reception at the absolute simulation time specified in the input schedule."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "stdin_plaintext_timestamped_event_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Reception",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Reception",
+          "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/Reception.py",
+          "logic_path": "Barbershop_D1.Reception",
+          "specification": {
+            "function": "Manages a FIFO waiting queue with a maximum capacity of 8. Upon receiving 'newcust' on input port 'arrival_in', enqueues the customer if capacity is not exceeded; otherwise, ignores the arrival. Processes the customer at the head of the queue for a fixed duration of 5 seconds (check-in). Upon completion of processing, if the CheckHair phase is tracked as available, sends 'newcust' on output port 'cust', dequeues the customer, and marks CheckHair as unavailable. If CheckHair is not available, the model holds the processed customer in a 'ready' state until a 'done' signal is received on input port 'service_done', at which point the handoff occurs immediately. Upon receiving 'service_done' while idle or processing, updates the CheckHair availability flag to true. Writes JSONL records to stdout for state changes (queue size) and message emissions (port 'cust').",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes JSONL records for state changes ('total customers num') and messages sent on port 'cust'."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "capacity",
+                "type": "int",
+                "structure": "Max queue size. Value: 8."
+              },
+              {
+                "name": "process_time",
+                "type": "float",
+                "structure": "Check-in duration in seconds. Value: 5.0."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "arrival_in",
+                "type": "str",
+                "structure": "Literal string 'newcust'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives 'newcust' from InputSource."
+                }
+              },
+              {
+                "name": "service_done",
+                "type": "str",
+                "structure": "Literal string 'done'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives 'done' notification from CheckHair indicating a customer has finished the full service cycle."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "cust",
+                "type": "str",
+                "structure": "Literal string 'newcust'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends 'newcust' to CheckHair after 5s processing and when CheckHair is available."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "CheckHair",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "CheckHair",
+          "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/CheckHair.py",
+          "logic_path": "Barbershop_D1.CheckHair",
+          "specification": {
+            "function": "This atomic model implements the Hair Inspection Phase. It starts in an 'available' state. Upon receiving 'newcust' on input port 'cust_in', it transitions to a 'busy_inspecting' state, logs a state change ('customer': 'newcust'), and schedules an internal transition after 'process_time' (7.0 seconds). When the internal transition occurs, it outputs 'newcust' on port 'to_cut', logs the message, and transitions to a 'waiting_for_cut' state with an infinite time advance. While in 'waiting_for_cut', receiving 'done' on input port 'cut_done' triggers an external transition: it logs a state change ('customer': 'done') and schedules an internal transition at time 0 (zero-delay). This immediate internal transition outputs 'done' on port 'to_reception', logs the message, and returns to the 'available' state. The model ignores 'cust_in' inputs while not 'available'. All state changes and message emissions are written as JSONL records to stdout.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes JSONL records for state changes ('customer') and messages sent on ports 'to_cut' and 'to_reception'."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "process_time",
+                "type": "float",
+                "structure": "Inspection duration in seconds. Value: 7.0."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "cust_in",
+                "type": "str",
+                "structure": "Literal string 'newcust'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives 'newcust' from Reception."
+                }
+              },
+              {
+                "name": "cut_done",
+                "type": "str",
+                "structure": "Literal string 'done'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives 'done' from CutHair indicating cutting is finished."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "to_cut",
+                "type": "str",
+                "structure": "Literal string 'newcust'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends 'newcust' to CutHair after 7s processing."
+                }
+              },
+              {
+                "name": "to_reception",
+                "type": "str",
+                "structure": "Literal string 'done'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends 'done' to Reception after receiving 'done' from CutHair."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "timed_then_zero_delay_reply"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "CutHair",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "CutHair",
+          "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/CutHair.py",
+          "logic_path": "Barbershop_D1.CutHair",
+          "specification": {
+            "function": "Simulates the hair cutting phase of the barbershop. The model maintains a cumulative counter of customers who have finished cutting (`total customer done`) and operates in two phases: `idle` and `busy`. Upon initialization, the model starts in the `idle` phase with an infinite time advance. When an external input 'newcust' is received on port `cust_in` while in the `idle` phase, the model transitions to the `busy` phase and sets its time advance to the `process_time` (20.0 seconds). Any inputs received while in the `busy` phase are ignored to enforce the single-customer constraint. When the internal transition fires (after 20.0 seconds), the model increments the `total customer done` counter, writes a state change record to stdout, outputs the literal string 'done' on port `out`, writes a message event record to stdout, and transitions back to the `idle` phase with an infinite time advance. All records written to stdout follow the JSONL format specified in the requirements.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes JSONL records for state changes ('total customer done') and messages sent on port 'out'."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "process_time",
+                "type": "float",
+                "structure": "Cutting duration in seconds. Value: 20.0."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "cust_in",
+                "type": "str",
+                "structure": "Literal string 'newcust'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives 'newcust' from CheckHair."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "out",
+                "type": "str",
+                "structure": "Literal string 'done'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends 'done' to CheckHair after 20s processing."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "single_inflight_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

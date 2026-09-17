@@ -1,0 +1,217 @@
+[
+  {
+    "name": "Offline_File_Transfer",
+    "description": "Top-level coupled DEVS model for the offline file transfer simulation. Routes scheduled stdin commands into the upload/download ABP loops (Sender<->Server and Server<->Receiver) through four delayed subnets and the Server boundary ports only.",
+    "children_names": [
+      "StdinScheduleSource",
+      "Sender",
+      "Server",
+      "Receiver",
+      "SubnetA1",
+      "SubnetA2",
+      "SubnetB1",
+      "SubnetB2"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026"
+    ]
+  },
+  {
+    "name": "StdinScheduleSource",
+    "description": "Only atomic model that reads sys.stdin line-by-line, parses `HH:MM:SS(.mmm) type value`, and at the scheduled simulation time sends `control(N)` to Sender and `request(0/1)` to Server (boundary).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R003",
+      "R010",
+      "R011",
+      "R017",
+      "R019",
+      "R005"
+    ]
+  },
+  {
+    "name": "Sender",
+    "description": "Atomic uploader implementing ABP with 10s preparation and 20s timeout; consumes `control` commands and ACKs from SubnetA2, sends data packets to SubnetA1, and writes required Sender JSONL records (control_cmd, preparation_started, packet_sent, ack_received, timeout) to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R008",
+      "R010",
+      "R012",
+      "R016",
+      "R017",
+      "R020",
+      "R021",
+      "R023",
+      "R026",
+      "R009",
+      "R011",
+      "R013",
+      "R014",
+      "R022",
+      "R024"
+    ]
+  },
+  {
+    "name": "Server",
+    "description": "Coupled server boundary that contains ServerReceiver and ServerSender plus an internal storage queue; all external traffic (from SubnetA1, SubnetB2, and request commands) enters via Server boundary ports and is routed internally, and all outgoing traffic exits via boundary ports to SubnetA2 and SubnetB1.",
+    "children_names": [
+      "ServerReceiver",
+      "ServerSender"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R008",
+      "R009",
+      "R011",
+      "R013",
+      "R014",
+      "R016",
+      "R017",
+      "R022",
+      "R024",
+      "R015"
+    ]
+  },
+  {
+    "name": "ServerReceiver",
+    "description": "Atomic ingress ABP endpoint: receives uploaded data from Server boundary, logs packet_received to stdout, waits 3s, then sends ACK(bit or previous_bit) to Server boundary and enqueues accepted packets for ServerSender; writes ack_sent_to_sender JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R008",
+      "R009",
+      "R013",
+      "R016",
+      "R017",
+      "R020",
+      "R024",
+      "R015"
+    ]
+  },
+  {
+    "name": "ServerSender",
+    "description": "Atomic egress ABP endpoint: receives `request` toggles and receiver ACKs from Server boundary and dequeues from ServerReceiver’s storage; when allowed and not waiting for ACK, forwards next packet to Server boundary for SubnetB1, and writes download_valve_change, packet_forwarded, and ack_received_from_receiver JSONL records to stdout (gracefully stopping after current cycle if request becomes 0).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R008",
+      "R009",
+      "R011",
+      "R014",
+      "R016",
+      "R017",
+      "R020",
+      "R022",
+      "R024",
+      "R010",
+      "R012"
+    ]
+  },
+  {
+    "name": "Receiver",
+    "description": "Atomic downloader: receives data from SubnetB1, writes processing_started to stdout, waits 10s, then sends ACK(bit) to SubnetB2 and writes ack_sent JSONL record to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R008",
+      "R015",
+      "R016",
+      "R017",
+      "R020",
+      "R025",
+      "R026",
+      "R009",
+      "R011",
+      "R013",
+      "R014",
+      "R024"
+    ]
+  },
+  {
+    "name": "SubnetA1",
+    "description": "Atomic reliable FIFO channel with fixed 3s delay carrying data packets from Sender to Server boundary.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R008",
+      "R012",
+      "R013",
+      "R016",
+      "R017"
+    ]
+  },
+  {
+    "name": "SubnetA2",
+    "description": "Atomic reliable FIFO channel with fixed 3s delay carrying ACKs from Server boundary to Sender.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R008",
+      "R012",
+      "R013",
+      "R016",
+      "R017"
+    ]
+  },
+  {
+    "name": "SubnetB1",
+    "description": "Atomic reliable FIFO channel with fixed 3s delay carrying forwarded data packets from Server boundary to Receiver.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R008",
+      "R014",
+      "R015",
+      "R016",
+      "R017"
+    ]
+  },
+  {
+    "name": "SubnetB2",
+    "description": "Atomic reliable FIFO channel with fixed 3s delay carrying ACKs from Receiver to Server boundary.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R008",
+      "R014",
+      "R015",
+      "R016",
+      "R017"
+    ]
+  }
+]

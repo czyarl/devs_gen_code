@@ -1,0 +1,27 @@
+{
+  "Barbershop_D1": {
+    "class_name": "Barbershop_D1",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1.py",
+    "logic_path": "Barbershop_D1",
+    "specification": {
+      "function": "Encapsulates the barbershop simulation, coordinating the flow of customers from the source through reception, inspection, and cutting phases according to the specified business logic and timing.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

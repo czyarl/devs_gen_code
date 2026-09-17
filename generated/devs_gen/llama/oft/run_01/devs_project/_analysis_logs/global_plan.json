@@ -1,0 +1,111 @@
+[
+  {
+    "name": "Offline_File_Transfer",
+    "description": "Coupled root system. Routes messages between components.",
+    "children_names": [
+      "Sender",
+      "Server",
+      "Receiver",
+      "SubnetA",
+      "SubnetB"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021"
+    ]
+  },
+  {
+    "name": "Sender",
+    "description": "Atomic model. Sends data packets to Server via SubnetA.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R008",
+      "R009",
+      "R012",
+      "R013",
+      "R014",
+      "R016"
+    ]
+  },
+  {
+    "name": "Server",
+    "description": "Coupled model. Contains ServerReceiver and ServerSender.",
+    "children_names": [
+      "ServerReceiver",
+      "ServerSender"
+    ],
+    "related_requirement_ids": [
+      "R008",
+      "R010",
+      "R015",
+      "R016"
+    ]
+  },
+  {
+    "name": "ServerReceiver",
+    "description": "Atomic model. Receives data packets from Sender via SubnetA.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R010",
+      "R015",
+      "R011"
+    ]
+  },
+  {
+    "name": "ServerSender",
+    "description": "Atomic model. Sends data packets to Receiver via SubnetB.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R010",
+      "R016",
+      "R009"
+    ]
+  },
+  {
+    "name": "Receiver",
+    "description": "Atomic model. Receives data packets from Server via SubnetB.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R011",
+      "R017",
+      "R008",
+      "R015",
+      "R016"
+    ]
+  },
+  {
+    "name": "SubnetA",
+    "description": "Atomic model. Reliable, FIFO, fixed 3s delay subnet.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R018"
+    ]
+  },
+  {
+    "name": "SubnetB",
+    "description": "Atomic model. Reliable, FIFO, fixed 3s delay subnet.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R018"
+    ]
+  }
+]

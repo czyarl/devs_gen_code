@@ -1,0 +1,139 @@
+[
+  {
+    "name": "StrategicAirlift_D0",
+    "description": "Top-level coupled system that orchestrates the airfreight logistics simulation. Contains all major entities and manages their interactions.",
+    "children_names": [
+      "Facility",
+      "LoadingQueue",
+      "FleetCoordinator",
+      "Aircraft",
+      "Destination"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R038",
+      "R039"
+    ]
+  },
+  {
+    "name": "Facility",
+    "description": "Generates new pallets at regular intervals and sends them to the Loading Queue. Writes 'pallet_generated' events to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R008",
+      "R009",
+      "R010",
+      "R026",
+      "R018"
+    ]
+  },
+  {
+    "name": "LoadingQueue",
+    "description": "Holds incoming pallets and monitors deadlines. Discards expired pallets and writes 'pallet_queued' and 'pallet_expired' events to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R011",
+      "R012",
+      "R013",
+      "R027",
+      "R028",
+      "R010",
+      "R015",
+      "R036",
+      "R037"
+    ]
+  },
+  {
+    "name": "FleetCoordinator",
+    "description": "Monitors aircraft availability and pallet demand to assign cargo to idle aircraft. Writes 'assignment_created' events to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R014",
+      "R015",
+      "R029",
+      "R013",
+      "R035",
+      "R036",
+      "R037",
+      "R038"
+    ]
+  },
+  {
+    "name": "Aircraft",
+    "description": "Represents a single aircraft with a stable ID. Executes the cyclic transport process and writes aircraft lifecycle events to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R003",
+      "R011",
+      "R014",
+      "R015",
+      "R020",
+      "R021",
+      "R023",
+      "R025",
+      "R029",
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R038",
+      "R039"
+    ]
+  },
+  {
+    "name": "Destination",
+    "description": "Receives delivered pallets from aircraft and computes latency. Writes 'pallet_delivered' events to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R020",
+      "R021",
+      "R034",
+      "R018",
+      "R039"
+    ]
+  }
+]

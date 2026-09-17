@@ -1,0 +1,62 @@
+{
+  "StoreCashier": {
+    "class_name": "StoreCashier",
+    "file_path": "store_cashier_model/devs_project/StoreCashier.py",
+    "logic_path": "StoreCashier",
+    "specification": {
+      "function": "Simulate a store cashier system with one client generator, one FIFO queue, and two employees.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "str",
+          "structure": "Total simulation horizon in HH:MM:SS:mmm format; default \"00:05:00:000\""
+        },
+        {
+          "name": "client_mean",
+          "type": "float",
+          "structure": "Mean inter-arrival time in seconds; default 10.0"
+        },
+        {
+          "name": "client_stddev",
+          "type": "float",
+          "structure": "Standard deviation of inter-arrival time in seconds; default 5.0"
+        },
+        {
+          "name": "employee_1_mean",
+          "type": "float",
+          "structure": "Mean service duration in seconds for Employee1; default 20.0"
+        },
+        {
+          "name": "employee_1_stddev",
+          "type": "float",
+          "structure": "Standard deviation of service duration in seconds for Employee1; default 0.0"
+        },
+        {
+          "name": "employee_2_mean",
+          "type": "float",
+          "structure": "Mean service duration in seconds for Employee2; default 30.0"
+        },
+        {
+          "name": "employee_2_stddev",
+          "type": "float",
+          "structure": "Standard deviation of service duration in seconds for Employee2; default 4.0"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

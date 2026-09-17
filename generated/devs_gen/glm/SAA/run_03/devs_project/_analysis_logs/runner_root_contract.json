@@ -1,0 +1,57 @@
+{
+  "SAA_System": {
+    "class_name": "SAA_System",
+    "file_path": "saa_model/devs_project/SAA_System.py",
+    "logic_path": "SAA_System",
+    "specification": {
+      "function": "Orchestrate the Secure Area Access simulation by routing parsed requests from the source through the processing pipeline and aggregating all observable events and operations into a final report. The root model itself performs no file IO or state transitions.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "Path to the input request file provided via --input_file."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Test identifier provided via --test_name."
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Delay for AlarmAdmin stage. Default 10.0."
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Delay for Authentication stage. Default 2.0."
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Delay for Display stage. Default 3.0."
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Maximum simulation horizon. Default 1000.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

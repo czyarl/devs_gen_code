@@ -1,0 +1,128 @@
+[
+  {
+    "name": "OTrain",
+    "description": "Top-level coupled model. Routes events through the train and station systems.",
+    "children_names": [
+      "TrainScheduler",
+      "StationManager",
+      "PassengerGenerator",
+      "OutputCollector"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R038",
+      "R039",
+      "R040",
+      "R041",
+      "R042",
+      "R043",
+      "R044",
+      "R045",
+      "R046",
+      "R047"
+    ]
+  },
+  {
+    "name": "TrainScheduler",
+    "description": "Atomic model. Controls the movement of the single train across the network and generates train_arrival events.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R044",
+      "R045",
+      "R046",
+      "R047"
+    ]
+  },
+  {
+    "name": "StationManager",
+    "description": "Atomic model. Manages passengers waiting at each station and handles boarding and exiting.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R034",
+      "R044",
+      "R045",
+      "R046",
+      "R047"
+    ]
+  },
+  {
+    "name": "PassengerGenerator",
+    "description": "Atomic model. Generates passengers at each station.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R044",
+      "R045",
+      "R046",
+      "R047"
+    ]
+  },
+  {
+    "name": "OutputCollector",
+    "description": "Atomic model. Collects and writes the required events to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R005",
+      "R042",
+      "R043",
+      "R044",
+      "R045",
+      "R046",
+      "R047"
+    ]
+  }
+]

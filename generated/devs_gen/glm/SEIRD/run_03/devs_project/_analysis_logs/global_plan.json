@@ -1,0 +1,43 @@
+[
+  {
+    "name": "SEIRD_D1",
+    "description": "Coupled root model. It contains the epidemic simulation process and passes CLI configuration parameters to it.",
+    "children_names": [
+      "SeirdEpidemicModel"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013"
+    ]
+  },
+  {
+    "name": "SeirdEpidemicModel",
+    "description": "Atomic model. It advances the SEIRD state using discrete-time integration based on constructor parameters and writes the final state record to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013"
+    ]
+  }
+]

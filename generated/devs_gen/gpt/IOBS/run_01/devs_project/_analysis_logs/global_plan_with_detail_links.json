@@ -1,0 +1,171 @@
+[
+  {
+    "name": "IOBS_D1",
+    "description": "Top-level coupled DEVS model for the IOBS pipeline. Routes timestamped requests from InputReader1 through AAM1→ANV1→PV1→BPM1→TPM1 and relies on each atomic stage to write its own required JSONL records to stdout.",
+    "children_names": [
+      "InputReader1",
+      "AAM1",
+      "ANV1",
+      "PV1",
+      "BPM1",
+      "TPM1"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030"
+    ]
+  },
+  {
+    "name": "InputReader1",
+    "description": "Atomic source model and the only module that reads sys.stdin line-by-line, parses `HH:MM:SS:mmm valid invalid`, schedules each request at its parsed simulation time, sends the request to AAM1, and writes `start` (t=0) and per-line `input` JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R009",
+      "R011",
+      "R012",
+      "R013",
+      "R019",
+      "R020",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  },
+  {
+    "name": "AAM1",
+    "description": "Atomic AccountAccessManager with a fixed 10s processing delay per request; after the delay it writes either `account_generated` (and sends the request to ANV1) for invalid=0, or writes `logout` and terminates that request for invalid=1 (no DEVS message onward).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R011",
+      "R012",
+      "R014",
+      "R019",
+      "R023",
+      "R024",
+      "R026",
+      "R013"
+    ]
+  },
+  {
+    "name": "ANV1",
+    "description": "Atomic AccountNumberVerifier with a fixed 10s delay; after the delay it performs a 50/50 random pass/fail, writes the `verification` JSONL record to stdout, and only on pass sends the request to PV1.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R010",
+      "R011",
+      "R012",
+      "R015",
+      "R019",
+      "R023",
+      "R024",
+      "R027",
+      "R014"
+    ]
+  },
+  {
+    "name": "PV1",
+    "description": "Atomic PasswordVerifier with a fixed 10s delay; internally performs repeated 50/50 attempts until success, then writes `verification` (success=1, attempts=N) to stdout and sends success onward to BPM1.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R010",
+      "R011",
+      "R012",
+      "R016",
+      "R019",
+      "R023",
+      "R024",
+      "R028"
+    ]
+  },
+  {
+    "name": "BPM1",
+    "description": "Atomic BillPaymentManager with a fixed 10s delay; after the delay it generates a random integer bill amount 0–40 constrained by remaining balance (queried/maintained via its own state or last-known from TPM1 design choice), writes `bill` to stdout, and sends the amount to TPM1.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R010",
+      "R011",
+      "R012",
+      "R017",
+      "R019",
+      "R023",
+      "R024",
+      "R029",
+      "R016"
+    ]
+  },
+  {
+    "name": "TPM1",
+    "description": "Atomic TransactionProcessManager with a fixed 10s delay; maintains balance (initial 3000) and transaction count, applies `remaining = balance - amount`, updates state, and writes `transaction` JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R011",
+      "R012",
+      "R018",
+      "R019",
+      "R023",
+      "R024",
+      "R030",
+      "R017"
+    ]
+  }
+]

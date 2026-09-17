@@ -1,0 +1,279 @@
+[
+  {
+    "class_name": "InputRequestSource",
+    "file_path": "saa_model/devs_project/SAA_System_libs/InputRequestSource.py",
+    "logic_path": "SAA_System.InputRequestSource",
+    "specification": {
+      "function": "InputRequestSource is an autonomous, file-backed DEVS source model that schedules and emits input requests at predetermined simulation times. It has no input ports and never writes to stdout/stderr.\n\nSimulation time and units:\n- The DEVS simulation clock is in seconds (float).\n- All timestamps read from the request file are converted to seconds and used directly as the simulation times at which outputs occur (no wall-clock waiting).\n\nStartup / initialization behavior:\n- At initialization (before any simulation-time advances), the model performs a one-time read of the text file whose path is provided by init arg input_file.\n- If input_file is None, empty, or the file contains no non-empty lines, the model becomes passive for the entire run (it schedules no internal events and emits no outputs).\n- Otherwise, it parses each non-empty line as three whitespace-delimited tokens:\n  1) timestamp in HH:MM:SS\n  2) port (assumed always '0')\n  3) value ('0' for disarm, '1' for arm)\n- For each parsed line, it converts HH:MM:SS to seconds as hours*3600 + minutes*60 + seconds, producing input_time (float, though derived from integers).\n- It stores the resulting sequence of scheduled requests as an ordered list of records, each record retaining at least: input_time, port (int), value (int). The list is sorted by nondecreasing input_time; for ties (same input_time), the original file order is preserved to ensure deterministic emission ordering.\n\nRemembered state:\n- The ordered schedule list of pending requests.\n- An index/pointer to the next request to emit (or equivalent representation such as popping from the front).\n\nAutonomous output behavior (no inputs required):\n- For each scheduled request record with time t = input_time, the model emits exactly two DEVS output messages at simulation time t, in the same internal event:\n  1) On request_out: a business request dict formatted exactly as:\n     {'input_time': float, 'port': int, 'value': int}\n     where port is 0 and value is 0 or 1.\n  2) On input_event_fact_out: an input_reader event fact dict formatted exactly as:\n     {'time': float, 'component': str, 'message': str}\n     where time == t, component == 'input_reader', and message is exactly '{0 0}' when value==0 else '{0 1}'. This fact never includes a 'state' field.\n- If multiple requests share the same time t, the model emits the corresponding pairs in deterministic file order at that same simulation time (conceptually as a batch at time t).\n\nScheduling / time advance semantics:\n- After initialization, if there is at least one pending request, the model schedules its next internal event for the earliest pending input_time.\n- After emitting all requests at the current earliest time t (including all ties at t), it schedules the next internal event for the next pending input_time, if any.\n- When all scheduled requests have been emitted, the model becomes passive (no further internal events).\n\nEdge cases and validity assumptions:\n- Blank/whitespace-only lines are ignored.\n- The port token is assumed to be '0' per requirements; the emitted port field is always integer 0.\n- The value token is assumed to be '0' or '1'; the emitted value field is that integer.\n- The model does not attempt to infer or enforce any pipeline acceptance/ignore logic; it always emits both outputs for every parsed request line.\n\nTermination:\n- The model has no explicit termination action; it simply becomes passive after the last scheduled request is emitted.",
+      "external_io": [
+        {
+          "target": "file",
+          "content": "READ. At initialization, open and read the text file at path input_file (as provided by CLI --input_file). Ignore blank lines. For each non-empty line, parse tokens: timestamp 'HH:MM:SS', port (assumed always '0'), value ('0' disarm or '1' arm). Convert timestamp to seconds as: hours*3600 + minutes*60 + seconds. Store all parsed requests sorted by time, preserving file order for ties for deterministic scheduling. If input_file is None/empty or the file has no non-empty lines, schedule no outputs."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "Parent init arg input_file; request file path (optional)."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "request_out",
+          "type": "dict",
+          "structure": "Business request to be processed. Format: {'input_time': float, 'port': int, 'value': int}. Where port is always 0 and value is 0 (disarm) or 1 (arm).",
+          "protocol": {
+            "initial_signal": "at each scheduled input timestamp from the parsed file",
+            "description": "For every parsed request line, at simulation time input_time, send exactly one request dict to AccessPipeline."
+          }
+        },
+        {
+          "name": "input_event_fact_out",
+          "type": "dict",
+          "structure": "Public event fact for input_reader. Format: {'time': float, 'component': str, 'message': str}. component is exactly 'input_reader'. message is exactly '{0 0}' or '{0 1}' derived from the parsed port/value. No 'state' field.",
+          "protocol": {
+            "initial_signal": "at each scheduled input timestamp from the parsed file",
+            "description": "For every parsed request line (including those that will later be ignored by the pipeline), at simulation time equal to the request time, send one event fact to ReportCollector representing the required input_reader event."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "stdin_plaintext_timestamped_event_source"
+    }
+  },
+  {
+    "class_name": "AccessPipeline",
+    "file_path": "saa_model/devs_project/SAA_System_libs/AccessPipeline.py",
+    "logic_path": "SAA_System.AccessPipeline",
+    "specification": {
+      "function": "AccessPipeline is a leaf atomic DEVS model that (1) maintains the secure-area system state (\"Disarmed\"/\"Armed\") starting at simulation time 0.0 in \"Disarmed\", (2) applies the AlarmAdmin busy/ignore rule to each incoming request, and (3) for each accepted request schedules and emits the required timed pipeline outputs and report facts. It performs no external I/O and communicates only via its declared DEVS ports.\n\nSimulation time and units\n- The model uses deterministic DEVS simulation time in seconds (float).\n- All delays (alarm_admin_delay, authentication_delay, display_delay) are interpreted as seconds and are added arithmetically to the input request’s input_time (the time the request is received).\n\nRemembered state\n- current_state: str, one of {\"Disarmed\",\"Armed\"}. Initialized to \"Disarmed\" at time 0.0.\n- busy_until: float or None. The authentication completion time of the most recently accepted request that has not yet completed. Initialized to None (idle).\n- A set of scheduled stage emissions for accepted requests. Conceptually, each accepted request creates up to three future deadlines (alarmAdmin time, authentication time, display time) along with the request’s (port,value) and derived stage states. Multiple accepted requests may have overlapping deadlines; the model must retain them independently and emit each at its own scheduled time.\n\nInputs\n- request_in receives dicts of the form {'input_time': float, 'port': int, 'value': int} at simulation time t == input_time.\n- value==0 means disarm; value==1 means arm.\n\nBusy/ignore rule (AlarmAdmin working window)\n- When a request arrives at simulation time t:\n  - If busy_until is not None and t < busy_until, AlarmAdmin is considered working; the request is ignored.\n  - If busy_until is None, or t >= busy_until, AlarmAdmin is not working; the request is accepted.\n- Edge case at equality: if t == busy_until, the new request is accepted (AlarmAdmin stops working at authentication completion time).\n\nPer-request observable behavior\n1) For every received request (accepted or ignored)\n- Emit exactly one operation_fact_out message immediately at the same simulation time t with:\n  - input_time: t (copied from request['input_time'])\n  - action: 'disarm' if value==0 else 'arm'\n  - completed: True iff the request is accepted\n  - completion_time: (t + alarm_admin_delay + authentication_delay) if accepted else None\n\n2) If the request is ignored\n- Do not emit any of the following for that request: alarmadmin_to_auth_out, auth_to_alarmadmin_out, auth_to_display_out, or stage_event_fact_out.\n- Do not change current_state.\n- Do not change busy_until.\n\n3) If the request is accepted\n- Compute the stage times:\n  - t_alarmadmin = t + alarm_admin_delay\n  - t_auth = t + alarm_admin_delay + authentication_delay  (also the operation completion time)\n  - t_display = t + alarm_admin_delay + authentication_delay + display_delay\n- Immediately upon acceptance, set busy_until = t_auth (AlarmAdmin is working until authentication completes).\n- Schedule the following future emissions (each emitted at its exact scheduled simulation time, not earlier):\n\n  A. AlarmAdmin -> Authentication flow and alarmAdmin stage fact at time t_alarmadmin\n  - Emit alarmadmin_to_auth_out with:\n    {'time': t_alarmadmin, 'message': '{port value}', 'port': port, 'value': value}\n  - Emit stage_event_fact_out with:\n    {'time': t_alarmadmin, 'component': 'alarmAdmin', 'message': '{port value}'}\n    (no 'state' field)\n\n  B. Authentication -> AlarmAdmin flow and authentication stage fact at time t_auth\n  - Derive auth_state = 'DisarmValid' if value==0 else 'ArmValid'\n  - Emit auth_to_alarmadmin_out with:\n    {'time': t_auth, 'message': '{port value}', 'state': auth_state, 'port': port, 'value': value}\n  - Emit stage_event_fact_out with:\n    {'time': t_auth, 'component': 'authentication', 'message': '{port value}', 'state': auth_state}\n  - At this same simulation time t_auth, AlarmAdmin is no longer working for the purpose of accepting new requests (i.e., requests at exactly t_auth are accepted). The model’s busy_until may remain equal to t_auth until a later accepted request updates it; acceptance logic must treat t >= busy_until as idle.\n\n  C. Authentication -> Display flow and display stage fact at time t_display\n  - Derive display_state = 'Disarmed' if value==0 else 'Armed'\n  - Emit auth_to_display_out with:\n    {'time': t_display, 'message': '{port value}', 'display_state': display_state, 'port': port, 'value': value}\n  - Emit stage_event_fact_out with:\n    {'time': t_display, 'component': 'display', 'message': '{port value}', 'state': display_state}\n  - Update current_state at time t_display to match display_state (\"Disarmed\" for value 0, \"Armed\" for value 1). Redundant accepted requests (e.g., arm while already Armed) still execute all three stages and still set current_state to the same value; no special suppression occurs.\n\nMessage formatting and determinism\n- For all three stage flows and all stage event facts, message must be exactly the string '{port value}' (including braces and a single space), e.g., '{0 0}' or '{0 1}'.\n- If multiple emissions are scheduled for the same simulation time (e.g., different requests’ stages coincide), the model must emit all of them at that time. Their relative ordering within the same timestamp is not required by this module contract; downstream sorting is handled by ReportCollector.\n\nTiming corner cases\n- Zero delays are allowed. If any delay is 0.0, the corresponding stage may occur at the same time as the input or another stage; the model must still emit all required outputs at that time.\n- Overlapping accepted requests are possible only if their input times are >= the previous accepted request’s authentication completion time. Nevertheless, their later stage times may overlap; the model must handle multiple in-flight accepted requests concurrently by retaining independent deadlines.\n\nTermination/passivity\n- When there are no scheduled future stage emissions and no incoming messages, the model is passive.\n- The model has no explicit end condition; it simply becomes passive after processing all requests and emitting all scheduled stage outputs.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Parent init arg alarm_admin_delay (seconds)."
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Parent init arg authentication_delay (seconds)."
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Parent init arg display_delay (seconds)."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "expects to receive requests from InputRequestSource",
+            "description": "Receive each request at its scheduled simulation time. Apply busy/ignore: if AlarmAdmin is working on a previous accepted request (i.e., current time is strictly less than that request's authentication completion time), ignore this request (after it has already been recorded as an input_reader event by InputRequestSource). If current time equals the authentication completion time of the previous accepted request, treat AlarmAdmin as no longer working and accept the new request."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "alarmadmin_to_auth_out",
+          "type": "dict",
+          "structure": "Inter-model flow message representing AlarmAdmin -> Authentication for an accepted request. Format: {'time': float, 'message': str, 'port': int, 'value': int}. message is exactly '{0 0}' or '{0 1}'.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "For each accepted request at time t, at time t+alarm_admin_delay emit one message representing the AlarmAdmin output of the accepted request toward Authentication (per ExplicitInterModelFlowIndex R015)."
+          }
+        },
+        {
+          "name": "auth_to_alarmadmin_out",
+          "type": "dict",
+          "structure": "Inter-model flow message representing Authentication -> AlarmAdmin completion/validation. Format: {'time': float, 'message': str, 'state': str, 'port': int, 'value': int}. message is exactly '{0 0}' or '{0 1}'. state is 'DisarmValid' when value==0 else 'ArmValid'.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "For each accepted request at time t, at time t+alarm_admin_delay+authentication_delay emit one message representing Authentication's successful validation back to AlarmAdmin (per ExplicitInterModelFlowIndex R016). This time is also when AlarmAdmin stops working and the operation is considered completed."
+          }
+        },
+        {
+          "name": "auth_to_display_out",
+          "type": "dict",
+          "structure": "Inter-model flow message representing Authentication -> Display validated request. Format: {'time': float, 'message': str, 'display_state': str, 'port': int, 'value': int}. message is exactly '{0 0}' or '{0 1}'. display_state is 'Disarmed' when value==0 else 'Armed'.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "For each accepted request at time t, at time t+alarm_admin_delay+authentication_delay+display_delay emit one message representing the validated request leading to visible state output (per ExplicitInterModelFlowIndex R017)."
+          }
+        },
+        {
+          "name": "stage_event_fact_out",
+          "type": "dict",
+          "structure": "Public stage event fact for the final report. Format: {'time': float, 'component': str, 'message': str} and additionally includes 'state': str only when component is 'authentication' or 'display'. component is one of 'alarmAdmin','authentication','display'. message is exactly '{0 0}' or '{0 1}'. state rules: for authentication use 'DisarmValid' when value==0 else 'ArmValid'; for display use 'Disarmed' when value==0 else 'Armed'.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "For each accepted request at time t, send: (1) alarmAdmin event fact at t+alarm_admin_delay with no state field; (2) authentication event fact at t+alarm_admin_delay+authentication_delay with state as specified; (3) display event fact at t+alarm_admin_delay+authentication_delay+display_delay with state as specified. Redundant accepted requests still produce all three facts; internal state updates to Armed/Disarmed accordingly but may remain unchanged for redundant actions."
+          }
+        },
+        {
+          "name": "operation_fact_out",
+          "type": "dict",
+          "structure": "Operation record fact. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}. action is 'disarm' for value 0 else 'arm'. completed is True iff accepted. completion_time is the authentication event time for accepted requests else None.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send exactly one operation fact for every received request (including ignored ones). For accepted requests at time t, completion_time equals t+alarm_admin_delay+authentication_delay (the authentication output time, which is also the completion time and the time AlarmAdmin stops working). For ignored requests, completion_time is None."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "multi_stage_timed_processor"
+    }
+  },
+  {
+    "class_name": "ReportCollector",
+    "file_path": "saa_model/devs_project/SAA_System_libs/ReportCollector.py",
+    "logic_path": "SAA_System.ReportCollector",
+    "specification": {
+      "function": "Collect and finalize the single required report for the whole simulation.\n\nResponsibilities and observable behavior\n- Passively receive two streams of event facts and one stream of operation facts from sibling models via input ports.\n- Retain all received facts without emitting any DEVS outputs.\n- At simulation end, write exactly one JSON object to stdout with the required top-level fields and sorting rules; write nothing else to stdout.\n- Optionally write human-readable debug/progress text to stderr at any time; never write JSON intended for stdout to stderr.\n\nSimulation time basis\n- All times carried in incoming facts are already in simulation seconds (float) and must be treated as authoritative; do not convert units.\n- The collector itself does not advance time or schedule future events; it remains quiescent (no autonomous internal events) throughout the run.\n\nState to retain\n- test_name: copied from init arg into final output.\n- max_simulation_time: copied from init arg and used only for capping simulation_time in the final output.\n- events: list of event dicts accumulated from:\n  - input_event_fact_in (component must be 'input_reader', no 'state')\n  - stage_event_fact_in (component in {'alarmAdmin','authentication','display'}; 'state' present only for authentication and display)\n- operations: list of operation dicts accumulated from operation_fact_in.\n- last_accepted_state: derived from received display events (or, if display events are missing, from authentication events as a fallback) to compute final_state.\n- display_event_times_expected_or_observed: track the maximum time among observed display events, and also track whether any accepted operations appear to have incomplete downstream display emission due to horizon capping (see simulation_time rules below).\n\nInput handling (external transitions)\n- On input_event_fact_in:\n  - Validate minimally that the dict contains keys {'time','component','message'}.\n  - Store the dict as-is except do not add/remove fields; specifically, never add a 'state' field.\n- On stage_event_fact_in:\n  - Store the dict as-is.\n  - If component == 'display' and a 'state' field exists, update last_accepted_state to that state.\n  - If component == 'authentication' and a 'state' field exists, optionally remember the latest authentication-derived state mapping (DisarmValid->Disarmed, ArmValid->Armed) only as a fallback if no display events are ever received.\n- On operation_fact_in:\n  - Store the dict as-is.\n  - Use operation records to determine which requests were accepted (completed==True) and their completion_time (authentication time). These are used only for sorting and for detecting whether accepted requests exist when computing final_state fallback.\n\nSorting and final JSON assembly\n- initial_state is always exactly 'Disarmed'.\n- events:\n  - Combine all stored input_reader and stage event facts into a single list.\n  - Sort by nondecreasing 'time'. For deterministic output when times tie, preserve arrival order among facts with equal time (stable sort).\n  - Ensure each event dict in the final list contains exactly the fields it arrived with, subject to the requirement that only authentication and display may include 'state'. (If an upstream bug sends 'state' for input_reader or alarmAdmin, the collector should drop that field to satisfy the output contract rather than propagate it.)\n- operations:\n  - Sort by nondecreasing 'input_time'; for ties, preserve arrival order (stable sort).\n\nfinal_state computation\n- If at least one display event was received, final_state is the 'state' of the chronologically last display event (after sorting by time; for ties, the last in stable order).\n- Else, if no display events were received but at least one accepted operation exists (completed==True), derive final_state from the chronologically last authentication event state if available: 'DisarmValid' -> 'Disarmed', 'ArmValid' -> 'Armed'.\n- Else (no accepted requests), final_state is exactly 'Disarmed'.\n\nsimulation_time computation (including max_simulation_time capping)\n- Let max_event_time be the maximum 'time' among all stored events (including display events). If there are no events at all, treat max_event_time as 0.0.\n- Normally, simulation_time equals the time of the last emitted event after processing completes, i.e., max_event_time.\n- However, if the overall simulation run ended at the time horizon before all accepted display events could be produced, then simulation_time must be exactly max_simulation_time.\n  - Because the collector does not control termination, it infers this condition conservatively: if there exists at least one accepted operation (completed==True) such that its expected display time would exceed max_simulation_time, then the run is considered horizon-capped and simulation_time is set to max_simulation_time.\n  - The expected display time for an accepted operation is inferred as (completion_time + display_delay). Since display_delay is not provided to this model, the collector instead uses observed events: if there is any accepted operation but the latest observed event time is strictly less than max_simulation_time and there is evidence of missing display events (e.g., at least one authentication event exists with time <= max_simulation_time but no corresponding later display event), then set simulation_time to max_simulation_time. If such evidence cannot be established from received facts, default to max_event_time.\n  - This rule ensures correct capping when the simulation framework stops at max_simulation_time and downstream display events are not emitted.\n\nTermination and stdout behavior\n- The model performs no DEVS outputs during the run.\n- When the simulation finishes (framework finalize/exit hook), write exactly one JSON object (not JSONL) to stdout with fields:\n  {'test_name': str, 'simulation_time': float, 'initial_state': str, 'final_state': str, 'events': list[dict], 'operations': list[dict]}\n- Ensure stdout output is a single JSON document and ends with a newline (newline allowed).\n\nEdge cases\n- Empty input file / no requests: events may be empty; operations empty; final_state 'Disarmed'; simulation_time 0.0.\n- Multiple events with identical timestamps: keep stable ordering within same time.\n- Upstream malformed facts: ignore unknown extra keys, but enforce the output constraint about 'state' presence only for authentication/display by dropping 'state' from other components if present.\n- Floating point times: preserve as floats; do not round.\n",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "WRITE. Exactly once after the simulation finishes (e.g., in exit()/finalize hook), write one JSON object (not JSONL) to stdout with fields: {'test_name': str, 'simulation_time': float, 'initial_state': str, 'final_state': str, 'events': list[dict], 'operations': list[dict]}. initial_state is exactly 'Disarmed'. events is sorted by nondecreasing 'time'; each event dict has {'time': float, 'component': str, 'message': str} and additionally includes 'state': str only for components 'authentication' and 'display' (and never for 'input_reader' or 'alarmAdmin'). All messages are exactly '{port value}' (e.g., '{0 0}', '{0 1}'). operations is sorted by 'input_time' and contains one dict per input request: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or null}. final_state is the state after the last accepted request (or 'Disarmed' if none accepted). simulation_time is the actual final simulated time: normally the maximum time among all emitted events (including display events) after processing completes, but if max_simulation_time is reached before all accepted display events can be produced, then simulation_time is exactly max_simulation_time."
+        },
+        {
+          "target": "stderr",
+          "content": "WRITE (optional). Any debug/progress information may be written to stderr only, at any time, but must not include extra JSON objects intended for stdout."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Parent init arg test_name copied into the final output JSON."
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Parent init arg max_simulation_time (seconds) used to cap reported simulation_time if the run ends early due to the max time horizon."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "input_event_fact_in",
+          "type": "dict",
+          "structure": "Input-reader event fact. Format: {'time': float, 'component': str, 'message': str}. component is 'input_reader'. No 'state' field.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive one input_reader event fact for every parsed input request line from InputRequestSource."
+          }
+        },
+        {
+          "name": "stage_event_fact_in",
+          "type": "dict",
+          "structure": "Pipeline stage event fact. Format: {'time': float, 'component': str, 'message': str} and includes 'state': str only for authentication and display.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive alarmAdmin/authentication/display event facts from AccessPipeline. Collector stores them and later outputs them sorted by time."
+          }
+        },
+        {
+          "name": "operation_fact_in",
+          "type": "dict",
+          "structure": "Operation record fact. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive exactly one operation record per input request from AccessPipeline. Collector stores them and later outputs them sorted by input_time."
+          }
+        }
+      ],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": "final_aggregate_sink"
+    }
+  },
+  {
+    "class_name": "SAA_System",
+    "file_path": "saa_model/devs_project/SAA_System.py",
+    "logic_path": "SAA_System",
+    "specification": {
+      "function": "Top-level coupled DEVS model for the secure-area access control scenario. It instantiates InputRequestSource, AccessPipeline, and ReportCollector; routes request messages and observation/record facts between them; and delegates all external IO (input file read, final JSON stdout write, optional debug stderr) to its children. The root performs no active behavior.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Runner-provided identifier from --test_name; passed to ReportCollector to be copied into the final output JSON."
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "Runner-provided path from --input_file (optional by CLI contract; when empty/None, InputRequestSource behaves as having zero requests). Passed to InputRequestSource."
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Scenario delay in seconds from --alarm_admin_delay; default 10.0. Passed to AccessPipeline."
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Scenario delay in seconds from --authentication_delay; default 2.0. Passed to AccessPipeline."
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Scenario delay in seconds from --display_delay; default 3.0. Passed to AccessPipeline."
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Maximum simulated time horizon in seconds from --max_simulation_time; default 1000.0. Passed to ReportCollector so it can compute simulation_time per requirement (cap if unfinished)."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

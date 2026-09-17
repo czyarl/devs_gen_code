@@ -1,0 +1,366 @@
+{
+  "total_calls": 16,
+  "total_duration_sec": 272.539,
+  "total_input_chars": 785392,
+  "total_output_chars": 115950,
+  "total_input_tokens_est": 196348,
+  "total_output_tokens_est": 28987,
+  "phases": {
+    "phase1_requirement_ledger": {
+      "count": 1,
+      "duration": 24.439,
+      "input_chars": 14165,
+      "output_chars": 11448
+    },
+    "phase1a_global_plan": {
+      "count": 1,
+      "duration": 9.591,
+      "input_chars": 39431,
+      "output_chars": 3169
+    },
+    "phase1b_detailed_plan_coupled": {
+      "count": 1,
+      "duration": 48.83,
+      "input_chars": 56930,
+      "output_chars": 20149
+    },
+    "phase1b_root_plan_reconciliation": {
+      "count": 1,
+      "duration": 27.739,
+      "input_chars": 40191,
+      "output_chars": 15811
+    },
+    "phase1b_detailed_plan_atomic": {
+      "count": 5,
+      "duration": 75.76100000000001,
+      "input_chars": 284845,
+      "output_chars": 25788
+    },
+    "phase2_code_generation": {
+      "count": 6,
+      "duration": 77.92500000000001,
+      "input_chars": 324889,
+      "output_chars": 35790
+    },
+    "phase4_runner_generation": {
+      "count": 1,
+      "duration": 8.254,
+      "input_chars": 24941,
+      "output_chars": 3795
+    }
+  },
+  "models": {
+    "openai/gpt-5.2": {
+      "count": 16,
+      "duration": 272.539,
+      "input_chars": 785392,
+      "output_chars": 115950
+    }
+  },
+  "calls": [
+    {
+      "call_id": 1,
+      "timestamp": "2026-09-12T13:28:23.024319",
+      "phase": "phase1_requirement_ledger",
+      "model": "openai/gpt-5.2",
+      "target": "system",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 24.439,
+      "input_chars": 14165,
+      "output_chars": 11448,
+      "input_tokens_est": 3541,
+      "output_tokens_est": 2862,
+      "token_usage": {
+        "prompt_tokens": 3770,
+        "completion_tokens": 2479,
+        "total_tokens": 6249
+      }
+    },
+    {
+      "call_id": 2,
+      "timestamp": "2026-09-12T13:28:32.624753",
+      "phase": "phase1a_global_plan",
+      "model": "openai/gpt-5.2",
+      "target": "StrategicAirlift_D0",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 9.591,
+      "input_chars": 39431,
+      "output_chars": 3169,
+      "input_tokens_est": 9857,
+      "output_tokens_est": 792,
+      "token_usage": {
+        "prompt_tokens": 9252,
+        "completion_tokens": 791,
+        "total_tokens": 10043
+      }
+    },
+    {
+      "call_id": 3,
+      "timestamp": "2026-09-12T13:29:21.466373",
+      "phase": "phase1b_detailed_plan_coupled",
+      "model": "openai/gpt-5.2",
+      "target": "StrategicAirlift_D0",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 48.83,
+      "input_chars": 56930,
+      "output_chars": 20149,
+      "input_tokens_est": 14232,
+      "output_tokens_est": 5037,
+      "token_usage": {
+        "prompt_tokens": 14453,
+        "completion_tokens": 4537,
+        "total_tokens": 18990
+      }
+    },
+    {
+      "call_id": 4,
+      "timestamp": "2026-09-12T13:29:49.214058",
+      "phase": "phase1b_root_plan_reconciliation",
+      "model": "openai/gpt-5.2",
+      "target": "StrategicAirlift_D0",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 27.739,
+      "input_chars": 40191,
+      "output_chars": 15811,
+      "input_tokens_est": 10047,
+      "output_tokens_est": 3952,
+      "token_usage": {
+        "prompt_tokens": 10547,
+        "completion_tokens": 3509,
+        "total_tokens": 14056
+      }
+    },
+    {
+      "call_id": 5,
+      "timestamp": "2026-09-12T13:30:03.124480",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "Facility",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 13.903,
+      "input_chars": 53387,
+      "output_chars": 4640,
+      "input_tokens_est": 13346,
+      "output_tokens_est": 1160,
+      "token_usage": {
+        "prompt_tokens": 12504,
+        "completion_tokens": 1009,
+        "total_tokens": 13513
+      }
+    },
+    {
+      "call_id": 6,
+      "timestamp": "2026-09-12T13:30:19.853095",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "LoadingQueue",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 16.724,
+      "input_chars": 57078,
+      "output_chars": 5986,
+      "input_tokens_est": 14269,
+      "output_tokens_est": 1496,
+      "token_usage": {
+        "prompt_tokens": 13250,
+        "completion_tokens": 1283,
+        "total_tokens": 14533
+      }
+    },
+    {
+      "call_id": 7,
+      "timestamp": "2026-09-12T13:30:42.234682",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "FleetCoordinator",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 22.378,
+      "input_chars": 57350,
+      "output_chars": 7002,
+      "input_tokens_est": 14337,
+      "output_tokens_est": 1750,
+      "token_usage": {
+        "prompt_tokens": 13298,
+        "completion_tokens": 1412,
+        "total_tokens": 14710
+      }
+    },
+    {
+      "call_id": 8,
+      "timestamp": "2026-09-12T13:30:56.064868",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "Aircraft",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 13.827,
+      "input_chars": 61195,
+      "output_chars": 5089,
+      "input_tokens_est": 15298,
+      "output_tokens_est": 1272,
+      "token_usage": {
+        "prompt_tokens": 14341,
+        "completion_tokens": 1145,
+        "total_tokens": 15486
+      }
+    },
+    {
+      "call_id": 9,
+      "timestamp": "2026-09-12T13:31:04.998461",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "Destination",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 8.929,
+      "input_chars": 55835,
+      "output_chars": 3071,
+      "input_tokens_est": 13958,
+      "output_tokens_est": 767,
+      "token_usage": {
+        "prompt_tokens": 12978,
+        "completion_tokens": 659,
+        "total_tokens": 13637
+      }
+    },
+    {
+      "call_id": 10,
+      "timestamp": "2026-09-12T13:31:14.185114",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "Facility",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 9.162,
+      "input_chars": 49018,
+      "output_chars": 3702,
+      "input_tokens_est": 12254,
+      "output_tokens_est": 925,
+      "token_usage": {
+        "prompt_tokens": 11156,
+        "completion_tokens": 824,
+        "total_tokens": 11980
+      }
+    },
+    {
+      "call_id": 11,
+      "timestamp": "2026-09-12T13:31:30.543361",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "LoadingQueue",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 16.34,
+      "input_chars": 53979,
+      "output_chars": 7574,
+      "input_tokens_est": 13494,
+      "output_tokens_est": 1893,
+      "token_usage": {
+        "prompt_tokens": 12130,
+        "completion_tokens": 1612,
+        "total_tokens": 13742
+      }
+    },
+    {
+      "call_id": 12,
+      "timestamp": "2026-09-12T13:31:47.473354",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "FleetCoordinator",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 16.907,
+      "input_chars": 55092,
+      "output_chars": 8114,
+      "input_tokens_est": 13773,
+      "output_tokens_est": 2028,
+      "token_usage": {
+        "prompt_tokens": 12249,
+        "completion_tokens": 1714,
+        "total_tokens": 13963
+      }
+    },
+    {
+      "call_id": 13,
+      "timestamp": "2026-09-12T13:32:04.750316",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "Aircraft",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 17.249,
+      "input_chars": 58980,
+      "output_chars": 8080,
+      "input_tokens_est": 14745,
+      "output_tokens_est": 2020,
+      "token_usage": {
+        "prompt_tokens": 13485,
+        "completion_tokens": 1740,
+        "total_tokens": 15225
+      }
+    },
+    {
+      "call_id": 14,
+      "timestamp": "2026-09-12T13:32:14.608347",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "Destination",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 9.837,
+      "input_chars": 47740,
+      "output_chars": 4755,
+      "input_tokens_est": 11935,
+      "output_tokens_est": 1188,
+      "token_usage": {
+        "prompt_tokens": 10811,
+        "completion_tokens": 987,
+        "total_tokens": 11798
+      }
+    },
+    {
+      "call_id": 15,
+      "timestamp": "2026-09-12T13:32:23.061761",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "StrategicAirlift_D0",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 8.43,
+      "input_chars": 60080,
+      "output_chars": 3565,
+      "input_tokens_est": 15020,
+      "output_tokens_est": 891,
+      "token_usage": {
+        "prompt_tokens": 13866,
+        "completion_tokens": 748,
+        "total_tokens": 14614
+      }
+    },
+    {
+      "call_id": 16,
+      "timestamp": "2026-09-12T13:32:31.348948",
+      "phase": "phase4_runner_generation",
+      "model": "openai/gpt-5.2",
+      "target": "StrategicAirlift_D0",
+      "attempt": 1,
+      "status": "success",
+      "duration_sec": 8.254,
+      "input_chars": 24941,
+      "output_chars": 3795,
+      "input_tokens_est": 6235,
+      "output_tokens_est": 948,
+      "token_usage": {
+        "prompt_tokens": 5694,
+        "completion_tokens": 824,
+        "total_tokens": 6518
+      }
+    }
+  ]
+}

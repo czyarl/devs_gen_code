@@ -1,0 +1,188 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "Barbershop_D1",
+      "model_type": "coupled",
+      "function": "Simulates a barbershop workflow consisting of Reception Desk, Hair Inspection Phase, and Hair Cutting Phase.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in seconds"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "ReceptionDesk",
+        "model_type": "atomic",
+        "function": "Manages the waiting area, processes customers, and sends them to the Hair Inspection Phase.",
+        "external_io": [
+          {
+            "target": "stdin",
+            "content": "Read customer arrival schedule from stdin"
+          },
+          {
+            "target": "stdout",
+            "content": "Write JSONL records to stdout"
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "cust",
+            "type": "dict",
+            "structure": "{\"content\": \"newcust\"}",
+            "protocol": {
+              "initial_signal": "at t=0",
+              "description": "Send customer to Hair Inspection Phase"
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R006",
+          "R007",
+          "R008",
+          "R016",
+          "R017",
+          "R018",
+          "R021"
+        ]
+      },
+      {
+        "class_name": "HairInspectionPhase",
+        "model_type": "atomic",
+        "function": "Coordinates with the Reception Desk, performs hair inspection, and sends customers to the Hair Cutting Phase.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "cust",
+            "type": "dict",
+            "structure": "{\"content\": \"newcust\"}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive customer from Reception Desk"
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "to_cut",
+            "type": "dict",
+            "structure": "{\"content\": \"newcust\"}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send customer to Hair Cutting Phase"
+            }
+          },
+          {
+            "name": "to_reception",
+            "type": "dict",
+            "structure": "{\"content\": \"done\"}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send notification to Reception Desk"
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R006",
+          "R009",
+          "R019",
+          "R021",
+          "R018",
+          "R020"
+        ]
+      },
+      {
+        "class_name": "HairCuttingPhase",
+        "model_type": "atomic",
+        "function": "Performs hair cutting and sends completion signals back to the Hair Inspection Phase.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "cust",
+            "type": "dict",
+            "structure": "{\"content\": \"newcust\"}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive customer from Hair Inspection Phase"
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "out",
+            "type": "dict",
+            "structure": "{\"content\": \"done\"}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Signal back to Hair Inspection Phase"
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R006",
+          "R010",
+          "R020",
+          "R019"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect parent.cust to ReceptionDesk.cust.",
+      "Connect ReceptionDesk.cust to HairInspectionPhase.cust.",
+      "Connect HairInspectionPhase.to_cut to HairCuttingPhase.cust.",
+      "Connect HairCuttingPhase.out to HairInspectionPhase.cust.",
+      "Connect HairInspectionPhase.to_reception to ReceptionDesk.cust."
+    ]
+  }
+]

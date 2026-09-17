@@ -1,0 +1,69 @@
+[
+  {
+    "name": "House_Heating_D1",
+    "description": "Top-level coupled model for the house-heating simulation. Routes outdoor-temperature schedule updates from StdinOutdoorScheduleSource to the time-stepped HeatingRoomProcess that computes and writes each required JSONL observation.",
+    "children_names": [
+      "StdinOutdoorScheduleSource",
+      "HeatingRoomProcess"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019"
+    ]
+  },
+  {
+    "name": "StdinOutdoorScheduleSource",
+    "description": "Atomic model and the only component that directly reads the timestamped outdoor-temperature schedule from sys.stdin, maintaining the latest reading by time. It sends the applicable scheduled outdoor temperature (for time t-1) to HeatingRoomProcess so it can compute the next-second update.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R006",
+      "R007",
+      "R014",
+      "R015",
+      "R016"
+    ]
+  },
+  {
+    "name": "HeatingRoomProcess",
+    "description": "Atomic model that advances the full room/heater/controller state once per simulation second using simulation time (including 10% heat-loss, one-step-delayed heater gain, and bang-bang control at 24.9C) based on schedule values received from StdinOutdoorScheduleSource. It writes exactly one JSONL observation record per integer second to stdout in schema/order requirements, and writes any debug info to stderr.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019"
+    ]
+  }
+]

@@ -1,0 +1,222 @@
+{
+  "sources": [
+    {
+      "id": "S01",
+      "title": "General",
+      "text": "general:\n### General Implementation Requirements\n1. Language & Environment:\n- Target Language: Python 3.10+\n- Standard Libraries: `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `simpy`, `xdevs`.\n\n2. Input Interface (Arguments):\n- **CLI Arguments:** You MUST use the `argparse` library to handle configuration parameters.\n- **Data Stream:** If dynamic input is required, read from `sys.stdin` line-by-line.\n\n3. Output Interface:\n- Stream 1: Final State (sys.stdout)\n    - You MUST print ONLY JSONL objects containing the required events.\n    - If more than one record is emitted, emit them in nondecreasing\n      absolute simulation-time order.\n    - Schema: The objects MUST follow the structure described later. \n    - Example: `print(json.dumps({...}))`\n- Stream 2: Debug/Log data (sys.stderr)\n    - Print any other information (debug, progress, warnings) to Standard Error.\n\n4. Time Format & Units:\n- Absolute Time: All time values in the output JSONL MUST be floats. The `\"time\"` field represents the absolute simulation time starting from `0.0`. \n- Precision: Keep at least 2 decimal places."
+    },
+    {
+      "id": "S02",
+      "title": "Scenario",
+      "text": "scenario:\n### Scenario: SEIRD Epidemic Compartmental Model\n\n1. System Objective: \nSimulate infectious disease spread in a closed population using the SEIRD compartmental model. It is for teaching demonstration purpose to show the ODEs. \nThe population is divided into five compartments:\n- Susceptible (S): Individuals who can be infected.\n- Exposed (E): Individuals who are infected but not yet infectious. \n- Infective (I): Individuals who are infected and can transmit the disease. \n- Recovered (R): Individuals who have recovered and are immune. \n- Deceased (D): Individuals who have died from the disease. \n\n2. Model Characteristics:\n- Homogeneous Mixing: All individuals have equal contact probability\n- Closed Population: No births, deaths (other than disease), or migration\n- Discrete-Time: State updates occur at fixed time intervals (dt)\n\n3. Compartment Transitions:\n- S → E: Susceptible individuals become exposed through contact with infectives. Rate: β * S * I / N per day (where β is transmission rate, N is total population)\n- E → I: Exposed individuals become infectious after incubation period. Rate: E / incubation_period per day\n- I → R: Infective individuals recover. Rate: I / infectivity_period * (1 - mortality/100) per day\n- I → D: Infective individuals die. Rate: I / infectivity_period * (mortality/100) per day\n\n4. Calculation Details:\n\n- susceptible:\n    - Calculate new_exposed = (β * S_old * I_old / N) * dt. \n    - Cut the value: new_exposed = min(new_exposed, S_old)\n    - then S_new = S_old - new_exposed\n- exposed:\n    - Calculate new_infective = (E_old / incubation_period) * dt\n    - Cut the value: new_infective = min(new_infective, E_old)\n    - then E_new = E_old + new_exposed - new_infective\n- infective:\n    - Calculate new_deceased = (I_old / infectivity_period) * (mortality/100) * dt\n    - Calculate new_recovered = (I_old / infectivity_period) * (1 - mortality/100) * dt\n    - Then I = I + new_infective - new_deceased - new_recovered\n- recovered: R_new = R_old + new_recovered\n- deceased: D_new = D_old + new_deceased\n\n5. Scenario Constraints:\n- Time Unit: 1.0 = 1 day\n- Population Conservation: S + E + I + R + D = total_population (within floating-point precision)\n- Initial State: S = N - I_0, E = 0, I = I_0, R = 0, D = 0\n- Valid inputs require `0 <= initial_infective <= total_population`,\n  `dt > 0`, `incubation_period > 0`, and\n  `infectivity_period > 0`.\n- System starts immediately at time 0.0\n- Update times are the positive multiples `k * dt` strictly smaller\n  than `simulation_time`. The state at the last such update is reported\n  once with output field `time = simulation_time`; no additional state\n  update is performed exactly at the right endpoint."
+    },
+    {
+      "id": "S03",
+      "title": "Args Input Output",
+      "text": "args_input_output:\n1. Command Line Arguments:\nThe script must accept the following named arguments:\n* `--test_name` (str): Name of the test case being run. Required.\n* `--mortality` (float): Mortality rate as percentage (0-100). Default: 10.0\n* `--infectivity_period` (float): Average days a person stays infectious. Default: 14.0\n* `--dt` (float): Time step for numerical integration in days. Default: 0.1\n* `--incubation_period` (float): Average days from exposure to becoming infectious. Default: 5.0\n* `--total_population` (int): Total population size. An interger >= 0. Default: 1000\n* `--initial_infective` (int): Initial number of infected individuals. Default: 10\n* `--transmission_rate` (float): Transmission rate (β) per day. Default: 2.5\n* `--simulation_time` (float): Total simulation time in days. Default: 10.0\n\n2. stdin Format:\n* No stdin input is required. The system uses command line arguments for configuration.\n\n3. **Standard Output (stdout)**:\n* Format: JSONL\n* Output at the END of simulation, other outputs are also allowed.\n* Schema:\n```json\n{\n    \"time\": <float>,          // Final simulation time\n    \"susceptible\": <float>,   // Final count (2 decimal places)\n    \"exposed\": <float>,       // Final count (2 decimal places)\n    \"infective\": <float>,     // Final count (2 decimal places)\n    \"recovered\": <float>,     // Final count (2 decimal places)\n    \"deceased\": <float>       // Final count (2 decimal places)\n}\n```"
+    }
+  ],
+  "items": [
+    {
+      "id": "R001",
+      "detail": "Implement the program in Python 3.10+ and limit dependencies to the standard libraries `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `simpy`, `xdevs`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R002",
+      "detail": "Use the `argparse` library to handle configuration parameters via CLI arguments.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R003",
+      "detail": "If dynamic input is required, read from `sys.stdin` line-by-line.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R004",
+      "detail": "Write final-state output to `sys.stdout` as JSONL and print ONLY JSONL objects containing the required events to `sys.stdout`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R005",
+      "detail": "If more than one JSONL record is emitted to `sys.stdout`, emit them in nondecreasing absolute simulation-time order.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R006",
+      "detail": "All output JSONL objects printed to `sys.stdout` MUST follow the structure described later (the specified output schema).",
+      "source_section_ids": [
+        "S01",
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R007",
+      "detail": "Print any other information (debug, progress, warnings) to Standard Error (`sys.stderr`) rather than `sys.stdout`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R008",
+      "detail": "In output JSONL, all time values MUST be floats; the `time` field represents absolute simulation time starting from `0.0`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R009",
+      "detail": "Keep at least 2 decimal places of precision for time values in output JSONL.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R010",
+      "detail": "Simulate infectious disease spread in a closed population using the SEIRD compartmental model with five compartments: Susceptible (S), Exposed (E), Infective (I), Recovered (R), Deceased (D).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R011",
+      "detail": "Model characteristics to implement: homogeneous mixing (equal contact probability), closed population (no births, deaths other than disease, or migration), and discrete-time state updates at fixed time intervals (`dt`).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R012",
+      "detail": "Use time unit 1.0 = 1 day for the simulation.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R013",
+      "detail": "Initialize state as: `S = N - I_0`, `E = 0`, `I = I_0`, `R = 0`, `D = 0`, where `N` is `total_population` and `I_0` is `initial_infective`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R014",
+      "detail": "Enforce valid inputs: `0 <= initial_infective <= total_population`, `dt > 0`, `incubation_period > 0`, and `infectivity_period > 0`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R015",
+      "detail": "System starts immediately at time `0.0`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R016",
+      "detail": "Update times are the positive multiples `k * dt` strictly smaller than `simulation_time`. The state at the last such update is reported once with output field `time = simulation_time`; no additional state update is performed exactly at the right endpoint (`simulation_time`).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R017",
+      "detail": "At each discrete update, compute susceptible transition S → E using: `new_exposed = (β * S_old * I_old / N) * dt`, then cut with `new_exposed = min(new_exposed, S_old)`, then `S_new = S_old - new_exposed`, where `β` is transmission rate and `N` is total population.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R018",
+      "detail": "At each discrete update, compute exposed transition E → I using: `new_infective = (E_old / incubation_period) * dt`, then cut with `new_infective = min(new_infective, E_old)`, then `E_new = E_old + new_exposed - new_infective`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R019",
+      "detail": "At each discrete update, compute infective outflows I → D and I → R using: `new_deceased = (I_old / infectivity_period) * (mortality/100) * dt` and `new_recovered = (I_old / infectivity_period) * (1 - mortality/100) * dt`, then update infective as `I_new = I_old + new_infective - new_deceased - new_recovered`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R020",
+      "detail": "At each discrete update, update recovered and deceased as: `R_new = R_old + new_recovered` and `D_new = D_old + new_deceased`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R021",
+      "detail": "Maintain population conservation within floating-point precision: `S + E + I + R + D = total_population`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R022",
+      "detail": "Accept the following named command line arguments (using `argparse`) with these types and defaults: `--test_name` (str, required), `--mortality` (float, default 10.0), `--infectivity_period` (float, default 14.0), `--dt` (float, default 0.1), `--incubation_period` (float, default 5.0), `--total_population` (int, an interger >= 0, default 1000), `--initial_infective` (int, default 10), `--transmission_rate` (float, default 2.5), `--simulation_time` (float, default 10.0).",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R023",
+      "detail": "No stdin input is required; the system uses command line arguments for configuration.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R024",
+      "detail": "Produce standard output (`stdout`) in JSONL format, with output at the END of simulation (other outputs are also allowed).",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R025",
+      "detail": "At the end of simulation, emit a JSONL object to `stdout` with schema: `{ \"time\": <float>, \"susceptible\": <float>, \"exposed\": <float>, \"infective\": <float>, \"recovered\": <float>, \"deceased\": <float> }`, where `time` is the final simulation time and the compartment values are final counts formatted to 2 decimal places.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    }
+  ]
+}

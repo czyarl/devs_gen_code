@@ -1,0 +1,317 @@
+{
+  "sources": [
+    {
+      "id": "S01",
+      "title": "General",
+      "text": "general:\n### General Implementation Requirements\n1. Language & Environment:\n- Target Language: Python 3.10+\n- Use a deterministic discrete-event or time-stepped simulation. Any internal structure is acceptable if the observable behavior matches this specification.\n\n2. Input Interface:\n- Use `argparse` for command line arguments.\n- Read the outdoor temperature schedule from `sys.stdin`.\n\n3. Output Interface:\n- Print only JSONL records to `stdout`, with exactly one JSON object\n  per observation.\n- Emit observation records in nondecreasing simulation-time order.\n- Print any debug or progress information to `stderr`.\n- The entry point must be executable as `python run.py`.\n\n4. Runtime:\n- Use simulation time, not wall-clock sleeps.\n- All supplied test cases must finish within 10 seconds of real time."
+    },
+    {
+      "id": "S02",
+      "title": "Scenario",
+      "text": "scenario:\n### Scenario: House Heating Temperature Control\n\nThe system models a single heated room controlled by a bang-bang heater.\nOutdoor temperature varies over time and affects heat loss. The controller\ntries to keep the room near the target temperature of 24.9 degrees Celsius.\n\nTime is measured in seconds. The model state is observed at each integer\nsimulation second.\n\n#### Observable State\nAt each integer time `t`, the observable state contains exactly these\nvalues:\n- `time_sec`: the observation time in simulation seconds.\n- `room_temp_c`: room temperature in degrees Celsius.\n- `heat_loss_temp_c`: temperature after outdoor heat loss is applied,\n  before heater gain.\n- `control_signal`: integer `1` if the heater should be on for the next\n  step, otherwise integer `0`.\n- `heater_output_c`: heat added by the heater at this step, either\n  `0.0` or `0.5` degrees Celsius.\n\nInitial state at time `0`:\n- room temperature is `25.0` degrees Celsius.\n- `control_signal[0] = 0`\n- heater output is `0.0` degrees Celsius.\n\n#### Outdoor Temperature Schedule\nStdin supplies outdoor temperatures as timestamped readings. For any\nsimulation time `t`, use the reading with the greatest timestamp less\nthan or equal to `t`. If there is no such reading, use `25.0`.\n\nIf the outdoor temperature is greater than the current room temperature,\ncap it to the current room temperature before computing heat loss. This\nprevents outdoor heat gain; the outdoor term can reduce heat loss but\ncannot warm the room directly.\n\n#### Dynamics\nAt each whole-second observation after time `0`, apply one deterministic\ntemperature update from the previous observation.\n\nFirst choose the effective outdoor temperature from the previous second:\nit is the scheduled outdoor temperature, capped so it never exceeds the\nprevious room temperature. The room then loses 10 percent of the gap\nbetween its previous temperature and that effective outdoor temperature.\nThe value after this loss is the observed `heat_loss_temp_c`.\n\nHeater gain is delayed by one step: the heater adds `0.5` degrees during\nthe current step only if the previous control signal was `1`; otherwise\nit adds `0.0`. The new room temperature is the heat-loss value plus this\nheater gain. This heater gain is the observed `heater_output_c`.\n\nAfter the new room temperature is known, the controller sets the next\ncontrol signal to `1` when the room is below `24.9` degrees Celsius and\nto `0` otherwise. Heating is deterministic and has no randomness."
+    },
+    {
+      "id": "S03",
+      "title": "Args Input Output",
+      "text": "args_input_output:\n### Command Line Arguments and I/O Specifications\n\n1. Command Line Arguments:\nThe script must accept:\n- `--simulate_time` (float or int, required): total simulation duration\n  in seconds. The checker uses the integer part and expects observations\n  for seconds `1..int(simulate_time)`.\n\n2. Stdin Format:\nEach non-empty line contains a timestamp in `HH:MM:SS` format followed\nby one numeric outdoor temperature.\n\nExample:\n`00:00:30 24.0`\n\n3. Standard Output:\nOutput JSONL, one object for each integer second from `1` through\n`int(simulate_time)`. Each object must use this exact schema and no\nalternate field names:\n\n`{\"time_sec\": 1, \"room_temp_c\": 25.0, \"heat_loss_temp_c\": 25.0, \"control_signal\": 0, \"heater_output_c\": 0.0}`\n\n`time_sec` must be an integer-valued number. `control_signal` must be\nthe integer `0` or `1`, not a string or Boolean. Floating-point values\nmay be rounded, but should stay within 0.05 of the specified dynamics."
+    }
+  ],
+  "items": [
+    {
+      "id": "R001",
+      "detail": "Target Language: Python 3.10+.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R002",
+      "detail": "Use a deterministic discrete-event or time-stepped simulation where observable behavior matches the specification.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R003",
+      "detail": "Use `argparse` for command line arguments.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R004",
+      "detail": "Read the outdoor temperature schedule from `sys.stdin`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R005",
+      "detail": "Print only JSONL records to `stdout`, with exactly one JSON object per observation.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R006",
+      "detail": "Emit observation records in nondecreasing simulation-time order.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R007",
+      "detail": "Print any debug or progress information to `stderr`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R008",
+      "detail": "The entry point must be executable as `python run.py`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R009",
+      "detail": "Use simulation time, not wall-clock sleeps.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R010",
+      "detail": "All supplied test cases must finish within 10 seconds of real time.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R011",
+      "detail": "The system models a single heated room controlled by a bang-bang heater.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R012",
+      "detail": "Outdoor temperature varies over time and affects heat loss.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R013",
+      "detail": "The controller tries to keep the room near the target temperature of 24.9 degrees Celsius.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R014",
+      "detail": "Time is measured in seconds.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R015",
+      "detail": "The model state is observed at each integer simulation second.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R016",
+      "detail": "At each integer time `t`, the observable state contains `time_sec` (observation time in simulation seconds), `room_temp_c` (room temperature in degrees Celsius), `heat_loss_temp_c` (temperature after outdoor heat loss is applied, before heater gain), `control_signal` (integer 1 if heater should be on for next step, else 0), and `heater_output_c` (heat added by heater at this step, 0.0 or 0.5 degrees Celsius).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R017",
+      "detail": "Initial state at time 0: room temperature is 25.0 degrees Celsius, `control_signal[0] = 0`, heater output is 0.0 degrees Celsius.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R018",
+      "detail": "For any simulation time `t`, use the outdoor temperature reading with the greatest timestamp less than or equal to `t`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R019",
+      "detail": "If there is no outdoor temperature reading for time `t`, use 25.0.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R020",
+      "detail": "If the outdoor temperature is greater than the current room temperature, cap it to the current room temperature before computing heat loss.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R021",
+      "detail": "At each whole-second observation after time 0, apply one deterministic temperature update from the previous observation.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R022",
+      "detail": "Choose the effective outdoor temperature from the previous second: it is the scheduled outdoor temperature, capped so it never exceeds the previous room temperature.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R023",
+      "detail": "The room loses 10 percent of the gap between its previous temperature and the effective outdoor temperature.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R024",
+      "detail": "The value after heat loss is the observed `heat_loss_temp_c`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R025",
+      "detail": "Heater gain is delayed by one step: the heater adds 0.5 degrees during the current step only if the previous control signal was 1; otherwise it adds 0.0.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R026",
+      "detail": "The new room temperature is the heat-loss value plus the heater gain.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R027",
+      "detail": "The heater gain is the observed `heater_output_c`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R028",
+      "detail": "After the new room temperature is known, the controller sets the next control signal to 1 when the room is below 24.9 degrees Celsius and to 0 otherwise.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R029",
+      "detail": "Heating is deterministic and has no randomness.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R030",
+      "detail": "The script must accept `--simulate_time` (float or int, required): total simulation duration in seconds.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R031",
+      "detail": "The checker uses the integer part of `--simulate_time` and expects observations for seconds `1..int(simulate_time)`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R032",
+      "detail": "Stdin Format: Each non-empty line contains a timestamp in `HH:MM:SS` format followed by one numeric outdoor temperature.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R033",
+      "detail": "Output JSONL, one object for each integer second from `1` through `int(simulate_time)`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R034",
+      "detail": "Each output object must use the exact schema: `{\"time_sec\": int, \"room_temp_c\": float, \"heat_loss_temp_c\": float, \"control_signal\": int, \"heater_output_c\": float}`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R035",
+      "detail": "`time_sec` must be an integer-valued number.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R036",
+      "detail": "`control_signal` must be the integer `0` or `1`, not a string or Boolean.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R037",
+      "detail": "Floating-point values may be rounded, but should stay within 0.05 of the specified dynamics.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    }
+  ]
+}

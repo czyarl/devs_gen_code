@@ -1,0 +1,1259 @@
+{
+  "class_name": "Offline_File_Transfer",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "Offline_File_Transfer",
+      "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer.py",
+      "logic_path": "Offline_File_Transfer",
+      "specification": {
+        "function": "Orchestrates the file transfer simulation with all components and their interconnections.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "simulation_time",
+            "type": "float",
+            "structure": "Simulation duration in milliseconds (simulation time)"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "InputHandler",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/InputHandler.py",
+        "logic_path": "Offline_File_Transfer.InputHandler",
+        "specification": {
+          "function": "Reads input from stdin line-by-line and parses commands to emit control and request events to the Sender and Server respectively. Each line is of format 'HH:MM:SS type value' or 'HH:MM:SS:mmm type value'. The 'control' type updates the Sender's packet queue, while the 'request' type toggles the Server's download valve. The model operates on a simulation time clock, processes input at the specified timestamps, and emits events to the appropriate DEVS ports at the correct simulation times. It maintains no persistent state beyond the parsing of input lines and the emission of corresponding DEVS messages. The model terminates after processing all input lines or when the simulation ends, whichever comes first.",
+          "external_io": [
+            {
+              "target": "stdin",
+              "content": "Reads stdin line-by-line. Each line is of format 'HH:MM:SS type value' or 'HH:MM:SS:mmm type value'. type can be 'control' or 'request'."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "control_out",
+              "type": "dict",
+              "structure": "Format: {'added': int, 'total_remaining': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Emits control command to Sender."
+              }
+            },
+            {
+              "name": "download_valve_out",
+              "type": "dict",
+              "structure": "Format: {'allowed': bool}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Emits download valve change to Server."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "stdin_plaintext_timestamped_event_source"
+        }
+      },
+      {
+        "class_name": "Sender",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Sender.py",
+        "logic_path": "Offline_File_Transfer.Sender",
+        "specification": {
+          "function": "The Sender model handles file upload operations using the Alternating Bit Protocol (ABP). It receives control commands to add packets to an upload queue and manages the transmission process including preparation delays, packet sending, ACK waiting, and timeout handling. The model maintains internal state for the number of remaining packets, current sequence number, and bit flag. It emits JSONL records for control commands, preparation start, packet sending, ACK receipt, and timeouts. The model transitions between idle and busy states based on packet queue status and handles retransmissions upon timeout. All timing is simulated using the DEVS simulation clock in milliseconds.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes JSONL records to stdout for each event: control_cmd, preparation_started, packet_sent, ack_received, timeout."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "preparation_delay",
+              "type": "float",
+              "structure": "Fixed 10s delay before sending packets"
+            },
+            {
+              "name": "timeout_duration",
+              "type": "float",
+              "structure": "Fixed 20s timeout for ACK"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "control",
+              "type": "dict",
+              "structure": "Format: {'added': int, 'total_remaining': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives control commands from InputHandler."
+              }
+            },
+            {
+              "name": "ack",
+              "type": "dict",
+              "structure": "Format: {'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives ACKs from A2 (SubnetA2)."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "data_out",
+              "type": "dict",
+              "structure": "Format: {'seq': int, 'bit': int, 'is_retry': bool}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends packet to A1 (SubnetA1)."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_timeout_feedback_protocol"
+        }
+      },
+      {
+        "class_name": "Server",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server.py",
+        "logic_path": "Offline_File_Transfer.Server",
+        "specification": {
+          "function": "Routes messages internally based on their type; acts as a buffer between Sender and Receiver.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "data_in",
+              "type": "dict",
+              "structure": "Format: {'seq': int, 'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives uploaded packets from A1 (SubnetA1)."
+              }
+            },
+            {
+              "name": "download_valve",
+              "type": "dict",
+              "structure": "Format: {'allowed': bool}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives download valve changes from InputHandler."
+              }
+            },
+            {
+              "name": "ack_in",
+              "type": "dict",
+              "structure": "Format: {'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives ACKs from B2 (SubnetB2)."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "ack_out",
+              "type": "dict",
+              "structure": "Format: {'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends ACK to A2 (SubnetA2)."
+              }
+            },
+            {
+              "name": "data_out",
+              "type": "dict",
+              "structure": "Format: {'seq': int, 'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends packet to B1 (SubnetB1)."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": null
+        }
+      },
+      {
+        "class_name": "Receiver",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Receiver.py",
+        "logic_path": "Offline_File_Transfer.Receiver",
+        "specification": {
+          "function": "Processes data packets received from Server with a 10-second delay, then sends an ACK back to Server. The model observes the start of processing and emits an ACK upon completion. It handles only one packet at a time, with no queuing. If a packet arrives while processing another, it ignores the new packet until the current one finishes. The model starts immediately upon receiving the first packet and continues until all packets are processed. It does not terminate early unless explicitly instructed by the simulation framework. The model's internal state tracks the expected bit for ABP compliance and logs processing events to stdout.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes JSONL records to stdout for each event: processing_started, ack_sent."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "processing_delay",
+              "type": "float",
+              "structure": "Fixed 10s delay for processing"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "data_in",
+              "type": "dict",
+              "structure": "Format: {'seq': int, 'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives data packets from B1 (SubnetB1)."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "ack_out",
+              "type": "dict",
+              "structure": "Format: {'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends ACK to B2 (SubnetB2)."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      },
+      {
+        "class_name": "SubnetA1",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetA1.py",
+        "logic_path": "Offline_File_Transfer.SubnetA1",
+        "specification": {
+          "function": "Provides reliable FIFO communication with 3s delay from Sender to Server. Receives data packets from Sender via data_in port and forwards them to Server via data_out port after a fixed 3s delay. Maintains packet order and reliability. Does not generate or consume any external I/O beyond the DEVS port interactions. Starts immediately upon simulation start and continues until the simulation ends. Handles only one packet at a time; if a new packet arrives before the previous one is delivered, it queues the new packet for delivery after the current one completes its delay. The model does not produce any events or log data to stdout or stderr; it only forwards packets through its ports.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "delay",
+              "type": "float",
+              "structure": "Fixed 3s delay"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "data_in",
+              "type": "dict",
+              "structure": "Format: {'seq': int, 'bit': int, 'is_retry': bool}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives data packets from Sender."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "data_out",
+              "type": "dict",
+              "structure": "Format: {'seq': int, 'bit': int, 'is_retry': bool}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Forwards data packets to Server after 3s delay."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "single_inflight_timed_service"
+        }
+      },
+      {
+        "class_name": "SubnetA2",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetA2.py",
+        "logic_path": "Offline_File_Transfer.SubnetA2",
+        "specification": {
+          "function": "Provides reliable FIFO communication with 3s delay from Server to Sender. Receives ACK packets from Server via ack_in, delays them for 3 seconds, and forwards them to Sender via ack_out. Maintains no internal state beyond the delayed packet queue. Handles only one packet at a time, ensuring strict FIFO ordering. Delays each packet exactly 3 seconds before forwarding it. Does not generate any internal events or emit records to stdout. All inputs are consumed immediately and forwarded after delay. The model starts with no pending packets and forwards packets in the order they arrive. If multiple packets arrive before a delay completes, they are queued and forwarded sequentially. The model does not require any startup handshake or initial signal on ack_in.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "delay",
+              "type": "float",
+              "structure": "Fixed 3s delay"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "ack_in",
+              "type": "dict",
+              "structure": "Format: {'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives ACKs from Server."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "ack_out",
+              "type": "dict",
+              "structure": "Format: {'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Forwards ACKs to Sender after 3s delay."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "timed_payload_channel"
+        }
+      },
+      {
+        "class_name": "SubnetB1",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetB1.py",
+        "logic_path": "Offline_File_Transfer.SubnetB1",
+        "specification": {
+          "function": "Provides reliable FIFO communication with 3s delay from Server to Receiver. Upon receiving a data packet on data_in, delays the packet for exactly 3 seconds before forwarding it to data_out. The model maintains no internal state beyond the single in-flight packet. If multiple packets arrive before the delay completes, they are queued in FIFO order and processed sequentially. The model does not generate any internal events or outputs beyond the delayed forwarding of packets. All timing is simulation-based, and the model does not interact with external streams beyond the DEVS ports.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "delay",
+              "type": "float",
+              "structure": "Fixed 3s delay"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "data_in",
+              "type": "dict",
+              "structure": "Format: {'seq': int, 'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives data packets from Server."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "data_out",
+              "type": "dict",
+              "structure": "Format: {'seq': int, 'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Forwards data packets to Receiver after 3s delay."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "timed_payload_channel"
+        }
+      },
+      {
+        "class_name": "SubnetB2",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetB2.py",
+        "logic_path": "Offline_File_Transfer.SubnetB2",
+        "specification": {
+          "function": "Provides reliable FIFO communication with 3s delay from Receiver to Server. Receives ACKs from Receiver via ack_in port, delays them for 3 seconds, then forwards them to Server via ack_out port. Maintains no internal state beyond the delayed message. Handles one message at a time with strict FIFO ordering. Upon receiving an ACK, it immediately schedules the same ACK to be emitted from ack_out after 3s simulation time. The model operates entirely on the simulation clock and does not require any external timing sources or state persistence beyond the single in-flight message.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "delay",
+              "type": "float",
+              "structure": "Fixed 3s delay"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "ack_in",
+              "type": "dict",
+              "structure": "Format: {'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives ACKs from Receiver."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "ack_out",
+              "type": "dict",
+              "structure": "Format: {'bit': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Forwards ACKs to Server after 3s delay."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "timed_payload_channel"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect InputHandler.control_out to Sender.control.",
+      "Connect InputHandler.download_valve_out to Server.download_valve.",
+      "Connect Sender.data_out to SubnetA1.data_in.",
+      "Connect SubnetA1.data_out to Server.data_in.",
+      "Connect Server.ack_out to SubnetA2.ack_in.",
+      "Connect SubnetA2.ack_out to Sender.ack.",
+      "Connect Server.data_out to SubnetB1.data_in.",
+      "Connect SubnetB1.data_out to Receiver.data_in.",
+      "Connect Receiver.ack_out to SubnetB2.ack_in.",
+      "Connect SubnetB2.ack_out to Server.ack_in."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "InputHandler",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "InputHandler",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/InputHandler.py",
+          "logic_path": "Offline_File_Transfer.InputHandler",
+          "specification": {
+            "function": "Reads input from stdin line-by-line and parses commands to emit control and request events to the Sender and Server respectively. Each line is of format 'HH:MM:SS type value' or 'HH:MM:SS:mmm type value'. The 'control' type updates the Sender's packet queue, while the 'request' type toggles the Server's download valve. The model operates on a simulation time clock, processes input at the specified timestamps, and emits events to the appropriate DEVS ports at the correct simulation times. It maintains no persistent state beyond the parsing of input lines and the emission of corresponding DEVS messages. The model terminates after processing all input lines or when the simulation ends, whichever comes first.",
+            "external_io": [
+              {
+                "target": "stdin",
+                "content": "Reads stdin line-by-line. Each line is of format 'HH:MM:SS type value' or 'HH:MM:SS:mmm type value'. type can be 'control' or 'request'."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "control_out",
+                "type": "dict",
+                "structure": "Format: {'added': int, 'total_remaining': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Emits control command to Sender."
+                }
+              },
+              {
+                "name": "download_valve_out",
+                "type": "dict",
+                "structure": "Format: {'allowed': bool}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Emits download valve change to Server."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "stdin_plaintext_timestamped_event_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Sender",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Sender",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Sender.py",
+          "logic_path": "Offline_File_Transfer.Sender",
+          "specification": {
+            "function": "The Sender model handles file upload operations using the Alternating Bit Protocol (ABP). It receives control commands to add packets to an upload queue and manages the transmission process including preparation delays, packet sending, ACK waiting, and timeout handling. The model maintains internal state for the number of remaining packets, current sequence number, and bit flag. It emits JSONL records for control commands, preparation start, packet sending, ACK receipt, and timeouts. The model transitions between idle and busy states based on packet queue status and handles retransmissions upon timeout. All timing is simulated using the DEVS simulation clock in milliseconds.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes JSONL records to stdout for each event: control_cmd, preparation_started, packet_sent, ack_received, timeout."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "preparation_delay",
+                "type": "float",
+                "structure": "Fixed 10s delay before sending packets"
+              },
+              {
+                "name": "timeout_duration",
+                "type": "float",
+                "structure": "Fixed 20s timeout for ACK"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "control",
+                "type": "dict",
+                "structure": "Format: {'added': int, 'total_remaining': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives control commands from InputHandler."
+                }
+              },
+              {
+                "name": "ack",
+                "type": "dict",
+                "structure": "Format: {'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives ACKs from A2 (SubnetA2)."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "data_out",
+                "type": "dict",
+                "structure": "Format: {'seq': int, 'bit': int, 'is_retry': bool}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends packet to A1 (SubnetA1)."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_timeout_feedback_protocol"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Server",
+      "plan_phase": {
+        "type": "coupled",
+        "model_info": {
+          "class_name": "Server",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server.py",
+          "logic_path": "Offline_File_Transfer.Server",
+          "specification": {
+            "function": "Routes messages internally based on their type; acts as a buffer between Sender and Receiver.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "data_in",
+                "type": "dict",
+                "structure": "Format: {'seq': int, 'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives uploaded packets from A1 (SubnetA1)."
+                }
+              },
+              {
+                "name": "download_valve",
+                "type": "dict",
+                "structure": "Format: {'allowed': bool}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives download valve changes from InputHandler."
+                }
+              },
+              {
+                "name": "ack_in",
+                "type": "dict",
+                "structure": "Format: {'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives ACKs from B2 (SubnetB2)."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "ack_out",
+                "type": "dict",
+                "structure": "Format: {'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends ACK to A2 (SubnetA2)."
+                }
+              },
+              {
+                "name": "data_out",
+                "type": "dict",
+                "structure": "Format: {'seq': int, 'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends packet to B1 (SubnetB1)."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": null
+          }
+        },
+        "children_plan": [
+          {
+            "class_name": "ServerReceiver",
+            "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerReceiver.py",
+            "logic_path": "Offline_File_Transfer.Server.ServerReceiver",
+            "specification": {
+              "function": "Processes incoming packets from Sender with a 3-second delay, checks bit consistency against an expected bit, sends ACKs back to Sender, and manages a storage queue. On receipt of a packet, it delays for 3s, then compares the packet's bit with the expected bit. If they match, it sends an ACK back immediately, pushes the packet into the storage queue, and flips the expected bit. If they don't match (duplicate), it resends the previous ACK. The model maintains state for the expected bit and the storage queue. It starts with an expected bit of 0 and an empty queue. The model does not emit any DEVS output until after processing a packet. It does not handle timeouts or retries directly; those are handled by the Sender model. The model emits exactly one 'packet_received' event upon arrival and one 'ack_sent_to_sender' event upon sending an ACK. It does not terminate until the simulation ends.",
+              "external_io": [],
+              "model_init_args": [
+                {
+                  "name": "name",
+                  "type": "str",
+                  "structure": "Model instance name"
+                },
+                {
+                  "name": "parent",
+                  "type": "object",
+                  "structure": "Framework parent reference or None"
+                },
+                {
+                  "name": "processing_delay",
+                  "type": "float",
+                  "structure": "Fixed 3s delay for processing"
+                }
+              ],
+              "input_ports": [
+                {
+                  "name": "data_in",
+                  "type": "dict",
+                  "structure": "Format: {'seq': int, 'bit': int}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Receives uploaded packets from Server (via SubnetA1)."
+                  }
+                }
+              ],
+              "output_ports": [
+                {
+                  "name": "ack_out",
+                  "type": "dict",
+                  "structure": "Format: {'bit': int}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Sends ACK back to Server (via SubnetA2)."
+                  }
+                }
+              ],
+              "implementation_mechanisms": [],
+              "implementation_example": "single_inflight_timed_service"
+            }
+          },
+          {
+            "class_name": "ServerSender",
+            "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerSender.py",
+            "logic_path": "Offline_File_Transfer.Server.ServerSender",
+            "specification": {
+              "function": "Manages packet forwarding to Receiver based on download permission, queue status, and ACK waiting state. Upon receiving a download valve change, it updates its internal download permission flag. When an ACK is received from Receiver, it updates its waiting state. It forwards packets to Receiver only when download is allowed, queue is not empty, and not waiting for an ACK. It pops packets from the internal queue and forwards them to Receiver, then transitions to waiting state for the next ACK. If download permission is revoked during a transfer, it completes the current packet-ACK cycle before stopping. It emits a 'packet_forwarded' event when sending a packet and an 'ack_received_from_receiver' event when an ACK is received.",
+              "external_io": [],
+              "model_init_args": [
+                {
+                  "name": "name",
+                  "type": "str",
+                  "structure": "Model instance name"
+                },
+                {
+                  "name": "parent",
+                  "type": "object",
+                  "structure": "Framework parent reference or None"
+                }
+              ],
+              "input_ports": [
+                {
+                  "name": "download_valve",
+                  "type": "dict",
+                  "structure": "Format: {'allowed': bool}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Receives download valve changes from Server (via InputHandler)."
+                  }
+                },
+                {
+                  "name": "ack_in",
+                  "type": "dict",
+                  "structure": "Format: {'bit': int}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Receives ACKs from Receiver (via SubnetB2)."
+                  }
+                }
+              ],
+              "output_ports": [
+                {
+                  "name": "data_out",
+                  "type": "dict",
+                  "structure": "Format: {'seq': int, 'bit': int}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Sends packet to Receiver (via SubnetB1)."
+                  }
+                }
+              ],
+              "implementation_mechanisms": [],
+              "implementation_example": "logged_timeout_feedback_protocol"
+            }
+          }
+        ],
+        "coupling_rules": [
+          "Forward parent.data_in to ServerReceiver.data_in.",
+          "Forward parent.download_valve to ServerSender.download_valve.",
+          "Forward parent.ack_in to ServerSender.ack_in.",
+          "Forward ServerReceiver.ack_out to parent.ack_out.",
+          "Forward ServerSender.data_out to parent.data_out."
+        ]
+      },
+      "code_phase": null,
+      "children": [
+        {
+          "class_name": "ServerReceiver",
+          "plan_phase": {
+            "type": "atomic",
+            "model_info": {
+              "class_name": "ServerReceiver",
+              "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerReceiver.py",
+              "logic_path": "Offline_File_Transfer.Server.ServerReceiver",
+              "specification": {
+                "function": "Processes incoming packets from Sender with a 3-second delay, checks bit consistency against an expected bit, sends ACKs back to Sender, and manages a storage queue. On receipt of a packet, it delays for 3s, then compares the packet's bit with the expected bit. If they match, it sends an ACK back immediately, pushes the packet into the storage queue, and flips the expected bit. If they don't match (duplicate), it resends the previous ACK. The model maintains state for the expected bit and the storage queue. It starts with an expected bit of 0 and an empty queue. The model does not emit any DEVS output until after processing a packet. It does not handle timeouts or retries directly; those are handled by the Sender model. The model emits exactly one 'packet_received' event upon arrival and one 'ack_sent_to_sender' event upon sending an ACK. It does not terminate until the simulation ends.",
+                "external_io": [],
+                "model_init_args": [
+                  {
+                    "name": "name",
+                    "type": "str",
+                    "structure": "Model instance name"
+                  },
+                  {
+                    "name": "parent",
+                    "type": "object",
+                    "structure": "Framework parent reference or None"
+                  },
+                  {
+                    "name": "processing_delay",
+                    "type": "float",
+                    "structure": "Fixed 3s delay for processing"
+                  }
+                ],
+                "input_ports": [
+                  {
+                    "name": "data_in",
+                    "type": "dict",
+                    "structure": "Format: {'seq': int, 'bit': int}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Receives uploaded packets from Server (via SubnetA1)."
+                    }
+                  }
+                ],
+                "output_ports": [
+                  {
+                    "name": "ack_out",
+                    "type": "dict",
+                    "structure": "Format: {'bit': int}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Sends ACK back to Server (via SubnetA2)."
+                    }
+                  }
+                ],
+                "implementation_mechanisms": [],
+                "implementation_example": "single_inflight_timed_service"
+              }
+            },
+            "children_plan": [],
+            "coupling_rules": []
+          },
+          "code_phase": null,
+          "children": []
+        },
+        {
+          "class_name": "ServerSender",
+          "plan_phase": {
+            "type": "atomic",
+            "model_info": {
+              "class_name": "ServerSender",
+              "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerSender.py",
+              "logic_path": "Offline_File_Transfer.Server.ServerSender",
+              "specification": {
+                "function": "Manages packet forwarding to Receiver based on download permission, queue status, and ACK waiting state. Upon receiving a download valve change, it updates its internal download permission flag. When an ACK is received from Receiver, it updates its waiting state. It forwards packets to Receiver only when download is allowed, queue is not empty, and not waiting for an ACK. It pops packets from the internal queue and forwards them to Receiver, then transitions to waiting state for the next ACK. If download permission is revoked during a transfer, it completes the current packet-ACK cycle before stopping. It emits a 'packet_forwarded' event when sending a packet and an 'ack_received_from_receiver' event when an ACK is received.",
+                "external_io": [],
+                "model_init_args": [
+                  {
+                    "name": "name",
+                    "type": "str",
+                    "structure": "Model instance name"
+                  },
+                  {
+                    "name": "parent",
+                    "type": "object",
+                    "structure": "Framework parent reference or None"
+                  }
+                ],
+                "input_ports": [
+                  {
+                    "name": "download_valve",
+                    "type": "dict",
+                    "structure": "Format: {'allowed': bool}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Receives download valve changes from Server (via InputHandler)."
+                    }
+                  },
+                  {
+                    "name": "ack_in",
+                    "type": "dict",
+                    "structure": "Format: {'bit': int}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Receives ACKs from Receiver (via SubnetB2)."
+                    }
+                  }
+                ],
+                "output_ports": [
+                  {
+                    "name": "data_out",
+                    "type": "dict",
+                    "structure": "Format: {'seq': int, 'bit': int}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Sends packet to Receiver (via SubnetB1)."
+                    }
+                  }
+                ],
+                "implementation_mechanisms": [],
+                "implementation_example": "logged_timeout_feedback_protocol"
+              }
+            },
+            "children_plan": [],
+            "coupling_rules": []
+          },
+          "code_phase": null,
+          "children": []
+        }
+      ]
+    },
+    {
+      "class_name": "Receiver",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Receiver",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Receiver.py",
+          "logic_path": "Offline_File_Transfer.Receiver",
+          "specification": {
+            "function": "Processes data packets received from Server with a 10-second delay, then sends an ACK back to Server. The model observes the start of processing and emits an ACK upon completion. It handles only one packet at a time, with no queuing. If a packet arrives while processing another, it ignores the new packet until the current one finishes. The model starts immediately upon receiving the first packet and continues until all packets are processed. It does not terminate early unless explicitly instructed by the simulation framework. The model's internal state tracks the expected bit for ABP compliance and logs processing events to stdout.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes JSONL records to stdout for each event: processing_started, ack_sent."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "processing_delay",
+                "type": "float",
+                "structure": "Fixed 10s delay for processing"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "data_in",
+                "type": "dict",
+                "structure": "Format: {'seq': int, 'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives data packets from B1 (SubnetB1)."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "ack_out",
+                "type": "dict",
+                "structure": "Format: {'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends ACK to B2 (SubnetB2)."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "SubnetA1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "SubnetA1",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetA1.py",
+          "logic_path": "Offline_File_Transfer.SubnetA1",
+          "specification": {
+            "function": "Provides reliable FIFO communication with 3s delay from Sender to Server. Receives data packets from Sender via data_in port and forwards them to Server via data_out port after a fixed 3s delay. Maintains packet order and reliability. Does not generate or consume any external I/O beyond the DEVS port interactions. Starts immediately upon simulation start and continues until the simulation ends. Handles only one packet at a time; if a new packet arrives before the previous one is delivered, it queues the new packet for delivery after the current one completes its delay. The model does not produce any events or log data to stdout or stderr; it only forwards packets through its ports.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "delay",
+                "type": "float",
+                "structure": "Fixed 3s delay"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "data_in",
+                "type": "dict",
+                "structure": "Format: {'seq': int, 'bit': int, 'is_retry': bool}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives data packets from Sender."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "data_out",
+                "type": "dict",
+                "structure": "Format: {'seq': int, 'bit': int, 'is_retry': bool}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Forwards data packets to Server after 3s delay."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "single_inflight_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "SubnetA2",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "SubnetA2",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetA2.py",
+          "logic_path": "Offline_File_Transfer.SubnetA2",
+          "specification": {
+            "function": "Provides reliable FIFO communication with 3s delay from Server to Sender. Receives ACK packets from Server via ack_in, delays them for 3 seconds, and forwards them to Sender via ack_out. Maintains no internal state beyond the delayed packet queue. Handles only one packet at a time, ensuring strict FIFO ordering. Delays each packet exactly 3 seconds before forwarding it. Does not generate any internal events or emit records to stdout. All inputs are consumed immediately and forwarded after delay. The model starts with no pending packets and forwards packets in the order they arrive. If multiple packets arrive before a delay completes, they are queued and forwarded sequentially. The model does not require any startup handshake or initial signal on ack_in.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "delay",
+                "type": "float",
+                "structure": "Fixed 3s delay"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "ack_in",
+                "type": "dict",
+                "structure": "Format: {'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives ACKs from Server."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "ack_out",
+                "type": "dict",
+                "structure": "Format: {'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Forwards ACKs to Sender after 3s delay."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "timed_payload_channel"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "SubnetB1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "SubnetB1",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetB1.py",
+          "logic_path": "Offline_File_Transfer.SubnetB1",
+          "specification": {
+            "function": "Provides reliable FIFO communication with 3s delay from Server to Receiver. Upon receiving a data packet on data_in, delays the packet for exactly 3 seconds before forwarding it to data_out. The model maintains no internal state beyond the single in-flight packet. If multiple packets arrive before the delay completes, they are queued in FIFO order and processed sequentially. The model does not generate any internal events or outputs beyond the delayed forwarding of packets. All timing is simulation-based, and the model does not interact with external streams beyond the DEVS ports.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "delay",
+                "type": "float",
+                "structure": "Fixed 3s delay"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "data_in",
+                "type": "dict",
+                "structure": "Format: {'seq': int, 'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives data packets from Server."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "data_out",
+                "type": "dict",
+                "structure": "Format: {'seq': int, 'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Forwards data packets to Receiver after 3s delay."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "timed_payload_channel"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "SubnetB2",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "SubnetB2",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetB2.py",
+          "logic_path": "Offline_File_Transfer.SubnetB2",
+          "specification": {
+            "function": "Provides reliable FIFO communication with 3s delay from Receiver to Server. Receives ACKs from Receiver via ack_in port, delays them for 3 seconds, then forwards them to Server via ack_out port. Maintains no internal state beyond the delayed message. Handles one message at a time with strict FIFO ordering. Upon receiving an ACK, it immediately schedules the same ACK to be emitted from ack_out after 3s simulation time. The model operates entirely on the simulation clock and does not require any external timing sources or state persistence beyond the single in-flight message.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "delay",
+                "type": "float",
+                "structure": "Fixed 3s delay"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "ack_in",
+                "type": "dict",
+                "structure": "Format: {'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives ACKs from Receiver."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "ack_out",
+                "type": "dict",
+                "structure": "Format: {'bit': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Forwards ACKs to Server after 3s delay."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "timed_payload_channel"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

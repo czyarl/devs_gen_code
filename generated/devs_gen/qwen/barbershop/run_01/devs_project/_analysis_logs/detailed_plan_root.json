@@ -1,0 +1,336 @@
+{
+  "detailed": {
+    "class_name": "Barbershop_D1",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Orchestrates the barbershop workflow by managing customer flow between the reception, inspection, and cutting phases.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in seconds. Default: 1000000.0"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect CustomerSource.cust to ReceptionDesk.cust.",
+      "Connect ReceptionDesk.cust to HairInspection.to_cut.",
+      "Connect HairInspection.to_cut to HairCutting.to_cut.",
+      "Connect HairCutting.out to HairInspection.to_reception.",
+      "Connect HairInspection.to_reception to ReceptionDesk.cust."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "CustomerSource",
+      "model_type": "atomic",
+      "function": "Reads from stdin for customer arrival events and sends new customer events to the ReceptionDesk. Writes the corresponding state and message records to stdout.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Read all lines from sys.stdin until EOF. Parse each line into a timestamp (HH:MM:SS:mm) and an event name (newcust). Emit one JSONL record for each parsed event: {\"time\": <float>, \"type\": \"state\", \"model\": \"reception\", \"field\": \"total customers num\", \"value\": \"1\"}."
+        },
+        {
+          "target": "stdout",
+          "content": "Write each parsed customer arrival event to stdout as a JSONL record: {\"time\": <float>, \"type\": \"message\", \"model\": \"reception\", \"port\": \"cust\", \"content\": \"newcust\"}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "cust",
+          "type": "str",
+          "structure": "Payload: 'newcust' (string).",
+          "protocol": {
+            "initial_signal": "at t=0",
+            "description": "Send new customer event to ReceptionDesk."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R003",
+        "R036",
+        "R037",
+        "R038",
+        "R039",
+        "R040",
+        "R043",
+        "R044",
+        "R045",
+        "R048",
+        "R049"
+      ]
+    },
+    {
+      "class_name": "ReceptionDesk",
+      "model_type": "atomic",
+      "function": "Manages the waiting queue (capacity 8) and coordinates customer handoffs to the HairInspection phase. Writes its own state and sent-message records to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write required state change and message records to stdout when the total number of customers in the reception desk changes or when a customer is sent to the inspection phase."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "queue_capacity",
+          "type": "int",
+          "structure": "Maximum number of customers allowed in the queue (8)."
+        },
+        {
+          "name": "check_in_time",
+          "type": "float",
+          "structure": "Time spent processing a customer at the reception desk (5 seconds)."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "cust",
+          "type": "str",
+          "structure": "Payload: 'newcust' (string).",
+          "protocol": {
+            "initial_signal": "at t=0",
+            "description": "Receive new customer event from CustomerSource."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "cust",
+          "type": "str",
+          "structure": "Payload: 'newcust' (string).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send customer to HairInspection phase after check-in time."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R011",
+        "R012",
+        "R013",
+        "R014",
+        "R015",
+        "R030",
+        "R031",
+        "R033",
+        "R034",
+        "R037",
+        "R038",
+        "R039",
+        "R040",
+        "R043",
+        "R044",
+        "R045",
+        "R048",
+        "R049",
+        "R010",
+        "R019",
+        "R023"
+      ]
+    },
+    {
+      "class_name": "HairInspection",
+      "model_type": "atomic",
+      "function": "Coordinates between Reception and Cutting phases, manages customer processing time, and sends notifications back to Reception upon completion. Writes its own state and sent-message records to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write required state change and message records to stdout when the inspection process starts or finishes."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "consultation_time",
+          "type": "float",
+          "structure": "Time spent consulting a customer (7 seconds)."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "to_cut",
+          "type": "str",
+          "structure": "Payload: 'newcust' (string).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive customer from ReceptionDesk."
+          }
+        },
+        {
+          "name": "to_reception",
+          "type": "str",
+          "structure": "Payload: 'done' (string).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive completion signal from HairCutting."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "to_cut",
+          "type": "str",
+          "structure": "Payload: 'newcust' (string).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send customer to HairCutting phase."
+          }
+        },
+        {
+          "name": "to_reception",
+          "type": "str",
+          "structure": "Payload: 'done' (string).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Notify Reception that full service is complete."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R016",
+        "R017",
+        "R018",
+        "R019",
+        "R020",
+        "R021",
+        "R022",
+        "R023",
+        "R030",
+        "R032",
+        "R034",
+        "R037",
+        "R038",
+        "R039",
+        "R041",
+        "R043",
+        "R044",
+        "R046",
+        "R048",
+        "R049",
+        "R010",
+        "R015",
+        "R026",
+        "R028"
+      ]
+    },
+    {
+      "class_name": "HairCutting",
+      "model_type": "atomic",
+      "function": "Processes customers with fixed 20-second duration and signals completion back to HairInspection. Writes its own state and sent-message records to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write required state change and message records to stdout when the cutting process starts or finishes."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "cutting_time",
+          "type": "float",
+          "structure": "Time spent cutting a customer's hair (20 seconds)."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "to_cut",
+          "type": "str",
+          "structure": "Payload: 'newcust' (string).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive customer from HairInspection."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "out",
+          "type": "str",
+          "structure": "Payload: 'done' (string).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Signal completion back to HairInspection."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R024",
+        "R025",
+        "R026",
+        "R027",
+        "R028",
+        "R030",
+        "R032",
+        "R034",
+        "R037",
+        "R038",
+        "R039",
+        "R042",
+        "R043",
+        "R044",
+        "R047",
+        "R048",
+        "R049",
+        "R010",
+        "R021",
+        "R022"
+      ]
+    }
+  ]
+}

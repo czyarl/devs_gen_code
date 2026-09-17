@@ -1,0 +1,27 @@
+{
+  "Offline_File_Transfer": {
+    "class_name": "Offline_File_Transfer",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer.py",
+    "logic_path": "Offline_File_Transfer",
+    "specification": {
+      "function": "Coordinate the Dropbox-like file transfer simulation by routing control and request commands from InputSource to Sender and Server, and connecting the two ABP loops (Sender-Server and Server-Receiver) via SubnetA and SubnetB.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

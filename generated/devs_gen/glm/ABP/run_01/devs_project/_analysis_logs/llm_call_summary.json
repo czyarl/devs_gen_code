@@ -1,0 +1,510 @@
+{
+  "total_calls": 14,
+  "total_duration_sec": 357.477,
+  "total_input_chars": 492817,
+  "total_output_chars": 30079,
+  "total_input_tokens_est": 123204,
+  "total_output_tokens_est": 7519,
+  "phases": {
+    "phase1_requirement_ledger": {
+      "count": 1,
+      "duration": 36.316,
+      "input_chars": 11223,
+      "output_chars": 12726
+    },
+    "phase1a_global_plan": {
+      "count": 1,
+      "duration": 13.074,
+      "input_chars": 36753,
+      "output_chars": 3250
+    },
+    "phase1b_detailed_plan_coupled": {
+      "count": 1,
+      "duration": 88.333,
+      "input_chars": 50317,
+      "output_chars": 0
+    },
+    "phase1b_root_plan_reconciliation": {
+      "count": 1,
+      "duration": 73.426,
+      "input_chars": 25784,
+      "output_chars": 0
+    },
+    "phase1b_detailed_plan_atomic": {
+      "count": 4,
+      "duration": 46.995,
+      "input_chars": 159075,
+      "output_chars": 2587
+    },
+    "phase2_code_generation": {
+      "count": 5,
+      "duration": 81.469,
+      "input_chars": 189816,
+      "output_chars": 9157
+    },
+    "phase4_runner_generation": {
+      "count": 1,
+      "duration": 17.864,
+      "input_chars": 19849,
+      "output_chars": 2359
+    }
+  },
+  "models": {
+    "openrouter/z-ai/glm-4.7": {
+      "count": 14,
+      "duration": 357.4769999999999,
+      "input_chars": 492817,
+      "output_chars": 30079
+    }
+  },
+  "calls": [
+    {
+      "call_id": 1,
+      "timestamp": "2026-09-11T17:28:19.997473",
+      "phase": "phase1_requirement_ledger",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "system",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 36.316,
+      "input_chars": 11223,
+      "output_chars": 12726,
+      "input_tokens_est": 2805,
+      "output_tokens_est": 3181,
+      "token_usage": {
+        "prompt_tokens": 2670,
+        "completion_tokens": 6184,
+        "total_tokens": 8854
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118972-wyQTDZeWcDxmW8yZG2cw",
+          "provider": "Google",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 2,
+      "timestamp": "2026-09-11T17:28:33.076156",
+      "phase": "phase1a_global_plan",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "ABP_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 13.074,
+      "input_chars": 36753,
+      "output_chars": 3250,
+      "input_tokens_est": 9188,
+      "output_tokens_est": 812,
+      "token_usage": {
+        "prompt_tokens": 8692,
+        "completion_tokens": 1934,
+        "total_tokens": 10626
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119007-e4a9p0BgoblTkliEb6lj",
+          "provider": "Google",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 3,
+      "timestamp": "2026-09-11T17:30:01.423071",
+      "phase": "phase1b_detailed_plan_coupled",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "ABP_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 88.333,
+      "input_chars": 50317,
+      "output_chars": 0,
+      "input_tokens_est": 12579,
+      "output_tokens_est": 0,
+      "token_usage": {
+        "prompt_tokens": 12064,
+        "completion_tokens": 2603,
+        "total_tokens": 14667
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119020-Lpd8u4ffHpKnzG1balaB",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 4,
+      "timestamp": "2026-09-11T17:31:14.857907",
+      "phase": "phase1b_root_plan_reconciliation",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "ABP_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 73.426,
+      "input_chars": 25784,
+      "output_chars": 0,
+      "input_tokens_est": 6446,
+      "output_tokens_est": 0,
+      "token_usage": {
+        "prompt_tokens": 6275,
+        "completion_tokens": 2603,
+        "total_tokens": 8878
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119109-NtwBTcuOmVGAybe1Zz25",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 5,
+      "timestamp": "2026-09-11T17:31:18.387932",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "Sender",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 3.522,
+      "input_chars": 42011,
+      "output_chars": 0,
+      "input_tokens_est": 10502,
+      "output_tokens_est": 0,
+      "token_usage": {
+        "prompt_tokens": 10007,
+        "completion_tokens": 140,
+        "total_tokens": 10147
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119182-IdwvVGGtZtXxqY0X135O",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 6,
+      "timestamp": "2026-09-11T17:31:33.136649",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "Receiver",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 14.745,
+      "input_chars": 38958,
+      "output_chars": 1729,
+      "input_tokens_est": 9739,
+      "output_tokens_est": 432,
+      "token_usage": {
+        "prompt_tokens": 9181,
+        "completion_tokens": 2207,
+        "total_tokens": 11388
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119186-jd3M6lOG977fWjkTpU9F",
+          "provider": "Google",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 7,
+      "timestamp": "2026-09-11T17:31:55.806639",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "Subnet1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 22.666,
+      "input_chars": 39043,
+      "output_chars": 858,
+      "input_tokens_est": 9760,
+      "output_tokens_est": 214,
+      "token_usage": {
+        "prompt_tokens": 9249,
+        "completion_tokens": 3411,
+        "total_tokens": 12660
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119200-EBgX4CM6YVXDKt9HNCBH",
+          "provider": "Google",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 8,
+      "timestamp": "2026-09-11T17:32:01.872305",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "Subnet2",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 6.062,
+      "input_chars": 39063,
+      "output_chars": 0,
+      "input_tokens_est": 9765,
+      "output_tokens_est": 0,
+      "token_usage": {
+        "prompt_tokens": 9243,
+        "completion_tokens": 186,
+        "total_tokens": 9429
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119223-v8WJ8FUZgqq735xyZDF9",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 9,
+      "timestamp": "2026-09-11T17:32:07.046247",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "Sender",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 5.155,
+      "input_chars": 38133,
+      "output_chars": 0,
+      "input_tokens_est": 9533,
+      "output_tokens_est": 0,
+      "token_usage": {
+        "prompt_tokens": 8922,
+        "completion_tokens": 906,
+        "total_tokens": 9828
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119229-leoRcBa7H2G33c8bqUzw",
+          "provider": "Google",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 10,
+      "timestamp": "2026-09-11T17:33:03.210043",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "Receiver",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 56.147,
+      "input_chars": 35692,
+      "output_chars": 4068,
+      "input_tokens_est": 8923,
+      "output_tokens_est": 1017,
+      "token_usage": {
+        "prompt_tokens": 8239,
+        "completion_tokens": 1699,
+        "total_tokens": 9938
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119235-JVdP7AsVWFqLI3wgr7GT",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 11,
+      "timestamp": "2026-09-11T17:33:07.961005",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "Subnet1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 4.738,
+      "input_chars": 34420,
+      "output_chars": 0,
+      "input_tokens_est": 8605,
+      "output_tokens_est": 0,
+      "token_usage": {
+        "prompt_tokens": 7988,
+        "completion_tokens": 743,
+        "total_tokens": 8731
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119291-EweUoZ7QSyvPevD6UoII",
+          "provider": "Google",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 12,
+      "timestamp": "2026-09-11T17:33:13.481108",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "Subnet2",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 5.508,
+      "input_chars": 34399,
+      "output_chars": 3157,
+      "input_tokens_est": 8599,
+      "output_tokens_est": 789,
+      "token_usage": {
+        "prompt_tokens": 7985,
+        "completion_tokens": 1389,
+        "total_tokens": 9374
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119295-8ROnC5aPf5UY0VABT91m",
+          "provider": "Google",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 13,
+      "timestamp": "2026-09-11T17:33:23.417892",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "ABP_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 9.921,
+      "input_chars": 47172,
+      "output_chars": 1932,
+      "input_tokens_est": 11793,
+      "output_tokens_est": 483,
+      "token_usage": {
+        "prompt_tokens": 11325,
+        "completion_tokens": 2180,
+        "total_tokens": 13505
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119301-PO0Q5ln70a23qY8dddE0",
+          "provider": "Google",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 14,
+      "timestamp": "2026-09-11T17:33:41.305195",
+      "phase": "phase4_runner_generation",
+      "model": "openrouter/z-ai/glm-4.7",
+      "target": "ABP_D1",
+      "attempt": 1,
+      "status": "success",
+      "duration_sec": 17.864,
+      "input_chars": 19849,
+      "output_chars": 2359,
+      "input_tokens_est": 4962,
+      "output_tokens_est": 589,
+      "token_usage": {
+        "prompt_tokens": 4516,
+        "completion_tokens": 3963,
+        "total_tokens": 8479
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789119311-FQGjENsUt0y7v9zhvAoH",
+          "provider": "Google",
+          "provider_source": "response",
+          "response_model": "z-ai/glm-4.7",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    }
+  ]
+}

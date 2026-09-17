@@ -1,0 +1,137 @@
+[
+  {
+    "name": "Offline_File_Transfer",
+    "description": "Coupled root system. Routes messages between components.",
+    "children_names": [
+      "Sender",
+      "Server",
+      "Receiver",
+      "Subnet_A",
+      "Subnet_B",
+      "InputHandler"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  },
+  {
+    "name": "Sender",
+    "description": "Atomic model. Uploads packets to Server via Subnet_A. Receives control commands and sends packets.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R009",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R008",
+      "R012",
+      "R020",
+      "R022"
+    ]
+  },
+  {
+    "name": "Server",
+    "description": "Coupled model. Routes packets between Subnet_A and Subnet_B. Contains ServerReceiver and ServerSender.",
+    "children_names": [
+      "ServerReceiver",
+      "ServerSender"
+    ],
+    "related_requirement_ids": [
+      "R008",
+      "R010",
+      "R020",
+      "R021",
+      "R022"
+    ]
+  },
+  {
+    "name": "ServerReceiver",
+    "description": "Atomic model. Receives packets from Sender via Subnet_A. Forwards to storage and sends ACK.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R020",
+      "R021",
+      "R010",
+      "R011"
+    ]
+  },
+  {
+    "name": "ServerSender",
+    "description": "Atomic model. Sends packets to Receiver via Subnet_B. Waits for ACK.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R022",
+      "R009",
+      "R010"
+    ]
+  },
+  {
+    "name": "Receiver",
+    "description": "Atomic model. Receives packets from Server via Subnet_B. Sends ACK.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R011",
+      "R008",
+      "R010",
+      "R020",
+      "R021",
+      "R022"
+    ]
+  },
+  {
+    "name": "Subnet_A",
+    "description": "Atomic model. Reliable, FIFO, 3s delay. Connects Sender to Server.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R012"
+    ]
+  },
+  {
+    "name": "Subnet_B",
+    "description": "Atomic model. Reliable, FIFO, 3s delay. Connects Server to Receiver.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R012"
+    ]
+  },
+  {
+    "name": "InputHandler",
+    "description": "Atomic model. Reads stdin and sends control commands to Sender and Server.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R023",
+      "R024",
+      "R025",
+      "R009",
+      "R010"
+    ]
+  }
+]

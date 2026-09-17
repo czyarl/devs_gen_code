@@ -1,0 +1,62 @@
+{
+  "StoreCashier": {
+    "class_name": "StoreCashier",
+    "file_path": "store_cashier_model/devs_project/StoreCashier.py",
+    "logic_path": "StoreCashier",
+    "specification": {
+      "function": "Root container for the simulation. Passes statistical configuration parameters to the child atomic model.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "client_mean",
+          "type": "float",
+          "structure": "Mean inter-arrival time in seconds."
+        },
+        {
+          "name": "client_stddev",
+          "type": "float",
+          "structure": "Standard deviation of inter-arrival time in seconds."
+        },
+        {
+          "name": "employee_1_mean",
+          "type": "float",
+          "structure": "Mean service duration for Employee 1 in seconds."
+        },
+        {
+          "name": "employee_1_stddev",
+          "type": "float",
+          "structure": "Standard deviation of service duration for Employee 1 in seconds."
+        },
+        {
+          "name": "employee_2_mean",
+          "type": "float",
+          "structure": "Mean service duration for Employee 2 in seconds."
+        },
+        {
+          "name": "employee_2_stddev",
+          "type": "float",
+          "structure": "Standard deviation of service duration for Employee 2 in seconds."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Optional seed for random number generation to ensure reproducibility."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

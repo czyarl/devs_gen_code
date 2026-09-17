@@ -1,0 +1,80 @@
+[
+  {
+    "name": "House_Heating_D1",
+    "description": "Top-level coupled DEVS model that wires the outdoor temperature schedule source into the heating process and runs for the requested simulation duration.",
+    "children_names": [
+      "OutdoorTempScheduleSource",
+      "HeatingRoomProcess"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  },
+  {
+    "name": "OutdoorTempScheduleSource",
+    "description": "Atomic model and the only component that directly reads the timestamped outdoor temperature schedule from sys.stdin, maintains the latest reading by time, and sends the applicable scheduled outdoor temperature value to HeatingRoomProcess for each second t=0..T-1.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R006",
+      "R007",
+      "R008",
+      "R010",
+      "R012",
+      "R019"
+    ]
+  },
+  {
+    "name": "HeatingRoomProcess",
+    "description": "Atomic model that maintains room temperature and previous control signal, applies the specified heat-loss and delayed heater dynamics each second using the received scheduled outdoor temperature, computes the next control signal, and writes one JSONL observation record to stdout for each integer second 1..int(simulate_time).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R005",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  }
+]

@@ -1,0 +1,57 @@
+{
+  "IOBS_D1": {
+    "class_name": "IOBS_D1",
+    "file_path": "iobs_model/devs_project/IOBS_D1.py",
+    "logic_path": "IOBS_D1",
+    "specification": {
+      "function": "Top-level coupled DEVS model that composes the Internet Online Banking System pipeline InputReader1 → AAM1 → ANV1 → PV1 → BPM1 → TPM1. The root performs only structural composition and DEVS couplings; all stdin parsing, random decisions, timing delays, and JSONL stdout/stderr output are performed by the atomic children.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "stage_delay_s",
+          "type": "float",
+          "structure": "Scenario constant: processing delay in seconds for each processing entity (AAM1, ANV1, PV1, BPM1, TPM1). Default/typical value: 10.0."
+        },
+        {
+          "name": "tpm_initial_balance",
+          "type": "int",
+          "structure": "Scenario constant: initial account balance for TPM1. Default/typical value: 3000."
+        },
+        {
+          "name": "bpm_bill_min",
+          "type": "int",
+          "structure": "Scenario constant: minimum bill amount BPM1 may generate (inclusive). Default/typical value: 0."
+        },
+        {
+          "name": "bpm_bill_max",
+          "type": "int",
+          "structure": "Scenario constant: maximum bill amount BPM1 may generate (inclusive), before constraining by remaining balance. Default/typical value: 40."
+        },
+        {
+          "name": "anv_pass_probability",
+          "type": "float",
+          "structure": "Scenario constant: probability ANV1 passes verification. Default/typical value: 0.5."
+        },
+        {
+          "name": "pv_success_probability",
+          "type": "float",
+          "structure": "Scenario constant: per-attempt probability PV1 succeeds password verification. Default/typical value: 0.5 (PV retries internally until success)."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

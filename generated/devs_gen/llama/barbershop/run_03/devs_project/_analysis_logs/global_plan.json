@@ -1,0 +1,69 @@
+[
+  {
+    "name": "Barbershop_D1",
+    "description": "Top-level coupled model. Routes customers through the barbershop workflow.",
+    "children_names": [
+      "EventSource",
+      "Reception",
+      "CheckHair",
+      "CutHair"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018"
+    ]
+  },
+  {
+    "name": "EventSource",
+    "description": "The only atomic model that reads the stdin schedule. It sends parsed orders to Reception.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R003",
+      "R014"
+    ]
+  },
+  {
+    "name": "Reception",
+    "description": "Atomic model. Manages the waiting area, checks in customers, and sends them to CheckHair.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R009",
+      "R010",
+      "R018"
+    ]
+  },
+  {
+    "name": "CheckHair",
+    "description": "Atomic model. Coordinates with Reception, performs hair inspection, and sends customers to CutHair.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R011",
+      "R018"
+    ]
+  },
+  {
+    "name": "CutHair",
+    "description": "Atomic model. Performs hair cutting and sends completion signals to CheckHair.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R012",
+      "R018"
+    ]
+  }
+]

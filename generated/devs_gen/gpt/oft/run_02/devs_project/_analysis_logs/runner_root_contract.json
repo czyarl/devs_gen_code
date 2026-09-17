@@ -1,0 +1,52 @@
+{
+  "Offline_File_Transfer": {
+    "class_name": "Offline_File_Transfer",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer.py",
+    "logic_path": "Offline_File_Transfer",
+    "specification": {
+      "function": "Top-level coupled DEVS model that wires together a scheduled-stdin command source, an upload ABP loop (Sender -> SubnetA1 -> Server -> SubnetA2 -> Sender), and a download ABP loop (Server -> SubnetB1 -> Receiver -> SubnetB2 -> Server). The Server is treated strictly as a coupled boundary: all traffic to/from its internal ServerReceiver/ServerSender crosses Server boundary ports only. This root contains no active state-transition logic and performs no OS I/O; it only instantiates children and defines couplings.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "subnet_delay_ms",
+          "type": "float",
+          "structure": "Scenario constant. Fixed reliable FIFO delay (ms) for each subnet channel A1, A2, B1, B2. Value: 3000.0."
+        },
+        {
+          "name": "sender_preparation_ms",
+          "type": "float",
+          "structure": "Scenario constant. Sender preparation delay before each (re)send (ms). Value: 10000.0."
+        },
+        {
+          "name": "sender_timeout_ms",
+          "type": "float",
+          "structure": "Scenario constant. Sender retransmission timeout while waiting for ACK (ms). Value: 20000.0."
+        },
+        {
+          "name": "server_receiver_processing_ms",
+          "type": "float",
+          "structure": "Scenario constant. ServerReceiver ingress processing delay before ACK/queue decision (ms). Value: 3000.0."
+        },
+        {
+          "name": "receiver_processing_ms",
+          "type": "float",
+          "structure": "Scenario constant. Receiver processing delay before sending ACK (ms). Value: 10000.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

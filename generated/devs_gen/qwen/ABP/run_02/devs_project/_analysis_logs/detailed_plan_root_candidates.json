@@ -1,0 +1,342 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "ABP_D1",
+      "model_type": "coupled",
+      "function": "Orchestrates the communication system involving Sender, Receiver, and two Subnets (Subnet1 and Subnet2).",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "total_packets",
+          "type": "int",
+          "structure": "Number of packets to be sent"
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Initial noise level for both subnets"
+        },
+        {
+          "name": "timeout",
+          "type": "float",
+          "structure": "Sender timeout duration"
+        },
+        {
+          "name": "sender_delay",
+          "type": "float",
+          "structure": "Sender preparation delay"
+        },
+        {
+          "name": "receiver_delay",
+          "type": "float",
+          "structure": "Receiver processing delay"
+        },
+        {
+          "name": "channel_delay",
+          "type": "float",
+          "structure": "Subnet transmission delay"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "Sender",
+        "model_type": "atomic",
+        "function": "Start autonomously, prepare and send one numbered packet, then wait internally for matching feedback. Schedule timeout inside this atomic model; on expiry prepare a retry, and on matching feedback cancel the timeout or pending retry and advance.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "At each send write one JSONL record with time, seq_num, bit, and is_retry; at each feedback arrival write one JSONL validation record."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "total_packets",
+            "type": "int",
+            "structure": "Total number of packets to send"
+          },
+          {
+            "name": "sender_delay",
+            "type": "float",
+            "structure": "Sender preparation delay"
+          },
+          {
+            "name": "timeout",
+            "type": "float",
+            "structure": "Sender-internal feedback timeout"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "ack_in",
+            "type": "dict",
+            "structure": "Ack info. Format: {'ack_bit': int, 'is_valid': bool}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive ACK from Subnet2."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "packet_out",
+            "type": "dict",
+            "structure": "Packet info. Format: {'seq_num': int, 'bit': int, 'is_retry': bool}",
+            "protocol": {
+              "initial_signal": "after preparation",
+              "description": "Send the current packet to Subnet1."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R010",
+          "R011",
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R036",
+          "R037",
+          "R038",
+          "R024",
+          "R042",
+          "R043",
+          "R044",
+          "R045",
+          "R046",
+          "R047"
+        ]
+      },
+      {
+        "class_name": "Receiver",
+        "model_type": "atomic",
+        "function": "Process each delivered packet for its internal delay and emit matching feedback.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "At processing start and completion write the required receiver JSONL records."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "receiver_delay",
+            "type": "float",
+            "structure": "Receiver processing delay"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "packet_in",
+            "type": "dict",
+            "structure": "Packet info. Format: {'seq_num': int, 'bit': int, 'is_retry': bool}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive packets from Subnet1."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "ack_out",
+            "type": "dict",
+            "structure": "Ack info. Format: {'ack_bit': int, 'is_valid': bool}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send feedback to Subnet2 after processing."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R019",
+          "R020",
+          "R021",
+          "R022",
+          "R023",
+          "R039",
+          "R040",
+          "R024",
+          "R042",
+          "R043",
+          "R044",
+          "R045",
+          "R046",
+          "R047"
+        ]
+      },
+      {
+        "class_name": "Subnet1",
+        "model_type": "atomic",
+        "function": "Apply the required forward-link fate decision and, when passed, forward the retained packet after link_delay.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "channel_delay",
+            "type": "float",
+            "structure": "Subnet transmission delay"
+          },
+          {
+            "name": "noise_seed",
+            "type": "int",
+            "structure": "Initial noise level value"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "packet_in",
+            "type": "dict",
+            "structure": "Packet info. Format: {'seq_num': int, 'bit': int, 'is_retry': bool}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive a packet from Sender."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "packet_out",
+            "type": "dict",
+            "structure": "Packet info. Format: {'seq_num': int, 'bit': int, 'is_retry': bool}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Forward a passed packet after link_delay."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R024",
+          "R025",
+          "R026",
+          "R027",
+          "R028",
+          "R029",
+          "R030",
+          "R041",
+          "R011",
+          "R042",
+          "R043",
+          "R044",
+          "R045",
+          "R046",
+          "R047"
+        ]
+      },
+      {
+        "class_name": "Subnet2",
+        "model_type": "atomic",
+        "function": "Apply the required feedback-link fate decision and, when passed, forward the retained feedback after link_delay.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "channel_delay",
+            "type": "float",
+            "structure": "Subnet transmission delay"
+          },
+          {
+            "name": "noise_seed",
+            "type": "int",
+            "structure": "Initial noise level value"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "ack_in",
+            "type": "dict",
+            "structure": "Ack info. Format: {'ack_bit': int, 'is_valid': bool}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive an ACK from Receiver."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "ack_out",
+            "type": "dict",
+            "structure": "Ack info. Format: {'ack_bit': int, 'is_valid': bool}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Forward passed ACK after link_delay."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R024",
+          "R025",
+          "R026",
+          "R027",
+          "R028",
+          "R029",
+          "R030",
+          "R041",
+          "R023",
+          "R042",
+          "R043",
+          "R044",
+          "R045",
+          "R046",
+          "R047"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect Sender.packet_out to Subnet1.packet_in.",
+      "Connect Subnet1.packet_out to Receiver.packet_in.",
+      "Connect Receiver.ack_out to Subnet2.ack_in.",
+      "Connect Subnet2.ack_out to Sender.ack_in."
+    ]
+  }
+]

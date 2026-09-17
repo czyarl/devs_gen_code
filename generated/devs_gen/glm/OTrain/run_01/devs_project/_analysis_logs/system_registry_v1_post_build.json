@@ -1,0 +1,220 @@
+[
+  {
+    "class_name": "Station",
+    "file_path": "otrain_model/devs_project/OTrain_libs/Station.py",
+    "logic_path": "OTrain.Station",
+    "specification": {
+      "function": "Represents a single station in the O-Train network. Manages two concurrent logical processes: autonomous passenger generation and reactive train boarding. \n\n1. **Passenger Generation**: Operates on an internal stochastic timer. At t=0.5s, generates an initial passenger (ID=0). Subsequently, generates passengers at intervals derived from a Normal Distribution (Mean=5.0 min, Std=5.0 min), clamped to [1, 9] minutes, converted to seconds, and rounded to the nearest integer. For each generated passenger, selects a destination uniformly from the list of station IDs excluding the current station (origin). Calculates the passenger ID as `passenger_num * 100 + origin * 10 + destination` (except ID=0 for the initial passenger). Writes a 'passenger_generated' event to stdout and adds the passenger to the internal FIFO queue.\n\n2. **Boarding Process**: Monitors the 'train_arrival_in' port. Upon receiving a train arrival signal where the station ID matches this model's ID, initiates the boarding process if the queue is not empty. Boarding proceeds sequentially: the first passenger boards after a fixed 'boarding_delay' (0.025s) from the arrival time; subsequent passengers board 0.025s after the previous passenger. For each boarding event, writes a 'passenger_boarding' event to stdout and emits the passenger data via 'passenger_boarded_out'. If the queue is empty upon train arrival, no action is taken. The process repeats until the queue is empty or the simulation ends.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write 'passenger_generated' events. Format: {'time': float, 'event': 'passenger_generated', 'entity_type': 'passenger_generator', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+        },
+        {
+          "target": "stdout",
+          "content": "Write 'passenger_boarding' events. Format: {'time': float, 'event': 'passenger_boarding', 'entity_type': 'station_queue', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "station_id",
+          "type": "int",
+          "structure": "The unique ID of this station (1-5)"
+        },
+        {
+          "name": "station_name",
+          "type": "str",
+          "structure": "The name of this station (e.g., 'Bayview')"
+        },
+        {
+          "name": "all_station_ids",
+          "type": "list",
+          "structure": "List of all station IDs [1, 2, 3, 4, 5] for destination selection"
+        },
+        {
+          "name": "gen_mean_min",
+          "type": "float",
+          "structure": "Mean generation interval in minutes"
+        },
+        {
+          "name": "gen_std_min",
+          "type": "float",
+          "structure": "Std dev generation interval in minutes"
+        },
+        {
+          "name": "boarding_delay",
+          "type": "float",
+          "structure": "Seconds per passenger boarding"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "train_arrival_in",
+          "type": "dict",
+          "structure": "{'station': int, 'direction': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives train arrival notification. Triggers boarding process if the station ID matches."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "passenger_boarded_out",
+          "type": "dict",
+          "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emits passenger data immediately upon successful boarding."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "fifo_buffered_timed_service"
+    }
+  },
+  {
+    "class_name": "Train",
+    "file_path": "otrain_model/devs_project/OTrain_libs/Train.py",
+    "logic_path": "OTrain.Train",
+    "specification": {
+      "function": "The Train model controls the movement of a single train along a fixed repeating route defined by `route_sequence`. It operates on a fixed headway cycle where the interval between consecutive station arrivals is exactly `travel_interval` (225.0 seconds). The model maintains an internal manifest of on-board passengers grouped by destination. The lifecycle consists of three phases:\n\n1.  **Travel Phase**: The train moves from the previous station to the next. The duration of this phase is dynamically calculated as `travel_interval` minus the time spent in the previous station's Alighting and Boarding phases, ensuring the arrival at the next station occurs exactly `travel_interval` seconds after the previous arrival. Upon completion, the model transitions to the Alighting phase.\n\n2.  **Alighting Phase**: Triggered immediately upon arrival. The model checks its manifest for passengers whose destination matches the current station. If passengers are present, it schedules an internal transition after `alighting_delay` (0.025s). At each transition, it writes a `passenger_exiting` event to `stdout` (containing passenger details) and removes the passenger from the manifest. This repeats until no alighting passengers remain or the scheduled departure time (Arrival Time + `travel_interval`) is reached. If no passengers need to alight, this phase is skipped (zero duration).\n\n3.  **Boarding Phase**: The train waits at the station for the remainder of the headway cycle. During this phase, it accepts `passenger_boarded_in` inputs from the Station model, adding the passengers to its internal manifest. The model remains in this phase, reacting to external inputs, until the simulation time reaches the calculated departure deadline. At the deadline, it transitions to the Travel phase for the next station in the sequence.\n\n**Startup**: Initializes at simulation time 0.0 at the first station in `route_sequence` (Bayview). It immediately generates a `train_arrival` event (to stdout and `train_arrival_out`) and enters the Alighting phase.\n\n**State**: Maintains the current route index, the list of on-board passengers, the current phase (TRAVEL, ALIGHTING, BOARDING), and the `departure_deadline` for the current stop.\n\n**Termination**: The model is designed to run indefinitely as part of the simulation loop.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write 'train_arrival' events. Format: {'time': float, 'event': 'train_arrival', 'entity_type': 'train', 'station_id': int, 'station': str, 'payload': {'station': int, 'direction': int}}."
+        },
+        {
+          "target": "stdout",
+          "content": "Write 'passenger_exiting' events. Format: {'time': float, 'event': 'passenger_exiting', 'entity_type': 'train_queue', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "route_sequence",
+          "type": "list",
+          "structure": "List of (station_id, direction) tuples defining the repeating route"
+        },
+        {
+          "name": "travel_interval",
+          "type": "float",
+          "structure": "Seconds between stations"
+        },
+        {
+          "name": "alighting_delay",
+          "type": "float",
+          "structure": "Seconds per passenger alighting"
+        },
+        {
+          "name": "station_names",
+          "type": "dict",
+          "structure": "Map of station_id to station_name for logging"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "passenger_boarded_in",
+          "type": "dict",
+          "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives passengers who have boarded from any station."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "train_arrival_out",
+          "type": "dict",
+          "structure": "{'station': int, 'direction': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Broadcasts arrival event to all stations when the train reaches a stop."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "multi_stage_timed_processor"
+    }
+  },
+  {
+    "class_name": "OTrain",
+    "file_path": "otrain_model/devs_project/OTrain.py",
+    "logic_path": "OTrain",
+    "specification": {
+      "function": "Top-level coupled model for the O-Train simulation. Instantiates 5 Station atomic models and 1 Train atomic model. Connects the Train to all Stations to broadcast arrival events, enabling boarding and alighting logic. Propagates configuration constants such as station IDs, names, route definitions, and timing parameters to children. Does not perform IO operations directly; all stdout logging and event generation are handled by the child atomic models.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "station_configs",
+          "type": "list",
+          "structure": "List of station configuration dicts. Format: [{'id': 1, 'name': 'Bayview'}, {'id': 2, 'name': 'Carling'}, ...]"
+        },
+        {
+          "name": "route_sequence",
+          "type": "list",
+          "structure": "List of tuples defining the repeating route. Format: [(1, 0), (2, 0), (3, 0), (4, 0), (5, 1), (4, 1), (3, 1), (2, 1), (1, 0)]"
+        },
+        {
+          "name": "travel_interval",
+          "type": "float",
+          "structure": "Seconds between consecutive stations (225.0)"
+        },
+        {
+          "name": "boarding_delay",
+          "type": "float",
+          "structure": "Seconds per passenger boarding (0.025)"
+        },
+        {
+          "name": "alighting_delay",
+          "type": "float",
+          "structure": "Seconds per passenger alighting (0.025)"
+        },
+        {
+          "name": "passenger_gen_mean",
+          "type": "float",
+          "structure": "Mean time in minutes for passenger generation (5.0)"
+        },
+        {
+          "name": "passenger_gen_std",
+          "type": "float",
+          "structure": "Std dev time in minutes for passenger generation (5.0)"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

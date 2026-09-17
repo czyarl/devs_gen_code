@@ -1,0 +1,382 @@
+{
+  "total_calls": 10,
+  "total_duration_sec": 165.591,
+  "total_input_chars": 224452,
+  "total_output_chars": 26544,
+  "total_input_tokens_est": 56113,
+  "total_output_tokens_est": 6636,
+  "phases": {
+    "phase1_requirement_ledger": {
+      "count": 1,
+      "duration": 34.214,
+      "input_chars": 6870,
+      "output_chars": 5504
+    },
+    "phase1a_global_plan": {
+      "count": 1,
+      "duration": 11.984,
+      "input_chars": 23094,
+      "output_chars": 1549
+    },
+    "phase1b_detailed_plan_coupled": {
+      "count": 1,
+      "duration": 24.873,
+      "input_chars": 28979,
+      "output_chars": 4538
+    },
+    "phase1b_root_plan_reconciliation": {
+      "count": 1,
+      "duration": 26.018,
+      "input_chars": 15692,
+      "output_chars": 4538
+    },
+    "phase1b_detailed_plan_atomic": {
+      "count": 2,
+      "duration": 14.826,
+      "input_chars": 53676,
+      "output_chars": 1818
+    },
+    "phase2_code_generation": {
+      "count": 3,
+      "duration": 44.615,
+      "input_chars": 82130,
+      "output_chars": 7262
+    },
+    "phase4_runner_generation": {
+      "count": 1,
+      "duration": 9.061,
+      "input_chars": 14011,
+      "output_chars": 1335
+    }
+  },
+  "models": {
+    "openrouter/qwen/qwen3-coder-30b-a3b-instruct": {
+      "count": 10,
+      "duration": 165.591,
+      "input_chars": 224452,
+      "output_chars": 26544
+    }
+  },
+  "calls": [
+    {
+      "call_id": 1,
+      "timestamp": "2026-09-12T00:50:06.489910",
+      "phase": "phase1_requirement_ledger",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "system",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 34.214,
+      "input_chars": 6870,
+      "output_chars": 5504,
+      "input_tokens_est": 1717,
+      "output_tokens_est": 1376,
+      "token_usage": {
+        "prompt_tokens": 1621,
+        "completion_tokens": 1351,
+        "total_tokens": 2972
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789145480-oRj5QXbFBoxuPZgB1mWX",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 2,
+      "timestamp": "2026-09-12T00:50:18.478070",
+      "phase": "phase1a_global_plan",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "House_Heating_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 11.984,
+      "input_chars": 23094,
+      "output_chars": 1549,
+      "input_tokens_est": 5773,
+      "output_tokens_est": 387,
+      "token_usage": {
+        "prompt_tokens": 5403,
+        "completion_tokens": 463,
+        "total_tokens": 5866
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789145513-pySYstPaizv99lTQMfgu",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 3,
+      "timestamp": "2026-09-12T00:50:43.358501",
+      "phase": "phase1b_detailed_plan_coupled",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "House_Heating_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 24.873,
+      "input_chars": 28979,
+      "output_chars": 4538,
+      "input_tokens_est": 7244,
+      "output_tokens_est": 1134,
+      "token_usage": {
+        "prompt_tokens": 6701,
+        "completion_tokens": 1060,
+        "total_tokens": 7761
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789145526-tWdvBOvxY1HsaD2JIlVh",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 4,
+      "timestamp": "2026-09-12T00:51:09.382461",
+      "phase": "phase1b_root_plan_reconciliation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "House_Heating_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 26.018,
+      "input_chars": 15692,
+      "output_chars": 4538,
+      "input_tokens_est": 3923,
+      "output_tokens_est": 1134,
+      "token_usage": {
+        "prompt_tokens": 3598,
+        "completion_tokens": 1058,
+        "total_tokens": 4656
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789145551-8upduTL3JbAMSEitv69j",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 5,
+      "timestamp": "2026-09-12T00:51:14.599433",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "OutdoorTempReader",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 5.213,
+      "input_chars": 25599,
+      "output_chars": 658,
+      "input_tokens_est": 6399,
+      "output_tokens_est": 164,
+      "token_usage": {
+        "prompt_tokens": 5645,
+        "completion_tokens": 143,
+        "total_tokens": 5788
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789145576-kLslTL1EoKSM59igxZhU",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 6,
+      "timestamp": "2026-09-12T00:51:24.214844",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "HeatingController",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 9.613,
+      "input_chars": 28077,
+      "output_chars": 1160,
+      "input_tokens_est": 7019,
+      "output_tokens_est": 290,
+      "token_usage": {
+        "prompt_tokens": 6312,
+        "completion_tokens": 271,
+        "total_tokens": 6583
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789145581-D76dTtiSVNkDVbE2g6yy",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 7,
+      "timestamp": "2026-09-12T00:51:38.658939",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "OutdoorTempReader",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 14.432,
+      "input_chars": 25120,
+      "output_chars": 2357,
+      "input_tokens_est": 6280,
+      "output_tokens_est": 589,
+      "token_usage": {
+        "prompt_tokens": 5668,
+        "completion_tokens": 535,
+        "total_tokens": 6203
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789145591-FwxBtExG4brHzGuBiiAr",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 8,
+      "timestamp": "2026-09-12T00:51:59.454319",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "HeatingController",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 20.78,
+      "input_chars": 27841,
+      "output_chars": 3558,
+      "input_tokens_est": 6960,
+      "output_tokens_est": 889,
+      "token_usage": {
+        "prompt_tokens": 6418,
+        "completion_tokens": 735,
+        "total_tokens": 7153
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789145606-A7aOPVbisMuQMM2njAnW",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 9,
+      "timestamp": "2026-09-12T00:52:08.873334",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "House_Heating_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 9.403,
+      "input_chars": 29169,
+      "output_chars": 1347,
+      "input_tokens_est": 7292,
+      "output_tokens_est": 336,
+      "token_usage": {
+        "prompt_tokens": 6776,
+        "completion_tokens": 292,
+        "total_tokens": 7068
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789145627-ggueyomiqIFnXP7hSJ1P",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 10,
+      "timestamp": "2026-09-12T00:52:17.949465",
+      "phase": "phase4_runner_generation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "House_Heating_D1",
+      "attempt": 1,
+      "status": "success",
+      "duration_sec": 9.061,
+      "input_chars": 14011,
+      "output_chars": 1335,
+      "input_tokens_est": 3502,
+      "output_tokens_est": 333,
+      "token_usage": {
+        "prompt_tokens": 3161,
+        "completion_tokens": 302,
+        "total_tokens": 3463
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789145636-v7Ocf1s4sBCOlyNR4uWT",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+[
+  {
+    "name": "IOBS_D1",
+    "description": "Top-level coupled model. Routes input through the processing pipeline.",
+    "children_names": [
+      "InputReader",
+      "AAM",
+      "ANV",
+      "PV",
+      "BPM",
+      "TPM"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  },
+  {
+    "name": "InputReader",
+    "description": "The only atomic model that reads stdin. It sends parsed requests to AAM.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R009",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R021",
+      "R025"
+    ]
+  },
+  {
+    "name": "AAM",
+    "description": "Atomic model. Validates logins and sends valid requests to ANV. Emits logout records for invalid logins.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R013",
+      "R014",
+      "R019",
+      "R020",
+      "R021"
+    ]
+  },
+  {
+    "name": "ANV",
+    "description": "Atomic model. Performs random verification and sends the result to PV.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R015",
+      "R022"
+    ]
+  },
+  {
+    "name": "PV",
+    "description": "Atomic model. Performs random password check and sends the result to BPM.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R016",
+      "R023"
+    ]
+  },
+  {
+    "name": "BPM",
+    "description": "Atomic model. Generates a random bill amount and sends it to TPM.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R017",
+      "R024"
+    ]
+  },
+  {
+    "name": "TPM",
+    "description": "Atomic model. Updates the account balance and transaction count.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R018",
+      "R025"
+    ]
+  }
+]

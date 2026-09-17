@@ -1,0 +1,147 @@
+[
+  {
+    "class_name": "OutdoorTempReader",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1_libs/OutdoorTempReader.py",
+    "logic_path": "House_Heating_D1.OutdoorTempReader",
+    "specification": {
+      "function": "At initialization, read all non-empty lines from stdin that contain a timestamp in HH:MM:SS format followed by a numeric value, and store them as a schedule. At each integer simulation time from 1 through int(simulation_time), select the latest value whose timestamp is not later than that time, or use the default value 25.0 if no such value exists, and send that value through value_out. The model must not emit any output until the first integer time, and must emit exactly one value per integer time up to int(simulation_time).",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "At initialization read every non-empty '<HH:MM:SS> <numeric value>' line from stdin; skip malformed lines."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Parent init arg controlling the last scheduled value"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "value_out",
+          "type": "float",
+          "structure": "Selected scheduled value",
+          "protocol": {
+            "initial_signal": "at t=1",
+            "description": "Send one selected value at each integer time through int(simulation_time)."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "stdin_preloaded_schedule_periodic_lookup"
+    }
+  },
+  {
+    "class_name": "HeatingController",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1_libs/HeatingController.py",
+    "logic_path": "House_Heating_D1.HeatingController",
+    "specification": {
+      "function": "On each scheduled value from value_in, advance the internal state once using the previous state and the received value, compute the new room temperature and control signal, and write exactly one JSONL observation to stdout at the simulation time corresponding to the received value. The model maintains a history of the previous control signal and the previous room temperature. At time 0, initialize the room temperature to 25.0, control_signal to 0, and heater_output_c to 0.0. For each integer simulation second t >= 1, compute: 1) effective outdoor temperature as the received value capped to the previous room temperature, 2) heat loss as 0.9 * (previous room temp - effective outdoor temp), 3) heater output as 0.5 if previous control signal was 1, else 0.0, 4) new room temperature as heat loss + heater output, 5) next control signal as 1 if new room temperature < 24.9, else 0. The model emits one observation record at each integer time t >= 1, containing time_sec, room_temp_c, heat_loss_temp_c, control_signal, and heater_output_c.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "For each received value write exactly one JSONL observation derived from the new state at that simulation time."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "target_temp_c",
+          "type": "float",
+          "structure": "Target room temperature in Celsius"
+        },
+        {
+          "name": "heater_gain",
+          "type": "float",
+          "structure": "Degrees added by heater per step if on"
+        },
+        {
+          "name": "heat_loss_rate",
+          "type": "float",
+          "structure": "Fraction of temperature gap lost per second"
+        },
+        {
+          "name": "initial_room_temp",
+          "type": "float",
+          "structure": "Initial room temperature in Celsius"
+        },
+        {
+          "name": "initial_control_signal",
+          "type": "int",
+          "structure": "Initial control signal value (0 or 1)"
+        },
+        {
+          "name": "initial_heater_output",
+          "type": "float",
+          "structure": "Initial heater output in Celsius"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "value_in",
+          "type": "float",
+          "structure": "Selected scheduled value",
+          "protocol": {
+            "initial_signal": "at t=1",
+            "description": "Receive one value from ScheduleSource at every observation time."
+          }
+        }
+      ],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": "jsonl_stateful_input_processor"
+    }
+  },
+  {
+    "class_name": "House_Heating_D1",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1.py",
+    "logic_path": "House_Heating_D1",
+    "specification": {
+      "function": "Apply scheduled outdoor temperatures to a heating control process and write its observations.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulate_time",
+          "type": "float",
+          "structure": "Total simulation duration in seconds"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

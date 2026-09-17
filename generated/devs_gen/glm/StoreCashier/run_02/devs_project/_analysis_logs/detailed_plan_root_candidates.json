@@ -1,0 +1,145 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "StoreCashier",
+      "model_type": "coupled",
+      "function": "Root container for the simulation. Passes statistical configuration parameters to the child atomic model.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "client_mean",
+          "type": "float",
+          "structure": "Mean inter-arrival time in seconds."
+        },
+        {
+          "name": "client_stddev",
+          "type": "float",
+          "structure": "Standard deviation of inter-arrival time in seconds."
+        },
+        {
+          "name": "employee_1_mean",
+          "type": "float",
+          "structure": "Mean service duration for Employee 1 in seconds."
+        },
+        {
+          "name": "employee_1_stddev",
+          "type": "float",
+          "structure": "Standard deviation of service duration for Employee 1 in seconds."
+        },
+        {
+          "name": "employee_2_mean",
+          "type": "float",
+          "structure": "Mean service duration for Employee 2 in seconds."
+        },
+        {
+          "name": "employee_2_stddev",
+          "type": "float",
+          "structure": "Standard deviation of service duration for Employee 2 in seconds."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Optional seed for random number generation to ensure reproducibility."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "StoreProcess",
+        "model_type": "atomic",
+        "function": "Implements the entire store scenario logic internally: generating clients using the specified distribution, managing a FIFO queue, simulating two employees with their specific service distributions, and emitting the four required JSONL event types to stdout.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Write JSONL records to stdout for client generation events. Format: {'time': float, 'time_str': str, 'event': 'client_generated', 'entity_type': 'client_generator', 'entity': 'ClientGenerator', 'payload': {'client_id': int, 'arrival_time': float}}."
+          },
+          {
+            "target": "stdout",
+            "content": "Write JSONL records to stdout when an employee becomes idle. Format: {'time': float, 'time_str': str, 'event': 'employee_available', 'entity_type': 'employee', 'entity': 'Employee_1' or 'Employee_2', 'payload': {'employee_id': 1 or 2}}."
+          },
+          {
+            "target": "stdout",
+            "content": "Write JSONL records to stdout when a client is assigned to an employee. Format: {'time': float, 'time_str': str, 'event': 'client_paired', 'entity_type': 'queue', 'entity': 'Queue', 'payload': {'client_id': int, 'employee_id': 1 or 2, 'paired_time': float}}."
+          },
+          {
+            "target": "stdout",
+            "content": "Write JSONL records to stdout when service is completed. Format: {'time': float, 'time_str': str, 'event': 'client_served', 'entity_type': 'employee', 'entity': 'Employee_1' or 'Employee_2', 'payload': {'client_id': int, 'employee_id': 1 or 2, 'arrived': float, 'dispatched': float, 'delay': float}}."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "client_mean",
+            "type": "float",
+            "structure": "Mean inter-arrival time in seconds."
+          },
+          {
+            "name": "client_stddev",
+            "type": "float",
+            "structure": "Standard deviation of inter-arrival time in seconds."
+          },
+          {
+            "name": "employee_1_mean",
+            "type": "float",
+            "structure": "Mean service duration for Employee 1 in seconds."
+          },
+          {
+            "name": "employee_1_stddev",
+            "type": "float",
+            "structure": "Standard deviation of service duration for Employee 1 in seconds."
+          },
+          {
+            "name": "employee_2_mean",
+            "type": "float",
+            "structure": "Mean service duration for Employee 2 in seconds."
+          },
+          {
+            "name": "employee_2_stddev",
+            "type": "float",
+            "structure": "Standard deviation of service duration for Employee 2 in seconds."
+          },
+          {
+            "name": "seed",
+            "type": "int",
+            "structure": "Optional seed for random number generation to ensure reproducibility."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R001",
+          "R002",
+          "R003",
+          "R004",
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010"
+        ]
+      }
+    ],
+    "coupling_rules": []
+  }
+]

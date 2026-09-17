@@ -1,0 +1,301 @@
+{
+  "detailed": {
+    "class_name": "ABP_D1",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Top-level ABP (Alternating Bit Protocol) communication system: instantiates Sender, Receiver, and two uni-directional Subnet instances (forward and backward) and wires them Sender -> ForwardSubnet -> Receiver -> BackwardSubnet -> Sender. This coupled wrapper only defines structure and DEVS couplings; all timing (preparation/processing/channel delay/timeout), deterministic loss decisions, and all JSONL stdout emission are performed inside atomic children.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "total_packets",
+          "type": "int",
+          "structure": "CLI --total_packets. Total number of data packets Sender intends to deliver (seq_num 1..total_packets)."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "CLI --seed (default 42). Initial noise state x for BOTH subnets; each subnet keeps independent x state but both start from exactly this value."
+        },
+        {
+          "name": "timeout",
+          "type": "float",
+          "structure": "CLI --timeout in ms (default 20). Sender stop-and-wait timeout duration; used for internal timer scheduling."
+        },
+        {
+          "name": "sender_delay",
+          "type": "float",
+          "structure": "CLI --sender_delay in ms (default 10). Sender preparation delay before every original send and every retransmission."
+        },
+        {
+          "name": "receiver_delay",
+          "type": "float",
+          "structure": "CLI --receiver_delay in ms (default 10). Receiver processing delay per packet."
+        },
+        {
+          "name": "channel_delay",
+          "type": "float",
+          "structure": "CLI --channel_delay in ms (default 3). Fixed transmission delay applied by each subnet when a packet is not dropped."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Instantiate two Subnet children from the Subnet atomic blueprint: ForwardSubnet with channel='forward' and BackwardSubnet with channel='backward' (both with seed=ABP_D1.seed and channel_delay=ABP_D1.channel_delay).",
+      "Connect Sender.pkt_out -> ForwardSubnet.msg_in.",
+      "Connect ForwardSubnet.msg_out -> Receiver.pkt_in.",
+      "Connect Receiver.ack_out -> BackwardSubnet.msg_in.",
+      "Connect BackwardSubnet.msg_out -> Sender.ack_in."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "Sender",
+      "model_type": "atomic",
+      "function": "Implements ABP stop-and-wait sender: autonomously starts at t=0.0 by scheduling the first preparation delay; after each preparation delay, sends a data packet (seq_num, alternating bit, retry flag) as a DEVS message to the forward subnet; starts/restarts an internal timeout after each send; consumes ACK messages from the backward subnet to validate/cancel timeout and any pending retransmission preparation, then advances to the next packet until total_packets are completed. Writes required sender JSONL event records to stdout (delay_start, packet_sent, ack_received).",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write JSONL KPI/event records only (one JSON object per line) in nondecreasing absolute simulation-time order. Schema per line: {\"time\": <float>, \"entity\": \"sender\", \"event\": <str>, \"payload\": <dict>}. Emit exactly these sender events: (1) delay_start at the moment sender begins a preparation delay (before original send or retransmission), payload {\"type\": \"preparation\", \"duration\": <float>} where duration=sender_delay; (2) packet_sent at the moment preparation completes and the packet is handed to the forward subnet, payload {\"seq_num\": <int>, \"bit\": <0|1>, \"is_retry\": <bool>}; (3) ack_received at the moment an ACK arrives from the backward subnet, payload {\"ack_bit\": <0|1>, \"is_valid\": <bool>} where is_valid is true iff ack_bit matches the current packet control bit (including ACKs arriving during retransmission preparation and same-time timeout/ACK ordering handled internally). Time unit is ms with float times starting at 0.0 and at least 2 decimal places."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "total_packets",
+          "type": "int",
+          "structure": "From ABP_D1.total_packets."
+        },
+        {
+          "name": "sender_delay",
+          "type": "float",
+          "structure": "From ABP_D1.sender_delay (ms)."
+        },
+        {
+          "name": "timeout",
+          "type": "float",
+          "structure": "From ABP_D1.timeout (ms)."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "ACK message from backward subnet. Format: {'ack_bit': int} where ack_bit is 0 or 1.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive ACKs delivered by the backward subnet. On arrival, validate against current control bit; emit ack_received JSONL; if valid, cancel internal timeout and any pending retransmission preparation, then advance to next seq/bit (or stop if total_packets completed). If invalid, ignore for protocol progression (but still emit ack_received with is_valid=false). Late-ACK rule: a matching ACK received during retransmission preparation is still valid and cancels the pending retransmission. Same-time ordering rule: if timeout expiry and a matching ACK occur at the same simulation time, process the timeout transition first (creating a pending retransmission preparation) and then process the ACK, allowing it to cancel the newly pending retransmission before any packet_sent occurs."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "pkt_out",
+          "type": "dict",
+          "structure": "Data packet handed to forward subnet. Format: {'seq_num': int, 'bit': int, 'is_retry': bool} where bit is 0 or 1.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "After each preparation delay completes, send exactly one packet message for the current seq/bit to the forward subnet. is_retry=false for first transmission of a seq_num, true for retransmissions triggered by timeout. Stop-and-wait: do not emit the next seq_num until a valid ACK is received."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R004",
+        "R005",
+        "R006",
+        "R007",
+        "R008",
+        "R009",
+        "R010",
+        "R011",
+        "R012",
+        "R013",
+        "R014",
+        "R015",
+        "R016",
+        "R017",
+        "R018",
+        "R019",
+        "R020",
+        "R021",
+        "R022",
+        "R023",
+        "R024",
+        "R030",
+        "R031",
+        "R036"
+      ]
+    },
+    {
+      "class_name": "Receiver",
+      "model_type": "atomic",
+      "function": "Receives data packets from the forward subnet, applies receiver processing delay, and returns an ACK (containing the processed packet's bit) as a DEVS message to the backward subnet. Enforces one-slot waiting buffer in addition to the currently processing packet: when busy, the first new arrival is buffered; further arrivals while both processing and buffer occupied are dropped. Writes required receiver JSONL event records to stdout (delay_start at processing start; packet_received at processing completion for successfully processed packets).",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write JSONL KPI/event records only in nondecreasing absolute simulation-time order. Schema per line: {\"time\": <float>, \"entity\": \"receiver\", \"event\": <str>, \"payload\": <dict>}. Emit: (1) delay_start at the instant receiver starts processing a packet (before waiting receiver_delay), payload {\"type\": \"processing\", \"duration\": <float>} where duration=receiver_delay; (2) packet_received at the instant processing completes for that packet, payload {\"seq_num\": <int>, \"bit\": <0|1>}. Time unit is ms with float times starting at 0.0 and at least 2 decimal places."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "receiver_delay",
+          "type": "float",
+          "structure": "From ABP_D1.receiver_delay (ms)."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "pkt_in",
+          "type": "dict",
+          "structure": "Data packet delivered by forward subnet. Format: {'seq_num': int, 'bit': int, 'is_retry': bool} where bit is 0 or 1.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive packets from the forward subnet. If idle, begin processing immediately (emit delay_start) and schedule completion after receiver_delay. If currently processing and buffer empty, store this packet in the one-slot waiting buffer. If currently processing and buffer already occupied, drop this arrival (no stdout event required for drops at receiver per requirements). When processing completes, emit packet_received and immediately output an ACK containing the processed packet's bit; then, if a buffered packet exists, start processing it immediately (emit delay_start at that start time)."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "ACK message to backward subnet. Format: {'ack_bit': int} where ack_bit is 0 or 1.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Immediately after completing processing of a packet, send one ACK whose ack_bit equals the processed packet's bit to the backward subnet."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R004",
+        "R005",
+        "R006",
+        "R007",
+        "R008",
+        "R009",
+        "R010",
+        "R011",
+        "R012",
+        "R025",
+        "R026",
+        "R027",
+        "R028",
+        "R029",
+        "R030",
+        "R031",
+        "R036"
+      ]
+    },
+    {
+      "class_name": "Subnet",
+      "model_type": "atomic",
+      "function": "Deterministic-loss uni-directional channel atomic model. On each arriving message, immediately computes x_new=(17*x_old+11) mod 100, emits a subnet packet_get JSONL record to stdout with the computed noise_value and behavior drop/pass, updates internal x_old=x_new, and either drops the message (no DEVS output) or schedules delivery after fixed channel_delay to its output port. Parameterized by channel direction label (forward/backward) and initial seed (each instance starts from the same seed but maintains independent x thereafter).",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write JSONL KPI/event records only in nondecreasing absolute simulation-time order. Schema per line: {\"time\": <float>, \"entity\": \"subnet\", \"event\": \"packet_get\", \"payload\": <dict>}. Emit one packet_get record immediately upon each packet arrival (before any transmission delay): payload {\"behavior\": <\"drop\"|\"pass\">, \"channel\": <\"forward\"|\"backward\">, \"noise_value\": <int>} where noise_value is x_new computed as (17*x_old+11) mod 100 and behavior is \"drop\" iff noise_value < 10 else \"pass\". Time unit is ms with float times starting at 0.0 and at least 2 decimal places."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "channel",
+          "type": "str",
+          "structure": "Direction label for stdout payload field. Must be exactly 'forward' for Sender->Receiver instance and 'backward' for Receiver->Sender instance."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "From ABP_D1.seed. Initial x_old value for this subnet instance (both instances receive the same seed value but keep independent x state)."
+        },
+        {
+          "name": "channel_delay",
+          "type": "float",
+          "structure": "From ABP_D1.channel_delay (ms). Fixed delay applied only when behavior is 'pass'."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "msg_in",
+          "type": "dict",
+          "structure": "Inbound message to be carried by this subnet. Tagged union format: either a data packet {'seq_num': int, 'bit': int, 'is_retry': bool} or an ACK {'ack_bit': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive one message at a time (data or ACK). Immediately (at arrival time) compute noise_value and decide drop/pass; emit packet_get JSONL; if pass, schedule output of the exact same message dict after channel_delay; if drop, emit nothing further for that message."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "msg_out",
+          "type": "dict",
+          "structure": "Delivered message after channel_delay when not dropped. Same tagged-union dict as input: either {'seq_num': int, 'bit': int, 'is_retry': bool} or {'ack_bit': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "When a received message is determined to pass, output the same message after exactly channel_delay. No output occurs for dropped messages."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R004",
+        "R005",
+        "R006",
+        "R007",
+        "R008",
+        "R009",
+        "R010",
+        "R011",
+        "R012",
+        "R030",
+        "R031",
+        "R032",
+        "R033",
+        "R034",
+        "R035",
+        "R036"
+      ]
+    }
+  ]
+}

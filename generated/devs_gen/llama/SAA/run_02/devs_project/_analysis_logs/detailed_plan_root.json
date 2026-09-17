@@ -1,0 +1,354 @@
+{
+  "detailed": {
+    "class_name": "SAA_System",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Route requests through the processing pipeline and collect all observable facts into one final report.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Identifier copied into the final report"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect InputReader.request_out to AlarmAdmin.request_in.",
+      "Connect InputReader.input_fact_out to ReportCollector.input_fact_in.",
+      "Connect AlarmAdmin.event_fact_out to ReportCollector.event_fact_in.",
+      "Connect AlarmAdmin.operation_fact_out to ReportCollector.operation_fact_in.",
+      "Connect AlarmAdmin.request_to_auth to Authentication.request_in.",
+      "Connect Authentication.event_fact_out to ReportCollector.event_fact_in.",
+      "Connect Authentication.operation_fact_out to ReportCollector.operation_fact_in.",
+      "Connect Authentication.request_to_display to Display.request_in.",
+      "Connect Display.event_fact_out to ReportCollector.event_fact_in.",
+      "Connect Display.operation_fact_out to ReportCollector.operation_fact_in."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "InputReader",
+      "model_type": "atomic",
+      "function": "Read the request file once, schedule each parsed request at its timestamp, send the business request to AlarmAdmin, and send the corresponding input observation to ReportCollector.",
+      "external_io": [
+        {
+          "target": "file",
+          "content": "At initialization read every non-empty timestamped request line from input_path."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "input_path",
+          "type": "str",
+          "structure": "Parent init arg"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "request_out",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "at each input timestamp",
+            "description": "Send every request to AlarmAdmin without replacing its business fields by the public event-record fields."
+          }
+        },
+        {
+          "name": "input_fact_out",
+          "type": "dict",
+          "structure": "Public input event. Format: {'time': float, 'component': str, 'message': str}.",
+          "protocol": {
+            "initial_signal": "at each input timestamp",
+            "description": "Send the separately constructed input observation to ReportCollector."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R003",
+        "R007",
+        "R009"
+      ]
+    },
+    {
+      "class_name": "AlarmAdmin",
+      "model_type": "atomic",
+      "function": "Apply the alarm admin delay, send each resulting event and operation fact to Authentication and ReportCollector.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive every scheduled request with exactly the same fields as InputReader.request_out."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "event_fact_out",
+          "type": "dict",
+          "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send each produced stage event to ReportCollector."
+          }
+        },
+        {
+          "name": "operation_fact_out",
+          "type": "dict",
+          "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send one operation result for every input request, including ignored requests."
+          }
+        },
+        {
+          "name": "request_to_auth",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send the request to Authentication."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R010",
+        "R011",
+        "R012",
+        "R009",
+        "R013",
+        "R015",
+        "R018"
+      ]
+    },
+    {
+      "class_name": "Authentication",
+      "model_type": "atomic",
+      "function": "Apply the authentication delay, send each resulting event and operation fact to Display and ReportCollector.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive every request with exactly the same fields as AlarmAdmin.request_to_auth."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "event_fact_out",
+          "type": "dict",
+          "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send each produced stage event to ReportCollector."
+          }
+        },
+        {
+          "name": "operation_fact_out",
+          "type": "dict",
+          "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send one result for every request."
+          }
+        },
+        {
+          "name": "request_to_display",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send the request to Display."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R008",
+        "R009",
+        "R011",
+        "R012",
+        "R013",
+        "R015",
+        "R018"
+      ]
+    },
+    {
+      "class_name": "Display",
+      "model_type": "atomic",
+      "function": "Apply the display delay, send each resulting event and operation fact to ReportCollector.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive every request with exactly the same fields as Authentication.request_to_display."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "event_fact_out",
+          "type": "dict",
+          "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send each produced stage event to ReportCollector."
+          }
+        },
+        {
+          "name": "operation_fact_out",
+          "type": "dict",
+          "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send one result for every request."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R013",
+        "R009",
+        "R011",
+        "R012",
+        "R018"
+      ]
+    },
+    {
+      "class_name": "ReportCollector",
+      "model_type": "atomic",
+      "function": "Collect input and pipeline event facts plus one operation fact per request, sort them as required, derive the final state and simulation time, and write exactly one combined JSON object when the simulation exits.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "In exit() write exactly one JSON object and no JSONL. Preserve every required top-level field and every nested event/operation field exactly as stated in the current requirements."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Parent init arg copied into the final document"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "input_fact_in",
+          "type": "dict",
+          "structure": "Public input event. Format: {'time': float, 'component': str, 'message': str}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive every input observation from InputReader."
+          }
+        },
+        {
+          "name": "event_fact_in",
+          "type": "dict",
+          "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive all later events from AlarmAdmin."
+          }
+        },
+        {
+          "name": "operation_fact_in",
+          "type": "dict",
+          "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive one result for every request."
+          }
+        }
+      ],
+      "output_ports": [],
+      "related_requirement_ids": [
+        "R014",
+        "R009",
+        "R011",
+        "R012",
+        "R013"
+      ]
+    }
+  ]
+}

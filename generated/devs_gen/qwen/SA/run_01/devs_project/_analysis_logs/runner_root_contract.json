@@ -1,0 +1,67 @@
+{
+  "StrategicAirlift_D0": {
+    "class_name": "StrategicAirlift_D0",
+    "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0.py",
+    "logic_path": "StrategicAirlift_D0",
+    "specification": {
+      "function": "Orchestrate an airfreight logistics simulation with facility, queue, coordinator, aircraft, and destination components.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "structure": "Total simulation time in time units"
+        },
+        {
+          "name": "num_aircraft",
+          "type": "int",
+          "structure": "Number of aircraft in the system"
+        },
+        {
+          "name": "pallet_interval",
+          "type": "float",
+          "structure": "Time interval between pallet generations in time units"
+        },
+        {
+          "name": "pallet_expiration_time",
+          "type": "float",
+          "structure": "Time window for pallet expiration (relative to generation)"
+        },
+        {
+          "name": "flight_time",
+          "type": "float",
+          "structure": "Flight duration for aircraft transport in time units"
+        },
+        {
+          "name": "unload_time",
+          "type": "float",
+          "structure": "Time required for unloading cargo at destination"
+        },
+        {
+          "name": "return_time",
+          "type": "float",
+          "structure": "Return flight duration for aircraft"
+        },
+        {
+          "name": "maintenance_time",
+          "type": "float",
+          "structure": "Duration of maintenance phase for aircraft"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

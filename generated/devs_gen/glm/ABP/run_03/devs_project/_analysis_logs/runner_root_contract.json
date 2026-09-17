@@ -1,0 +1,57 @@
+{
+  "ABP_D1": {
+    "class_name": "ABP_D1",
+    "file_path": "abp_model/devs_project/ABP_D1.py",
+    "logic_path": "ABP_D1",
+    "specification": {
+      "function": "Contain and route the Alternating Bit Protocol communication system. This root model instantiates Sender, Receiver, Subnet1, and Subnet2, and connects them to form the forward and backward channels. It propagates configuration constants from the simulation runner to the leaf components.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "total_packets",
+          "type": "int",
+          "structure": "Total number of packets to send (from --total_packets)"
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Initial noise seed for subnets (from --seed)"
+        },
+        {
+          "name": "timeout",
+          "type": "float",
+          "structure": "Sender timeout duration in ms (from --timeout)"
+        },
+        {
+          "name": "sender_delay",
+          "type": "float",
+          "structure": "Sender preparation delay in ms (from --sender_delay)"
+        },
+        {
+          "name": "receiver_delay",
+          "type": "float",
+          "structure": "Receiver processing delay in ms (from --receiver_delay)"
+        },
+        {
+          "name": "channel_delay",
+          "type": "float",
+          "structure": "Subnet transmission delay in ms (from --channel_delay)"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

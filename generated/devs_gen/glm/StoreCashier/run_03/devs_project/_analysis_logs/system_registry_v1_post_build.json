@@ -1,0 +1,127 @@
+[
+  {
+    "class_name": "CashierProcess",
+    "file_path": "store_cashier_model/devs_project/StoreCashier_libs/CashierProcess.py",
+    "logic_path": "StoreCashier.CashierProcess",
+    "specification": {
+      "function": "Orchestrates the entire cashier workflow as a self-contained discrete event simulation. It advances simulation time deterministically based on the next scheduled event (client arrival or service completion). At startup (t=0.0), it initializes both employees as available and generates the first client. It maintains an internal FIFO queue for unpaired clients and tracks the state (idle/busy) and service completion deadlines for both employees. When a client arrives, if an employee is available, they are paired immediately (zero delay); otherwise, the client enters the queue. When an employee finishes a service, they become available; if the queue is not empty, the next client is dequeued and paired immediately. Service durations are sampled from the configured employee-specific distributions (clamped to mean +/- 3*stddev), and inter-arrival times are sampled from the client distribution (clamped to 0 <= interval <= mean + 5*stddev). All state transitions—client generation, employee availability, client pairing, and service completion—are emitted as JSONL records to stdout immediately at their simulation time, ensuring non-decreasing order. The simulation terminates when the simulation horizon is reached, ceasing all further event processing.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write JSONL events to stdout. Each line is a JSON object with fields: time (float), time_str (str 'HH:MM:SS:mmm'), event (str), entity_type (str), entity (str), payload (dict). Specific events: 'client_generated' (entity: 'ClientGenerator'), 'employee_available' (entity: 'Employee_1' or 'Employee_2'), 'client_paired' (entity: 'Queue'), 'client_served' (entity: 'Employee_1' or 'Employee_2'). Events must be in non-decreasing simulation time order."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "client_mean",
+          "type": "float",
+          "structure": "Mean inter-arrival time for clients; explicit scenario configuration."
+        },
+        {
+          "name": "client_stddev",
+          "type": "float",
+          "structure": "Standard deviation for client inter-arrival time; explicit scenario configuration."
+        },
+        {
+          "name": "employee_1_mean",
+          "type": "float",
+          "structure": "Mean service duration for Employee 1; explicit scenario configuration."
+        },
+        {
+          "name": "employee_1_stddev",
+          "type": "float",
+          "structure": "Standard deviation for Employee 1 service duration; explicit scenario configuration."
+        },
+        {
+          "name": "employee_2_mean",
+          "type": "float",
+          "structure": "Mean service duration for Employee 2; explicit scenario configuration."
+        },
+        {
+          "name": "employee_2_stddev",
+          "type": "float",
+          "structure": "Standard deviation for Employee 2 service duration; explicit scenario configuration."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Optional random seed for reproducibility; explicit scenario configuration."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_buffered_server"
+    }
+  },
+  {
+    "class_name": "StoreCashier",
+    "file_path": "store_cashier_model/devs_project/StoreCashier.py",
+    "logic_path": "StoreCashier",
+    "specification": {
+      "function": "Root container for the cashier simulation. It holds the CashierProcess atomic model which manages client generation, queuing, and employee service logic. This model passes CLI configuration parameters to its child and does not perform any external IO or active state transitions itself.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "client_mean",
+          "type": "float",
+          "structure": "Mean inter-arrival time for clients; explicit scenario configuration."
+        },
+        {
+          "name": "client_stddev",
+          "type": "float",
+          "structure": "Standard deviation for client inter-arrival time; explicit scenario configuration."
+        },
+        {
+          "name": "employee_1_mean",
+          "type": "float",
+          "structure": "Mean service duration for Employee 1; explicit scenario configuration."
+        },
+        {
+          "name": "employee_1_stddev",
+          "type": "float",
+          "structure": "Standard deviation for Employee 1 service duration; explicit scenario configuration."
+        },
+        {
+          "name": "employee_2_mean",
+          "type": "float",
+          "structure": "Mean service duration for Employee 2; explicit scenario configuration."
+        },
+        {
+          "name": "employee_2_stddev",
+          "type": "float",
+          "structure": "Standard deviation for Employee 2 service duration; explicit scenario configuration."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Optional random seed for reproducibility; explicit scenario configuration."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

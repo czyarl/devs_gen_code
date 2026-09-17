@@ -1,0 +1,375 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "Barbershop_D1",
+      "model_type": "coupled",
+      "function": "Top-level coupled DEVS model that composes the barbershop workflow: a single stdin-driven schedule source injects customer arrivals into Reception; Reception performs bounded-queue check-in and hands customers to CheckHair when available; CheckHair performs inspection, forwards to CutHair, waits for completion, then notifies Reception; CutHair performs cutting and signals completion. The coupled wrapper only instantiates children and wires DEVS ports; all timing, state, ordering, and JSONL logging are implemented inside the atomic children.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name (root coupled)."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "reception_queue_capacity",
+          "type": "int",
+          "structure": "Scenario constant. Reception waiting-area maximum size. Fixed value: 8."
+        },
+        {
+          "name": "reception_checkin_time_s",
+          "type": "float",
+          "structure": "Scenario constant. Reception check-in processing time per customer in seconds. Fixed value: 5.0."
+        },
+        {
+          "name": "checkhair_consult_time_s",
+          "type": "float",
+          "structure": "Scenario constant. Hair inspection/consultation time in seconds. Fixed value: 7.0."
+        },
+        {
+          "name": "cuthair_cut_time_s",
+          "type": "float",
+          "structure": "Scenario constant. Hair cutting time in seconds. Fixed value: 20.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "ScheduleSource",
+        "model_type": "atomic",
+        "function": "Sole stdin reader: consumes ALL stdin lines before the simulation loop to build an internal time-ordered schedule of arrivals, then autonomously emits DEVS arrival messages to Reception at their absolute simulation times (seconds). Does not write business JSONL output.",
+        "external_io": [
+          {
+            "target": "stdin",
+            "content": "READ (one-time, before simulation loop starts): consume all lines from sys.stdin until EOF. Each non-empty line must match format 'HH:MM:SS:mm EventName' where EventName is exactly 'newcust'. Parse HH/MM/SS/mm into absolute simulation seconds: t = HH*3600 + MM*60 + SS + (mm/100.0). Store all parsed events, stable-sort by time; if multiple events share the same time, preserve input order. Any malformed line handling (e.g., ignore with warning) must be reported to stderr by this module (not stdout)."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE (optional, diagnostics only): warnings for malformed stdin lines or parsing issues; progress/debug messages. Must not emit JSONL business records here."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name (e.g., 'schedule')."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "arrival_out",
+            "type": "dict",
+            "structure": "Arrival event. Format: {'time': float, 'event': str}. Constraints: event is 'newcust'; time is absolute simulation time in seconds (>=0.0).",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "After preloading stdin into an internal schedule, emit one message per scheduled arrival exactly at its scheduled absolute simulation time. Payload includes the absolute time for traceability; Reception should use current simulation time for its own logging/processing."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R003",
+          "R005",
+          "R018",
+          "R020",
+          "R022",
+          "R026"
+        ]
+      },
+      {
+        "class_name": "Reception",
+        "model_type": "atomic",
+        "function": "Reception desk with FIFO waiting queue (capacity 8) and 5-second check-in per customer. Receives arrival events from ScheduleSource, conditionally enqueues/ignores based on capacity, processes the head-of-line customer for exactly 5 seconds, and when CheckHair is available sends the customer onward via DEVS message; also receives 'done' notifications from CheckHair to reflect full-service completion. Writes required JSONL state-change and message records to stdout; writes any debug to stderr.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "WRITE JSONL (business records only), in nondecreasing simulation-time order as produced by this atomic model: (1) Type A state records whenever Reception's tracked variable changes: {'time': float, 'type': 'state', 'model': 'reception', 'field': 'total customers num', 'value': int}. Here 'total customers num' is the current number of customers in the reception waiting area (queue length) after the change. (2) Type B message records whenever Reception sends a customer to CheckHair: {'time': float, 'type': 'message', 'model': 'reception', 'port': 'cust', 'content': 'newcust'}. No other stdout output is permitted from this module."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE (optional, diagnostics only): debug/progress/warnings. Must not emit JSONL business records here."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name (must be 'reception' to match output contract)."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "queue_capacity",
+            "type": "int",
+            "structure": "From root init arg reception_queue_capacity. Fixed scenario value: 8."
+          },
+          {
+            "name": "checkin_time_s",
+            "type": "float",
+            "structure": "From root init arg reception_checkin_time_s. Fixed scenario value: 5.0."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "arrival_in",
+            "type": "dict",
+            "structure": "Arrival event. Format: {'time': float, 'event': str}. event is 'newcust'. time is absolute simulation time seconds.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive new customer arrivals from ScheduleSource. On receipt at simulation time t, apply same-time ordering by ensuring any due internal completions at time t are processed before this arrival is applied (handled by DEVS semantics and the model's transition priorities). If current queue length < queue_capacity, enqueue; else ignore (no state change record if ignored)."
+            }
+          },
+          {
+            "name": "checkhair_available_in",
+            "type": "dict",
+            "structure": "Availability notification from CheckHair. Format: {'available': bool, 'time': float}. available is True when CheckHair is ready to accept a new customer; time is sender's current simulation time.",
+            "protocol": {
+              "initial_signal": "at t=0 from CheckHair",
+              "description": "Used as gating feedback so Reception only hands off after its 5-second check-in completes and CheckHair is available. Reception may keep a 'ready_to_send' customer pending until availability True is received."
+            }
+          },
+          {
+            "name": "service_done_in",
+            "type": "dict",
+            "structure": "Full-service completion notification from CheckHair. Format: {'event': str}. event is 'done'.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive completion notification indicating a customer finished the full barber service. This may be used to update Reception's internal accounting if modeled; it must not violate the required meaning of 'total customers num' (queue length)."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "cust",
+            "type": "dict",
+            "structure": "Customer handoff to CheckHair. Format: {'event': str}. event is 'newcust'.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Emit exactly when Reception hands a checked-in customer to CheckHair (after 5.0 seconds check-in and only when CheckHair is available). Also write the corresponding stdout Type B message record with port 'cust' and content 'newcust' at the same simulation time."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R014",
+          "R017",
+          "R018",
+          "R019",
+          "R020",
+          "R023",
+          "R024",
+          "R025",
+          "R026",
+          "R027",
+          "R030"
+        ]
+      },
+      {
+        "class_name": "CheckHair",
+        "model_type": "atomic",
+        "function": "Hair inspection/coordinator: initially available, accepts one customer from Reception when available, becomes busy, holds for exactly 7 seconds, sends the customer to CutHair, then waits for CutHair 'done'. Upon receiving 'done', notifies Reception and only then becomes available again. Writes required JSONL state-change and message records to stdout; writes any debug to stderr.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "WRITE JSONL (business records only), in nondecreasing simulation-time order as produced by this atomic model: (1) Type A state records whenever CheckHair's tracked variable changes: {'time': float, 'type': 'state', 'model': 'checkhair', 'field': 'customer', 'value': str} where value is 'newcust' when inspection processing starts, and 'done' when CutHair completion is received (customer finished cuthair). (2) Type B message records whenever CheckHair sends to CutHair: {'time': float, 'type': 'message', 'model': 'checkhair', 'port': 'to_cut', 'content': 'newcust'}. (3) Type B message records whenever CheckHair notifies Reception after CutHair done: {'time': float, 'type': 'message', 'model': 'checkhair', 'port': 'to_reception', 'content': 'done'}. No other stdout output is permitted from this module."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE (optional, diagnostics only): debug/progress/warnings. Must not emit JSONL business records here."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name (must be 'checkhair' to match output contract)."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "consult_time_s",
+            "type": "float",
+            "structure": "From root init arg checkhair_consult_time_s. Fixed scenario value: 7.0."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "cust_in",
+            "type": "dict",
+            "structure": "Customer from Reception. Format: {'event': str}. event is 'newcust'.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Accept only when CheckHair is available. Upon acceptance, become busy, emit state record setting field 'customer' to 'newcust', then schedule internal completion after consult_time_s."
+            }
+          },
+          {
+            "name": "cut_done_in",
+            "type": "dict",
+            "structure": "Completion from CutHair. Format: {'event': str}. event is 'done'.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive only while waiting for CutHair completion for the current customer. Upon receipt, emit state record setting field 'customer' to 'done', then send 'done' notification to Reception; only after sending does CheckHair become available again and emit availability_out True."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "to_cut",
+            "type": "dict",
+            "structure": "Forward to CutHair. Format: {'event': str}. event is 'newcust'.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "After holding a received customer for exactly consult_time_s, send 'newcust' to CutHair and write the corresponding stdout Type B message record with port 'to_cut' and content 'newcust' at the same simulation time. Then wait for CutHair done."
+            }
+          },
+          {
+            "name": "to_reception",
+            "type": "dict",
+            "structure": "Notify Reception of full-service completion. Format: {'event': str}. event is 'done'.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Upon receiving CutHair 'done', send 'done' to Reception and write the corresponding stdout Type B message record with port 'to_reception' and content 'done' at the same simulation time."
+            }
+          },
+          {
+            "name": "availability_out",
+            "type": "dict",
+            "structure": "Availability notification to Reception. Format: {'available': bool, 'time': float}.",
+            "protocol": {
+              "initial_signal": "at t=0",
+              "description": "Actively send {'available': True, 'time': current_time} at initialization (t=0) to indicate readiness. Thereafter, send available=False immediately upon accepting a customer (optional but allowed), and send available=True only after CutHair done is received and the 'done' notification to Reception has been sent (per requirement that availability returns only after notifying Reception)."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R006",
+          "R007",
+          "R008",
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R019",
+          "R020",
+          "R023",
+          "R024",
+          "R025",
+          "R026",
+          "R028",
+          "R029",
+          "R030"
+        ]
+      },
+      {
+        "class_name": "CutHair",
+        "model_type": "atomic",
+        "function": "Hair cutting phase: accepts one customer from CheckHair, holds for exactly 20 seconds, increments its cumulative completed counter, then signals 'done' back to CheckHair via DEVS message. Writes required JSONL state-change and message records to stdout; writes any debug to stderr.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "WRITE JSONL (business records only), in nondecreasing simulation-time order as produced by this atomic model: (1) Type A state records whenever CutHair's tracked variable changes: {'time': float, 'type': 'state', 'model': 'cuthair', 'field': 'total customer done', 'value': int} where value is the cumulative number of customers whose cutting has completed. (2) Type B message records whenever CutHair signals CheckHair: {'time': float, 'type': 'message', 'model': 'cuthair', 'port': 'out', 'content': 'done'}. No other stdout output is permitted from this module."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE (optional, diagnostics only): debug/progress/warnings. Must not emit JSONL business records here."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name (must be 'cuthair' to match output contract)."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "cut_time_s",
+            "type": "float",
+            "structure": "From root init arg cuthair_cut_time_s. Fixed scenario value: 20.0."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "in_cust",
+            "type": "dict",
+            "structure": "Customer from CheckHair. Format: {'event': str}. event is 'newcust'.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Accept only when idle. Upon receipt, schedule internal completion after cut_time_s."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "out",
+            "type": "dict",
+            "structure": "Done signal to CheckHair. Format: {'event': str}. event is 'done'.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "After holding the received customer for exactly cut_time_s, increment internal cumulative done counter and emit the corresponding stdout Type A state record, then send {'event':'done'} to CheckHair and write the corresponding stdout Type B message record with port 'out' and content 'done' at the same simulation time."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R006",
+          "R007",
+          "R008",
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R019",
+          "R020",
+          "R023",
+          "R024",
+          "R025",
+          "R026",
+          "R028",
+          "R029",
+          "R030"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect ScheduleSource.arrival_out to Reception.arrival_in.",
+      "Connect Reception.cust to CheckHair.cust_in.",
+      "Connect CheckHair.to_cut to CutHair.in_cust.",
+      "Connect CutHair.out to CheckHair.cut_done_in.",
+      "Connect CheckHair.to_reception to Reception.service_done_in.",
+      "Connect CheckHair.availability_out to Reception.checkhair_available_in."
+    ]
+  }
+]

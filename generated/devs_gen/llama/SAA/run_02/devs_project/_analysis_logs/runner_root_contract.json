@@ -1,0 +1,32 @@
+{
+  "SAA_System": {
+    "class_name": "SAA_System",
+    "file_path": "saa_model/devs_project/SAA_System.py",
+    "logic_path": "SAA_System",
+    "specification": {
+      "function": "Route requests through the processing pipeline and collect all observable facts into one final report.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Identifier copied into the final report"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

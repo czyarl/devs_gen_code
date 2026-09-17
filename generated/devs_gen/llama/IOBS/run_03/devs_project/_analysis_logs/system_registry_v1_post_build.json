@@ -1,0 +1,319 @@
+[
+  {
+    "class_name": "InputReader",
+    "file_path": "iobs_model/devs_project/IOBS_D1_libs/InputReader.py",
+    "logic_path": "IOBS_D1.InputReader",
+    "specification": {
+      "function": "Read input from stdin line by line, parse timestamped requests, and schedule/forward each request to AAM at the parsed timestamp.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Read input line by line: HH:MM:SS:mmm valid invalid"
+        },
+        {
+          "target": "stdout",
+          "content": "Print JSONL records. Emit records in nondecreasing absolute simulation-time order."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "request_out",
+          "type": "dict",
+          "structure": "{'valid': int, 'invalid': int, 'timestamp': float}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Forward requests to AAM."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "stdin_preloaded_schedule_periodic_lookup"
+    }
+  },
+  {
+    "class_name": "AAM",
+    "file_path": "iobs_model/devs_project/IOBS_D1_libs/AAM.py",
+    "logic_path": "IOBS_D1.AAM",
+    "specification": {
+      "function": "Validates logins, sends valid requests to ANV, and emits logout records for invalid logins.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "{'valid': int, 'invalid': int, 'timestamp': float}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive requests from InputReader."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "account_generated_out",
+          "type": "dict",
+          "structure": "{}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit account_generated record."
+          }
+        },
+        {
+          "name": "logout_out",
+          "type": "dict",
+          "structure": "{}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit logout record."
+          }
+        },
+        {
+          "name": "valid_request_out",
+          "type": "dict",
+          "structure": "{}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Forward valid requests to ANV."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "jsonl_stateful_input_processor"
+    }
+  },
+  {
+    "class_name": "ANV",
+    "file_path": "iobs_model/devs_project/IOBS_D1_libs/ANV.py",
+    "logic_path": "IOBS_D1.ANV",
+    "specification": {
+      "function": "Perform random verification and send the result to PV.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "{}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive valid requests from AAM."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "verification_out",
+          "type": "dict",
+          "structure": "{'pass': int, 'fail': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send verification result to PV."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_exclusive_dispatch_queue"
+    }
+  },
+  {
+    "class_name": "PV",
+    "file_path": "iobs_model/devs_project/IOBS_D1_libs/PV.py",
+    "logic_path": "IOBS_D1.PV",
+    "specification": {
+      "function": "Perform random password check and send the result to BPM.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "verification_in",
+          "type": "dict",
+          "structure": "{}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive verification result from ANV."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "verification_out",
+          "type": "dict",
+          "structure": "{'success': int, 'attempts': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send verification result to BPM."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "autonomous_timed_worker"
+    }
+  },
+  {
+    "class_name": "BPM",
+    "file_path": "iobs_model/devs_project/IOBS_D1_libs/BPM.py",
+    "logic_path": "IOBS_D1.BPM",
+    "specification": {
+      "function": "Generate a random bill amount and send it to TPM.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "verification_in",
+          "type": "dict",
+          "structure": "{}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive verification result from PV."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "bill_out",
+          "type": "dict",
+          "structure": "{'amount': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send bill amount to TPM."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_buffered_server"
+    }
+  },
+  {
+    "class_name": "TPM",
+    "file_path": "iobs_model/devs_project/IOBS_D1_libs/TPM.py",
+    "logic_path": "IOBS_D1.TPM",
+    "specification": {
+      "function": "Update the account balance and transaction count.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "bill_in",
+          "type": "dict",
+          "structure": "{'amount': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive bill amount from BPM."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "transaction_out",
+          "type": "dict",
+          "structure": "{'remaining': int, 'count': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit transaction record."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_buffered_server"
+    }
+  },
+  {
+    "class_name": "IOBS_D1",
+    "file_path": "iobs_model/devs_project/IOBS_D1.py",
+    "logic_path": "IOBS_D1",
+    "specification": {
+      "function": "Top-level coupled model for Internet Online Banking System (IOBS) simulation.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in seconds; default: 1000000.0"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

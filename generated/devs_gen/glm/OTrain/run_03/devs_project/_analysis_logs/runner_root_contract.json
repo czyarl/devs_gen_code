@@ -1,0 +1,27 @@
+{
+  "OTrain": {
+    "class_name": "OTrain",
+    "file_path": "otrain_model/devs_project/OTrain.py",
+    "logic_path": "OTrain",
+    "specification": {
+      "function": "Root coupled model for the O-Train simulation. It encapsulates the entire TrainSystem logic, which manages train movement, passenger generation, station queues, and train alighting. It acts as a container for the single atomic child `TrainSystem` and does not perform any I/O or state transitions itself.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

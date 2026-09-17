@@ -1,0 +1,27 @@
+{
+  "IOBS_D1": {
+    "class_name": "IOBS_D1",
+    "file_path": "iobs_model/devs_project/IOBS_D1.py",
+    "logic_path": "IOBS_D1",
+    "specification": {
+      "function": "Orchestrate the Internet Online Banking System simulation pipeline. This root model initializes and connects the InputReader, AAM, ANV, PV, BPM, and TPM components to process login requests through authentication, verification, billing, and transaction stages. It does not directly handle IO or business logic but ensures the correct flow of data between components.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

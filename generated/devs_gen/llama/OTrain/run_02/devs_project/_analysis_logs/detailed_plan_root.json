@@ -1,0 +1,274 @@
+{
+  "detailed": {
+    "class_name": "OTrain",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Top-level coupled model. Routes events through the train and station systems.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect TrainScheduler.train_arrival to StationManager.train_arrival.",
+      "Connect TrainScheduler.train_arrival to OutputCollector.train_arrival.",
+      "Connect PassengerGenerator.passenger_generated to StationManager.passenger_generated.",
+      "Connect PassengerGenerator.passenger_generated to OutputCollector.passenger_generated.",
+      "Connect StationManager.passenger_boarding to OutputCollector.passenger_boarding.",
+      "Connect StationManager.passenger_exiting to OutputCollector.passenger_exiting."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "TrainScheduler",
+      "model_type": "atomic",
+      "function": "Controls the movement of the single train across the network and generates train_arrival events.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "At each train arrival write one JSONL record. Format: {'time': float, 'event': 'train_arrival', 'payload': {'station': int, 'direction': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "train_arrival",
+          "type": "dict",
+          "structure": "{'station': int, 'direction': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Train arrival event."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R015",
+        "R016",
+        "R017",
+        "R018",
+        "R019",
+        "R045"
+      ]
+    },
+    {
+      "class_name": "StationManager",
+      "model_type": "atomic",
+      "function": "Manages passengers waiting at each station and handles boarding and exiting.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "At each boarding write one JSONL record. Format: {'time': float, 'event': 'passenger_boarding', 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+        },
+        {
+          "target": "stdout",
+          "content": "At each exiting write one JSONL record. Format: {'time': float, 'event': 'passenger_exiting', 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "train_arrival",
+          "type": "dict",
+          "structure": "{'station': int, 'direction': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Train arrival event."
+          }
+        },
+        {
+          "name": "passenger_generated",
+          "type": "dict",
+          "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Passenger generated event."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "passenger_boarding",
+          "type": "dict",
+          "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Passenger boarding event."
+          }
+        },
+        {
+          "name": "passenger_exiting",
+          "type": "dict",
+          "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Passenger exiting event."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R028",
+        "R029",
+        "R030",
+        "R031",
+        "R032",
+        "R033",
+        "R034",
+        "R046",
+        "R047"
+      ]
+    },
+    {
+      "class_name": "PassengerGenerator",
+      "model_type": "atomic",
+      "function": "Generates passengers at each station.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "At each generation write one JSONL record. Format: {'time': float, 'event': 'passenger_generated', 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "passenger_generated",
+          "type": "dict",
+          "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Passenger generated event."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R020",
+        "R021",
+        "R022",
+        "R023",
+        "R024",
+        "R025",
+        "R026",
+        "R027",
+        "R044"
+      ]
+    },
+    {
+      "class_name": "OutputCollector",
+      "model_type": "atomic",
+      "function": "Collects and writes the required events to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write all required events in JSONL format."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "passenger_generated",
+          "type": "dict",
+          "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Passenger generated event."
+          }
+        },
+        {
+          "name": "train_arrival",
+          "type": "dict",
+          "structure": "{'station': int, 'direction': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Train arrival event."
+          }
+        },
+        {
+          "name": "passenger_boarding",
+          "type": "dict",
+          "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Passenger boarding event."
+          }
+        },
+        {
+          "name": "passenger_exiting",
+          "type": "dict",
+          "structure": "{'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Passenger exiting event."
+          }
+        }
+      ],
+      "output_ports": [],
+      "related_requirement_ids": [
+        "R005",
+        "R042",
+        "R043",
+        "R044",
+        "R045",
+        "R046",
+        "R047"
+      ]
+    }
+  ]
+}

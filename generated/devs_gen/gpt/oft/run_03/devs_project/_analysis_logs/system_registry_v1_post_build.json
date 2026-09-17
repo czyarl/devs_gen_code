@@ -1,0 +1,654 @@
+[
+  {
+    "class_name": "ServerReceiver",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerReceiver.py",
+    "logic_path": "Offline_File_Transfer.Server.ServerReceiver",
+    "specification": {
+      "function": "ServerReceiver is an atomic DEVS model implementing the ingress (upload) half of the Server’s ABP termination. It consumes uploaded data packets from its single input port, applies a fixed processing delay per packet, decides which ACK bit to send back toward the Sender according to Alternating Bit Protocol rules, and forwards only in-order packets to downstream storage (for ServerSender). It is also responsible for emitting the ServerReceiver-owned stdout JSONL observations in nondecreasing absolute simulation-time order.\n\nSimulation time basis and timestamps\n- The model’s internal clock and all delays are in milliseconds.\n- Every stdout JSONL record emitted by this model uses absolute simulation time in ms as `timestamp_ms`.\n- Records produced by this model must be printed in nondecreasing `timestamp_ms` order. (If multiple records occur at the same simulation time, their relative order is the model’s causal order described below.)\n\nState (must be remembered across events)\n- `expected_bit` (int, initial 0): the next ABP bit value that will be accepted as “new/in-order”.\n- `busy` (bool): whether the model is currently processing one packet.\n- `inflight_pkt` (dict or None): the packet currently being processed. Format: `{'seq': int, 'bit': int}`.\n- `last_accepted_bit` (int, initial 1): the “previous bit” for ABP duplicate handling; equivalently `1 - expected_bit` at all times. This is used to resend the prior ACK when a duplicate/mismatched bit is received.\n\nStartup behavior\n- At time 0, the model is idle (`busy=False`), has no in-flight packet, and `expected_bit=0`.\n- It emits no startup messages and prints nothing at initialization.\n\nInput handling: `upload_data_in`\n- Each input message is an uploaded data packet with format `{'seq': int, 'bit': 0|1}`.\n- Upon arrival of a packet at simulation time T:\n  1) Immediately (at time T, before any processing delay), emit exactly one stdout JSONL record:\n     - `{'timestamp_ms': T, 'model': 'server_receiver', 'type': 'packet_received', 'val': {'seq': <seq>, 'bit': <bit>}}`.\n  2) Acceptance into processing:\n     - If the model is idle (`busy=False`), it starts processing this packet: store it as `inflight_pkt`, set `busy=True`, and schedule a single internal completion event exactly `processing_ms` later.\n     - If the model is already busy (`busy=True`), the newly arrived packet is not queued and does not preempt the current in-flight packet. The model still logs `packet_received` as above, but otherwise ignores the packet for ABP/ACK/storage purposes (no ACK is generated for it by this model).\n       - Rationale/edge-case rule: the locked interface provides no explicit input buffering contract; therefore the model processes at most one packet at a time and drops additional arrivals while busy, while still preserving the required arrival observation.\n\nTimed processing completion (internal event)\n- When the processing timer for `inflight_pkt` expires at absolute time Tc = Tstart + processing_ms:\n  1) Perform ABP check using `pkt_bit = inflight_pkt['bit']`:\n     - If `pkt_bit == expected_bit` (in-order/new packet):\n       a) Decide ACK bit to send: `ack_bit = pkt_bit`.\n       b) Emit ACK toward Sender by producing one message on `sender_ack_out` at time Tc with format `{'bit': ack_bit}`.\n       c) Emit stdout JSONL record at time Tc:\n          - `{'timestamp_ms': Tc, 'model': 'server_receiver', 'type': 'ack_sent_to_sender', 'val': {'bit': ack_bit}}`.\n       d) Forward accepted packet into storage by producing one message on `storage_push_out` at time Tc with the original packet dict `{'seq': int, 'bit': int}`.\n       e) Flip expected bit: `expected_bit = 1 - expected_bit` (so the next in-order packet alternates).\n     - Else (duplicate/mismatched packet):\n       a) Decide ACK bit to resend: `ack_bit = 1 - expected_bit` (the last accepted bit).\n       b) Emit ACK toward Sender on `sender_ack_out` at time Tc with `{'bit': ack_bit}`.\n       c) Emit stdout JSONL record at time Tc:\n          - `{'timestamp_ms': Tc, 'model': 'server_receiver', 'type': 'ack_sent_to_sender', 'val': {'bit': ack_bit}}`.\n       d) Do not emit anything on `storage_push_out` and do not change `expected_bit`.\n  2) Clear processing state: set `busy=False` and `inflight_pkt=None`.\n  3) After becoming idle, the model does not autonomously pull or request further work; it waits for the next `upload_data_in` arrival.\n\nOutput timing and multiplicity guarantees\n- For every `upload_data_in` arrival, exactly one `packet_received` JSONL record is printed at the same simulation time as the arrival.\n- For every packet that is actually processed to completion (i.e., the one that was accepted while idle), exactly one ACK is sent on `sender_ack_out` after exactly `processing_ms` and exactly one `ack_sent_to_sender` JSONL record is printed at that same completion time.\n- `storage_push_out` is emitted only for in-order packets (bit matches `expected_bit`) and is emitted at the same time as the ACK decision (after the processing delay).\n\nValidity and edge cases\n- If an input packet’s `bit` is not 0 or 1, the model treats it as a mismatch: it resends `{'bit': 1-expected_bit}` after processing if that packet was the in-flight one; it never forwards such a packet to storage. (The arrival is still logged with the received value.)\n- If `processing_ms` is 0, the completion event occurs at the same simulation time as acceptance into processing; the model still logs `packet_received` first, then emits ACK/storage at the same timestamp (Tc == T).\n- The model has no explicit termination action; it remains passive when idle. Any framework-level end-of-simulation occurs externally.\n\nObservability and external IO discipline\n- Stdout: emits only the two specified JSONL event types owned by ServerReceiver and nothing else.\n- Stderr: may emit optional debug/warnings, but must never write non-JSONL content to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "WRITE. Emit ONLY JSONL (one json.dumps object per line) in nondecreasing simulation-time order for ServerReceiver-owned events: (1) upon arrival of an uploaded packet (before processing delay): {'timestamp_ms': float, 'model': 'server_receiver', 'type': 'packet_received', 'val': {'seq': int, 'bit': 0|1}}; (2) whenever an ACK is sent toward Sender: {'timestamp_ms': float, 'model': 'server_receiver', 'type': 'ack_sent_to_sender', 'val': {'bit': 0|1}}. timestamp_ms is absolute simulation time in ms."
+        },
+        {
+          "target": "stderr",
+          "content": "WRITE (optional). Any debug/progress/warnings must go to sys.stderr, never stdout JSONL."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "processing_ms",
+          "type": "float",
+          "structure": "From parent receiver_processing_ms (Server constructor arg). Processing delay per received upload packet in milliseconds. Value: 3000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "upload_data_in",
+          "type": "dict",
+          "structure": "Uploaded data packet from Server boundary. Format: {'seq': int, 'bit': int} (bit 0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "On each arrival, log packet_received immediately, then start processing delay; after delay, perform ABP check vs expected_bit."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "sender_ack_out",
+          "type": "dict",
+          "structure": "ACK to Sender via Server boundary. Format: {'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "After processing_ms and ABP check: if bit matches expected, send ACK(bit) and flip expected; else resend ACK(previous_bit). Emit ack_sent_to_sender stdout event whenever this port emits."
+          }
+        },
+        {
+          "name": "storage_push_out",
+          "type": "dict",
+          "structure": "Accepted in-order packet to be buffered for download. Format: {'seq': int, 'bit': int} (bit 0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit only when the received packet bit matches expected_bit (i.e., accepted). This message is routed to ServerSender to enqueue into its storage queue."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "single_inflight_timed_service"
+    }
+  },
+  {
+    "class_name": "ServerSender",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerSender.py",
+    "logic_path": "Offline_File_Transfer.Server.ServerSender",
+    "specification": {
+      "function": "ServerSender is a leaf atomic DEVS model implementing the egress side of the Server for the download ABP loop (Server -> SubnetB1 -> Receiver -> SubnetB2 -> Server). It buffers accepted packets from ServerReceiver in an internal unbounded FIFO queue, applies a request-controlled download valve, forwards at most one packet at a time toward the Receiver, and waits for an ACK before forwarding the next packet.\n\nSimulation time and timestamps\n- The model’s internal clock uses the same simulation-time unit as the rest of the system: milliseconds.\n- Every stdout JSONL record emitted by this model uses `timestamp_ms` equal to the current absolute simulation time (in ms) at which the modeled semantic event occurs.\n- The model must only emit records in nondecreasing `timestamp_ms` order.\n\nRemembered state\n- `download_allowed: bool` (initially False unless set by an input; if never commanded, remains False).\n- `queue`: FIFO of buffered packets, each packet strictly shaped as `{'seq': int, 'bit': int}` with bit in {0,1}. Packets are enqueued in arrival order from `storage_push_in`.\n- `waiting_for_ack: bool` indicating whether one packet is currently in-flight awaiting Receiver ACK.\n- `inflight_packet: dict | None` storing the last forwarded packet while `waiting_for_ack` is True.\n- `inflight_bit: int | None` cached from `inflight_packet['bit']` for quick ACK matching.\n- `graceful_stop_pending: bool` derived behavior, not a separate required flag: when `download_allowed` is set to False while `waiting_for_ack` is True, the model must still complete the current in-flight packet/ACK cycle, but must not start a new send after completion unless `download_allowed` has been re-enabled.\n\nStartup behavior\n- At time 0, the model is passive: it does not emit any DEVS outputs and does not print anything.\n- It waits for inputs on its ports.\n\nInput handling (external transitions)\n1) `download_request_in` (format `{'allowed': bool}`)\n- On each arrival, set `download_allowed` to the provided boolean.\n- Emit exactly one stdout JSONL record of type `download_valve_change` at the current simulation time:\n  `{'timestamp_ms': now, 'model': 'server_sender', 'type': 'download_valve_change', 'val': {'allowed': download_allowed}}`.\n- If the new value is False and `waiting_for_ack` is True, do not abort or modify the in-flight packet; simply prevent any subsequent sends after the ACK completes (graceful stop rule).\n- If the new value is True, and the model is not waiting for an ACK and the queue is non-empty, this input may trigger an immediate forwarding attempt at the same simulation time (zero processing delay).\n\n2) `storage_push_in` (format `{'seq': int, 'bit': int}`)\n- Enqueue the packet into the FIFO queue.\n- If `download_allowed` is True and `waiting_for_ack` is False, this arrival may trigger an immediate forwarding attempt at the same simulation time (zero processing delay).\n\n3) `receiver_ack_in` (format `{'bit': int}`)\n- Emit exactly one stdout JSONL record of type `ack_received_from_receiver` at the current simulation time:\n  `{'timestamp_ms': now, 'model': 'server_sender', 'type': 'ack_received_from_receiver', 'val': {'bit': bit}}`.\n- If `waiting_for_ack` is False, treat the ACK as unexpected/stale: log it as above but do not change any other state and do not trigger a send solely because of it.\n- If `waiting_for_ack` is True:\n  - If the received ACK bit matches `inflight_bit`, consider the in-flight cycle complete: set `waiting_for_ack` to False and clear `inflight_packet`/`inflight_bit`.\n  - If the received ACK bit does not match `inflight_bit`, treat it as a duplicate/out-of-sync ACK: keep waiting (do not clear waiting state, do not retransmit here because retransmission behavior is not assigned to ServerSender in this contract).\n  - After a matching ACK completes the cycle, if `download_allowed` is True and the queue is non-empty, the model may immediately attempt to forward the next packet at the same simulation time (zero delay). If `download_allowed` is False, do not send (this enforces graceful stop).\n\nForwarding rule (internal decision logic)\n- The model is permitted to forward exactly one packet (pop from FIFO and emit on `download_data_out`) only when all conditions hold:\n  (1) `download_allowed == True`,\n  (2) `waiting_for_ack == False`,\n  (3) `queue` is not empty.\n- When forwarding:\n  - Pop the head packet from the FIFO queue.\n  - Set it as `inflight_packet`, set `inflight_bit`, and set `waiting_for_ack = True`.\n  - Emit one DEVS output message on `download_data_out` with the popped packet unchanged.\n  - Emit one stdout JSONL record of type `packet_forwarded` at the current simulation time:\n    `{'timestamp_ms': now, 'model': 'server_sender', 'type': 'packet_forwarded', 'val': {'seq': seq, 'bit': bit}}`.\n- There is no processing delay associated with forwarding; forwarding occurs at the same simulation time as the triggering condition becomes true.\n\nConfluence / same-time multiple inputs\n- If multiple inputs arrive at the same simulation time (e.g., a request toggle and a storage push), the model must apply all state updates and then perform at most one forwarding action if the forwarding rule is satisfied. If an ACK arrival at the same time completes an in-flight cycle and conditions permit, it may enable a forwarding action at that same time.\n- Regardless of internal ordering, stdout records produced at the same `timestamp_ms` must reflect a logically consistent sequence: valve-change records correspond to the applied toggle; ACK-received records correspond to observed ACK arrivals; packet-forwarded records correspond to actual `download_data_out` emissions.\n\nTermination / end-of-simulation behavior\n- The model has no special shutdown output. It remains passive when it cannot send.\n- “Graceful stop” refers only to behavior after `download_allowed` is set to False: do not start new sends, but allow an already forwarded packet to complete its ACK cycle.\n\nEdge cases and validation\n- If a received packet or ACK dict is missing required keys or has a bit not in {0,1}, the recommended behavior is to ignore the malformed message and optionally report a warning to stderr; it must not print non-JSON to stdout.\n- The model must never emit more than one `download_data_out` message per forwarding decision; it must not drain the queue in a single instant beyond one packet per ACK cycle.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "WRITE. Emit ONLY JSONL (one json.dumps object per line) in nondecreasing simulation-time order for ServerSender-owned events: (1) whenever download_allowed changes due to a request command: {'timestamp_ms': float, 'model': 'server_sender', 'type': 'download_valve_change', 'val': {'allowed': bool}}; (2) whenever a packet is forwarded toward Receiver: {'timestamp_ms': float, 'model': 'server_sender', 'type': 'packet_forwarded', 'val': {'seq': int, 'bit': 0|1}}; (3) whenever an ACK arrives from Receiver: {'timestamp_ms': float, 'model': 'server_sender', 'type': 'ack_received_from_receiver', 'val': {'bit': 0|1}}. timestamp_ms is absolute simulation time in ms."
+        },
+        {
+          "target": "stderr",
+          "content": "WRITE (optional). Any debug/progress/warnings must go to sys.stderr, never stdout JSONL."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "download_request_in",
+          "type": "dict",
+          "structure": "Download valve toggle command from Server boundary. Format: {'allowed': bool}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "On each arrival, set download_allowed accordingly and emit download_valve_change stdout event. If set to False while waiting for ACK, do not abort; stop only after ACK completes (graceful stop)."
+          }
+        },
+        {
+          "name": "receiver_ack_in",
+          "type": "dict",
+          "structure": "ACK from Receiver via Server boundary. Format: {'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "On arrival, emit ack_received_from_receiver stdout event and, if it matches the in-flight packet bit per ABP, complete the cycle and allow next send attempt when conditions permit."
+          }
+        },
+        {
+          "name": "storage_push_in",
+          "type": "dict",
+          "structure": "Accepted packet from ServerReceiver to buffer for download. Format: {'seq': int, 'bit': int} (bit 0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Enqueue into internal FIFO storage queue. If download_allowed is True and not waiting for ACK, this arrival may trigger an immediate forwarding attempt (no processing delay)."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "download_data_out",
+          "type": "dict",
+          "structure": "Download data packet toward Receiver via Server boundary. Format: {'seq': int, 'bit': int} (bit 0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit when (1) download_allowed is True, (2) storage queue non-empty, and (3) not waiting for ACK. Pop exactly one packet per send and then enter waiting-for-ACK state. Emit packet_forwarded stdout event whenever this port emits."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "reactive_multiport_batch"
+    }
+  },
+  {
+    "class_name": "StdinScheduleSource",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/StdinScheduleSource.py",
+    "logic_path": "Offline_File_Transfer.StdinScheduleSource",
+    "specification": {
+      "function": "Responsibility and role\n- Sole external-input source for the whole simulation: it is the only model that reads sys.stdin.\n- Converts a stream of timestamped text commands into scheduled DEVS output messages.\n- It does not write any stdout JSONL events (all required stdout observations are produced by Sender/Server*/Receiver).\n\nSimulation time and units\n- The DEVS simulation clock is interpreted in milliseconds (ms) as a float.\n- Each stdin timestamp `HH:MM:SS` or `HH:MM:SS:mmm` is converted to an absolute simulation time in ms:\n  - base_ms = ((HH*3600 + MM*60 + SS) * 1000)\n  - if milliseconds part present, add mmm (0–999)\n  - resulting timestamp_ms is a float (integral-valued unless the framework requires float).\n\nAccepted stdin syntax and parsing\n- Reads sys.stdin line-by-line until EOF.\n- For each line:\n  - Strip whitespace.\n  - If the line is empty after stripping: ignore it.\n  - Otherwise it must match exactly one of:\n    - `HH:MM:SS type value`\n    - `HH:MM:SS:mmm type value`\n    where tokens are whitespace-delimited, `type` ∈ {`control`, `request`}, and `value` parses as an integer.\n- Timestamp validity:\n  - HH, MM, SS, and optional mmm must be decimal integers.\n  - MM and SS should be in [0,59]; mmm should be in [0,999]. If out of range, treat as malformed.\n- Type/value semantics:\n  - `control N` schedules one emission on control_out with payload `{'added': int(N)}`.\n  - `request V` schedules one emission on request_out with payload `{'allowed': (int(V) == 1)}`.\n    - Any integer other than 0 or 1 is treated as malformed (so it does not schedule an event).\n\nScheduling semantics (how stdin becomes DEVS outputs)\n- The model maintains an internal schedule of future emissions derived from stdin.\n- Each valid parsed line creates exactly one scheduled emission at its absolute timestamp_ms.\n- At the simulation time equal to a scheduled timestamp_ms, the model emits exactly one DEVS message on exactly one port:\n  - control line -> control_out only\n  - request line -> request_out only\n- If multiple commands share the same timestamp_ms:\n  - All of them are emitted at that same simulation time (i.e., zero time between them).\n  - A deterministic tie-break order must be used so results are reproducible. Recommended order:\n    1) preserve original stdin order among commands with identical timestamps.\n- If a parsed timestamp_ms is earlier than the model’s current simulation time when it is discovered (e.g., because stdin is read incrementally and the simulation has already advanced past it):\n  - Emit it as soon as possible without going back in time, i.e., schedule for the current simulation time (effectively “late” commands fire immediately).\n  - Optionally write a diagnostic to stderr indicating the command was late.\n\nInteraction with DEVS execution\n- Startup:\n  - On initialization, the model begins consuming stdin and building its schedule.\n  - It may either (a) preload all valid commands immediately at time 0, or (b) incrementally read ahead as needed; in both cases the externally observable behavior must match the schedule defined above.\n- Internal timing:\n  - When there is at least one pending scheduled emission in the future, the model’s next internal event occurs at the earliest pending timestamp_ms (or at current time if the earliest is in the past).\n  - When there are no pending emissions and stdin has reached EOF, the model becomes passive (no further internal events).\n\nState that must be remembered\n- A list/queue of scheduled commands, each containing:\n  - due_time_ms: float\n  - kind: 'control' | 'request'\n  - payload: dict as defined above\n  - sequence index to preserve stdin order for equal timestamps\n- A flag indicating whether EOF has been reached.\n\nError handling and diagnostics\n- Malformed non-empty lines (bad token count, bad timestamp format/range, unknown type, non-integer value, request value not in {0,1}) must not produce any DEVS outputs.\n- If diagnostics are implemented, they must be written to sys.stderr only and include enough context (e.g., the original line and a short reason). They must never be written to stdout.\n\nTermination\n- The model has no special termination action.\n- After EOF and after all scheduled emissions have been produced, it remains passive for the rest of the simulation horizon.\n\nEdge cases\n- Negative values for `control` are allowed and forwarded unchanged in `{'added': int}` (Sender defines how to handle N<=0).\n- Commands at timestamp 0 are emitted at simulation time 0.\n- Blank lines are ignored.\n- The model never emits stdout JSONL records and never emits any DEVS output other than the two declared ports with the declared payload schemas.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "READ. Consume sys.stdin line-by-line until EOF. Each non-empty line must match `HH:MM:SS type value` or `HH:MM:SS:mmm type value` where type in {'control','request'} and value is an int. Convert HH:MM:SS(.mmm) to absolute simulation time in milliseconds (float). For each parsed line, schedule an internal event at that timestamp to emit exactly one DEVS message on the corresponding output port: control -> control_out with {'added': int}; request -> request_out with {'allowed': bool} where allowed = (value==1). Ignore/skip blank lines; malformed lines should be reported to stderr by the runner/logger (not stdout) if implemented, but must not produce stdout JSONL."
+        },
+        {
+          "target": "stderr",
+          "content": "WRITE (optional). Any parse errors or diagnostics must go to sys.stderr (never stdout), e.g., invalid timestamp/type/value lines; include enough context to debug but do not affect DEVS message semantics."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "control_out",
+          "type": "dict",
+          "structure": "Control command to Sender. Format: {'added': int} where added is the N from `control N` (may be any int; Sender defines how to handle N<=0).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit at the scheduled stdin timestamp for each `control` line."
+          }
+        },
+        {
+          "name": "request_out",
+          "type": "dict",
+          "structure": "Download valve command to Server boundary. Format: {'allowed': bool} derived from `request <0|1>` (1->True, 0->False).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit at the scheduled stdin timestamp for each `request` line."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "stdin_plaintext_timestamped_event_source"
+    }
+  },
+  {
+    "class_name": "Sender",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Sender.py",
+    "logic_path": "Offline_File_Transfer.Sender",
+    "specification": {
+      "function": "Sender is an atomic DEVS uploader implementing the upload-side Alternating Bit Protocol (ABP) loop. It consumes (a) control commands that add work and (b) ACKs for the current in-flight packet, and it produces upload data packets. It also emits required JSONL observations to stdout for Sender-owned lifecycle events, in nondecreasing absolute simulation-time order (timestamps in ms, equal to the simulator’s current time).\n\nSimulation time basis and units:\n- The model’s internal clock and all delays are in milliseconds.\n- Every stdout JSONL record uses the current absolute simulation time in milliseconds as timestamp_ms.\n\nRemembered state (conceptual):\n- packets_remaining: int, number of upload packets still needing successful acknowledgement.\n- next_seq: int, sequence number to place in the next new (non-retry) packet; initialized to 1.\n- expected_ack_bit: int in {0,1}, the ACK bit required to accept the current packet as delivered; initialized to 0.\n- phase: one of {IDLE, PREPARING, WAIT_ACK}.\n- preparing_for_seq: (seq:int, bit:int) for the packet that will be (re)sent after preparation.\n- waiting_for_seq: (seq:int, bit:int) for the packet currently awaiting ACK.\n- timeout_deadline: absolute simulation time when the current ACK wait should time out (only meaningful in WAIT_ACK).\n- send_is_retry: bool indicating whether the next send action is a retry (True after a timeout; False for first transmission of a seq).\n\nHigh-level behavior:\n1) Control command handling (control_in):\n- Input format: {'added': int}.\n- On receipt, compute added = msg['added'].\n- Update packets_remaining += added.\n  - If added can be <= 0, apply it arithmetically; packets_remaining is allowed to decrease but must be clamped at minimum 0 (i.e., packets_remaining = max(0, packets_remaining)). This prevents negative remaining work.\n- Immediately emit a stdout JSONL record at the current simulation time:\n  {'timestamp_ms': now, 'model': 'sender', 'type': 'control_cmd', 'val': {'added': added, 'total_remaining': packets_remaining}}\n- If phase is IDLE and packets_remaining > 0 after applying the command, begin the upload cycle by starting preparation (see “Preparation phase”).\n- If phase is PREPARING or WAIT_ACK, do not interrupt the current packet’s lifecycle; the new work simply increases packets_remaining and will be handled after current and subsequent packets complete.\n\n2) Preparation phase (PREPARING):\n- Entered only when there is work to do (packets_remaining > 0) and the sender is not currently waiting for an ACK.\n- On entry, emit stdout JSONL:\n  {'timestamp_ms': now, 'model': 'sender', 'type': 'preparation_started', 'val': {'duration': preparation_ms}}\n- Remain in PREPARING for exactly preparation_ms of simulation time.\n- At the end of preparation_ms, immediately send exactly one data packet on data_out with payload {'seq': seq, 'bit': bit}, where (seq, bit) are the current packet identifiers:\n  - For a new packet: seq = next_seq and bit = expected_ack_bit.\n  - For a retry: seq and bit equal the currently waiting packet’s identifiers.\n- When that send occurs, emit stdout JSONL:\n  {'timestamp_ms': now, 'model': 'sender', 'type': 'packet_sent', 'val': {'seq': seq, 'bit': bit, 'is_retry': send_is_retry}}\n- After sending, transition to WAIT_ACK and start (or restart) the ACK timeout timer for timeout_ms.\n\n3) ACK waiting phase (WAIT_ACK):\n- While in WAIT_ACK, the model expects ACK messages on ack_in of format {'bit': int}.\n- On receipt of any ACK, immediately emit stdout JSONL:\n  {'timestamp_ms': now, 'model': 'sender', 'type': 'ack_received', 'val': {'bit': ack_bit}}\n- ABP acceptance rule:\n  - If ack_bit == expected_ack_bit, treat it as the correct ACK for the current in-flight packet:\n    * Decrement packets_remaining by 1 (but not below 0).\n    * Increment next_seq by 1.\n    * Flip expected_ack_bit = 1 - expected_ack_bit.\n    * Clear the outstanding timeout (no pending timeout for the old packet).\n    * If packets_remaining > 0: start a new PREPARING phase for the next packet (with send_is_retry = False).\n    * Else (packets_remaining == 0): transition to IDLE.\n  - If ack_bit != expected_ack_bit, treat it as a duplicate/stale ACK and ignore it for state advancement (remain in WAIT_ACK with the current timeout still in force).\n\n4) Timeout and retransmission:\n- While in WAIT_ACK, if timeout_ms elapses since the most recent send of the current packet without receiving a correct ACK, a timeout occurs at that exact simulation time.\n- On timeout firing, emit stdout JSONL:\n  {'timestamp_ms': now, 'model': 'sender', 'type': 'timeout', 'val': {'seq': waiting_for_seq.seq}}\n- Then schedule a retransmission cycle:\n  - Set send_is_retry = True.\n  - Transition to PREPARING and perform the same preparation_ms delay before retransmitting the same (seq, bit).\n  - After retransmission, restart the timeout_ms timer from the retransmission send time.\n\n5) IDLE behavior:\n- When packets_remaining == 0 and no packet is in-flight, the model is quiescent (no internal events scheduled).\n- It remains responsive to control_in; a control command that makes packets_remaining > 0 triggers PREPARING.\n\nConcurrency and event ordering rules:\n- If multiple inputs arrive at the same simulation time, the model must process them in a way that preserves nondecreasing timestamp_ms in stdout. All records produced at the same now are allowed in any order, but the model should prefer deterministic ordering: process all control_in messages first (each producing a control_cmd record), then all ack_in messages (each producing an ack_received record), then decide any immediate phase changes.\n- If an ACK arrives at the exact same simulation time as the timeout would fire, the model must prefer accepting the ACK first if it is correct (i.e., cancel the timeout effect). If the ACK is incorrect, the timeout may still fire.\n\nOutput port semantics:\n- data_out emits only upload data packets {'seq': int, 'bit': int} when a send action occurs (initial or retry). No other DEVS outputs are produced.\n\nTermination:\n- The model has no special end-of-simulation action; it simply stops producing outputs when idle or when the global simulator stops.\n\nEdge cases:\n- control_in with added == 0: still emits control_cmd; no state change beyond that.\n- control_in with added < 0: reduces packets_remaining but never below 0; does not cancel an in-flight packet or preparation already underway.\n- ack_in with bit not in {0,1}: treat as malformed; ignore for ABP advancement (optionally log to stderr), but still should emit ack_received only if the payload is parseable as an int 0/1. If not parseable, do not emit stdout (to avoid schema violations) and optionally log to stderr.\n- If packets_remaining becomes 0 while in WAIT_ACK due to negative control additions, the sender still must complete the current in-flight packet’s ACK cycle correctly before returning to IDLE; i.e., packets_remaining counts remaining acknowledgements including the in-flight one already sent. Therefore, clamping and decrementing must be consistent: packets_remaining represents “packets still to be ACKed including current in-flight if any has been sent but not yet ACKed.” Practically: do not allow negative control to drop below 1 while a packet is already in-flight; instead clamp at minimum 1 in WAIT_ACK, and only reach 0 upon correct ACK.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "WRITE. Emit ONLY JSONL (one json.dumps object per line) in nondecreasing simulation-time order for Sender-owned events: (1) on applying a control command: {'timestamp_ms': float, 'model': 'sender', 'type': 'control_cmd', 'val': {'added': int, 'total_remaining': int}}; (2) when the preparation wait begins: {'timestamp_ms': float, 'model': 'sender', 'type': 'preparation_started', 'val': {'duration': 10000}} where duration equals preparation_ms; (3) whenever a packet is sent (including retries): {'timestamp_ms': float, 'model': 'sender', 'type': 'packet_sent', 'val': {'seq': int, 'bit': 0|1, 'is_retry': bool}}; (4) whenever an ACK arrives from SubnetA2: {'timestamp_ms': float, 'model': 'sender', 'type': 'ack_received', 'val': {'bit': 0|1}}; (5) whenever the ACK timeout expires for the current seq: {'timestamp_ms': float, 'model': 'sender', 'type': 'timeout', 'val': {'seq': int}}."
+        },
+        {
+          "target": "stderr",
+          "content": "WRITE (optional). Any debug/progress/warnings must go to sys.stderr, never stdout JSONL."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "preparation_ms",
+          "type": "float",
+          "structure": "From parent.sender_preparation_ms. Value: 10000.0."
+        },
+        {
+          "name": "timeout_ms",
+          "type": "float",
+          "structure": "From parent.sender_timeout_ms. Value: 20000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "control_in",
+          "type": "dict",
+          "structure": "Control command. Format: {'added': int}. Semantics: packets_remaining += added; if idle and packets_remaining becomes >0, start preparation/sending; if busy, extend current job.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive from StdinScheduleSource at scheduled times; may arrive multiple times while idle or busy."
+          }
+        },
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "ACK from Server via SubnetA2. Format: {'bit': int} where bit is 0 or 1.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive ACKs for ABP; on correct expected bit, advance seq/flip bit/decrement remaining; otherwise ignore or treat per ABP duplicate logic."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "Upload data packet to Server via SubnetA1. Format: {'seq': int, 'bit': int} where bit is 0 or 1.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit after preparation and on each (re)transmission decision. Retransmissions occur on internal timeout if expected ACK not received."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_timeout_feedback_protocol"
+    }
+  },
+  {
+    "class_name": "Server",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server.py",
+    "logic_path": "Offline_File_Transfer.Server",
+    "specification": {
+      "function": "Provide a structurally-coupled Server subsystem that (1) terminates the upload ABP loop at the Server boundary by validating uploaded packets and issuing Sender ACKs, (2) buffers accepted packets in a shared storage queue, and (3) conditionally forwards buffered packets into the download ABP loop based on a request-controlled download valve and Receiver ACK feedback; all required Server-owned stdout JSONL events are emitted by the two atomic children in nondecreasing simulation-time order.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "receiver_processing_ms",
+          "type": "float",
+          "structure": "From parent.server_receiver_processing_ms. Value: 3000.0. (Argument name kept for backward compatibility with draft; semantics are ServerReceiver processing delay.)"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "upload_data_in",
+          "type": "dict",
+          "structure": "Uploaded data packet arriving from SubnetA1. Format: {'seq': int, 'bit': int} (bit 0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Ingress to ServerReceiver ABP checker via internal routing."
+          }
+        },
+        {
+          "name": "download_request_in",
+          "type": "dict",
+          "structure": "Download valve toggle command. Format: {'allowed': bool}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Route to internal ServerSender to set download_allowed; may toggle multiple times."
+          }
+        },
+        {
+          "name": "receiver_ack_in",
+          "type": "dict",
+          "structure": "ACK from Receiver arriving from SubnetB2. Format: {'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Route to internal ServerSender as ABP feedback for download loop."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "sender_ack_out",
+          "type": "dict",
+          "structure": "ACK toward Sender via SubnetA2. Format: {'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Produced by internal ServerReceiver after its processing delay and ABP check; duplicates may be resent per ABP."
+          }
+        },
+        {
+          "name": "download_data_out",
+          "type": "dict",
+          "structure": "Download data packet toward Receiver via SubnetB1. Format: {'seq': int, 'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Produced by internal ServerSender when download_allowed is true, storage queue non-empty, and not waiting for ACK."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  },
+  {
+    "class_name": "Receiver",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Receiver.py",
+    "logic_path": "Offline_File_Transfer.Receiver",
+    "specification": {
+      "function": "Responsibility\n- Implement the Receiver side of the download Alternating Bit Protocol (ABP) loop.\n- Consume download data packets arriving from SubnetB1 on input port data_in.\n- For each accepted packet, (a) immediately log a JSONL “processing_started” observation to stdout at the current simulation time, (b) wait an internal processing delay of processing_ms (milliseconds of simulation time), then (c) emit an ACK message on ack_out and log a JSONL “ack_sent” observation to stdout at the same simulation time as the ACK emission.\n\nSimulation time and units\n- The model’s time base is milliseconds (ms) of simulation time.\n- All stdout records use timestamp_ms equal to the current absolute simulation time in ms (float).\n\nState (must be remembered)\n- processing_ms: fixed per instance from constructor.\n- busy: whether the Receiver is currently processing a packet.\n- inflight_packet: the packet currently being processed, stored as {'seq': int, 'bit': 0|1}.\n- pending_ack: the ACK payload to emit at completion, stored as {'bit': 0|1}.\n\nStartup behavior\n- At time 0, the Receiver is idle (busy = False), holds no inflight packet, and schedules no internal events.\n- It emits no DEVS outputs and produces no stdout JSONL at startup.\n\nInput handling (external transitions)\n- On any arrival(s) on data_in at simulation time t:\n  - If the Receiver is idle (busy = False):\n    1) Select exactly one packet to start processing at time t. If multiple packets arrive simultaneously, process them in the order provided by the simulator’s message bag iteration for that port (no reordering is introduced by the Receiver).\n    2) Store it as inflight_packet.\n    3) Immediately emit to stdout one JSONL record (one line) marking processing start:\n       {'timestamp_ms': t, 'model': 'receiver', 'type': 'processing_started', 'val': {'seq': inflight_packet['seq'], 'duration': processing_ms_as_int_or_float}}\n       where duration equals processing_ms (for this scenario, 10000).\n    4) Set pending_ack = {'bit': inflight_packet['bit']}.\n    5) Set busy = True and schedule exactly one internal completion event for time t + processing_ms.\n    6) Any additional packets arriving at the same time t (or later while busy) are not buffered by this model and are ignored (dropped). This matches a “single in-flight” receiver that cannot process multiple packets concurrently.\n  - If the Receiver is busy (busy = True):\n    - Ignore/drop all arriving packets (no stdout record, no state change, no rescheduling). This prevents overlapping processing timers and keeps behavior deterministic.\n\nInternal timing behavior\n- When the scheduled completion event fires at time t_done:\n  - Emit one DEVS message on ack_out with payload pending_ack (format: {'bit': 0|1}).\n  - Emit to stdout one JSONL record (one line) at the same simulation time t_done:\n    {'timestamp_ms': t_done, 'model': 'receiver', 'type': 'ack_sent', 'val': {'bit': pending_ack['bit']}}\n  - Clear inflight_packet and pending_ack.\n  - Set busy = False.\n  - Do not autonomously start processing any previously dropped packets (none are stored).\n\nOutput timing and ordering constraints\n- The Receiver produces stdout JSONL only for:\n  1) processing_started at the instant it begins processing a packet, and\n  2) ack_sent at the instant it emits the ACK after the full processing_ms delay.\n- Within the Receiver, these records are emitted in nondecreasing timestamp_ms order by construction.\n- The model must never write non-JSONL text to stdout; any optional diagnostics go to stderr.\n\nEdge cases and validity rules\n- processing_ms may be any float >= 0:\n  - If processing_ms == 0, the model logs processing_started and schedules an immediate (zero-delay) completion so that ack_out and ack_sent occur at the same simulation time as start, but still as a distinct internal completion phase.\n- Input validation:\n  - The model assumes data_in payloads follow the declared schema {'seq': int, 'bit': int} with bit in {0,1}. If malformed payloads are received, it should ignore them and may optionally report to stderr; it must not emit stdout JSONL for malformed inputs.\n\nTermination\n- The model is passive when idle and has no special end-of-simulation action. It does not emit a final summary record.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "WRITE. Emit ONLY JSONL (one json.dumps object per line) in nondecreasing simulation-time order for Receiver-owned events: (1) when processing begins for a received packet: {'timestamp_ms': float, 'model': 'receiver', 'type': 'processing_started', 'val': {'seq': int, 'duration': 10000}} where duration equals processing_ms; (2) when processing completes and ACK is sent: {'timestamp_ms': float, 'model': 'receiver', 'type': 'ack_sent', 'val': {'bit': 0|1}}."
+        },
+        {
+          "target": "stderr",
+          "content": "WRITE (optional). Any debug/progress/warnings must go to sys.stderr, never stdout JSONL."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "processing_ms",
+          "type": "float",
+          "structure": "From parent.receiver_processing_ms. Value: 10000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "Download data packet from Server via SubnetB1. Format: {'seq': int, 'bit': int} where bit is 0 or 1.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "On arrival, begin processing and schedule ACK after processing_ms."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "ACK back to Server via SubnetB2. Format: {'bit': int} where bit is 0 or 1.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit after internal processing delay completes for the current packet."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "single_inflight_timed_service"
+    }
+  },
+  {
+    "class_name": "SubnetA1",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetA1.py",
+    "logic_path": "Offline_File_Transfer.SubnetA1",
+    "specification": {
+      "function": "SubnetA1 is a reliable, lossless, FIFO point-to-point link model with a fixed one-way propagation delay of delay_ms (simulation milliseconds). It transports upload data packets from its input port data_in to its output port data_out without modifying payload fields.\n\nSimulation time basis:\n- The DEVS time unit for this model is milliseconds (ms) of simulation time.\n- delay_ms is interpreted in the same ms unit.\n\nState to retain:\n- An unbounded FIFO queue of pending packets awaiting delivery. Each queue entry stores at least the packet payload {'seq': int, 'bit': int}.\n- A single scheduled “next-delivery” deadline for the head-of-line packet (or equivalently, the remaining time until the next delivery). When the queue is non-empty, exactly one internal delivery event is scheduled for the head item.\n\nStartup behavior:\n- On initialization, the queue is empty and the model is passive (no internal event scheduled, no output produced).\n\nInput handling (external transitions):\n- Upon receiving one or more packets on data_in at some simulation time t:\n  - For each received packet, append it to the tail of the FIFO queue in the order the simulator presents them for that same time instant.\n  - The model must not drop, duplicate, reorder, or alter packets.\n  - If the queue was empty immediately before enqueuing the first of these arrivals, the model schedules a delivery of the (new) head-of-line packet at absolute time t + delay_ms.\n  - If the queue was already non-empty, the currently scheduled head-of-line delivery time is not changed by additional arrivals (they wait their turn behind existing queued items).\n\nOutput behavior (internal transitions):\n- When the scheduled head-of-line delivery time is reached:\n  - Emit exactly one packet on data_out: the packet currently at the head of the FIFO queue.\n  - The emitted payload is identical to the enqueued payload (same seq and bit).\n  - After emitting, remove that packet from the queue.\n  - If the queue is still non-empty, schedule the next internal delivery event for the new head-of-line packet at (current_time + delay_ms).\n  - If the queue becomes empty, become passive (no further internal events scheduled).\n\nFIFO and timing guarantees:\n- Packets are delivered in the same order they were enqueued.\n- Each packet experiences exactly delay_ms of link delay measured from the simulation time it becomes head-of-line (i.e., from when it is scheduled for delivery). With the single-server head-of-line scheduling described above, this yields a constant inter-departure spacing of delay_ms for backlogged traffic, and an arrival-to-delivery delay of delay_ms when the link is idle.\n\nEdge cases:\n- delay_ms == 0: the model delivers queued packets with zero delay, still preserving FIFO order; if multiple packets arrive at the same simulation time while idle, it will deliver one immediately and then continue delivering remaining queued packets via successive zero-delay internal events (still one per internal event).\n- Bursty simultaneous arrivals: all are enqueued; only one delivery occurs per internal event.\n- No external I/O: the model produces no stdout/stderr records and performs no file or stdin operations.\n\nTermination:\n- The model has no special termination action; it remains passive when its queue is empty and continues operating until the overall simulation ends.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "delay_ms",
+          "type": "float",
+          "structure": "From parent.link_delay_ms. Value: 3000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "Upload data packet from Sender. Format: {'seq': int, 'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Enqueue on arrival; forward after delay_ms preserving FIFO order."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "Upload data packet to Server boundary. Format: {'seq': int, 'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit each enqueued packet after delay_ms, FIFO."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "fifo_buffered_timed_service"
+    }
+  },
+  {
+    "class_name": "SubnetA2",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetA2.py",
+    "logic_path": "Offline_File_Transfer.SubnetA2",
+    "specification": {
+      "function": "SubnetA2 is a reliable, lossless, FIFO-preserving one-way link that transports ACK messages from the Server boundary back to the Sender with a fixed propagation delay of delay_ms (simulation milliseconds).\n\nSimulation time base:\n- All timing is in simulation milliseconds.\n- The model never uses wall-clock time.\n\nState (must be retained across events):\n- A FIFO queue of pending ACK payloads, each stored with its scheduled release time: release_time_ms = arrival_time_ms + delay_ms.\n- The next release time (or equivalently, the head-of-line release_time_ms) used to determine the time advance.\n\nStartup behavior:\n- Initially the queue is empty.\n- The model is passive (no internal events scheduled) until at least one ACK arrives on ack_in.\n\nInput handling (ack_in):\n- On any external input event, for each received message on ack_in (format: {'bit': int} where bit is 0 or 1):\n  - Validate minimally: if the payload is not a dict or lacks 'bit' or bit is not 0/1, the message is ignored (optionally log to stderr in the runner/framework; SubnetA2 itself has no external_io).\n  - Enqueue the ACK in arrival order.\n  - Associate it with release_time_ms = current_sim_time_ms + delay_ms.\n- If multiple ACKs arrive at the same simulation time, their relative order in the queue is the order presented by the simulator’s input bag/iteration; SubnetA2 preserves that order.\n\nOutput behavior (ack_out):\n- When the earliest scheduled release_time_ms is reached, SubnetA2 outputs exactly one ACK (the head of the FIFO) on ack_out, with payload identical to the enqueued dict (at minimum {'bit': 0|1}).\n- If multiple queued ACKs have the same release_time_ms, SubnetA2 emits them one per internal event at the same simulation time using zero additional delay between them (i.e., repeated internal firings with time advance 0) while preserving FIFO order.\n\nTiming / internal event scheduling:\n- If the queue is empty, time advance is infinity (no internal event).\n- Otherwise, time advance is max(0, head.release_time_ms - current_sim_time_ms).\n- External arrivals do not change the release_time_ms of already queued ACKs.\n- If an external arrival occurs at a time when an internal event is also imminent (confluent case), the model must ensure FIFO-by-release-time semantics:\n  - Any ACK whose release_time_ms equals the current time is eligible to be emitted at this time.\n  - ACKs arriving at the same current time are enqueued with release_time_ms = current_time + delay_ms, so they will not be emitted in the same time instant unless delay_ms == 0.\n\nEdge cases:\n- delay_ms == 0: ACKs are forwarded at the same simulation time they are received, still FIFO; if multiple arrive together they are emitted in the preserved order via zero-time internal firings.\n- Large bursts: queue is unbounded; all ACKs are eventually delivered in FIFO order.\n\nTermination:\n- No special termination action. When the simulation ends, any undelivered queued ACKs are simply not emitted beyond the simulation horizon.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "delay_ms",
+          "type": "float",
+          "structure": "From parent.link_delay_ms. Value: 3000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "ACK from Server boundary. Format: {'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Enqueue on arrival; forward after delay_ms preserving FIFO order."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "ACK to Sender. Format: {'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit each enqueued ACK after delay_ms, FIFO."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_delayed_channel"
+    }
+  },
+  {
+    "class_name": "SubnetB1",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetB1.py",
+    "logic_path": "Offline_File_Transfer.SubnetB1",
+    "specification": {
+      "function": "SubnetB1 is a reliable, lossless, FIFO point-to-point link model with a fixed one-way propagation delay.\n\nResponsibility\n- Accept download data packets from the Server boundary on input port data_in.\n- Preserve strict FIFO delivery order across all accepted packets.\n- Deliver each accepted packet unchanged on output port data_out exactly delay_ms of simulation time after it was accepted, subject to FIFO serialization (i.e., packets are delivered in the same order they were accepted).\n\nSimulation time and units\n- The model’s time base is milliseconds of simulation time.\n- delay_ms is interpreted in the same milliseconds unit and is constant for the lifetime of the model instance.\n\nState to remember\n- An unbounded FIFO queue of pending packets (each packet is a dict {'seq': int, 'bit': int}).\n- For the packet at the head of the queue (if any), the scheduled delivery time (absolute simulation timestamp) or equivalently the remaining time until delivery.\n\nStartup behavior\n- At time 0, the queue is empty.\n- The model is passive (no scheduled internal event) until at least one packet arrives on data_in.\n- No startup message is emitted.\n\nInput handling (external events)\n- On any arrival(s) on data_in at simulation time t, enqueue each received packet in arrival order.\n- Packets are treated as opaque payloads except for schema validation expectations; the model does not modify fields and does not interpret seq/bit.\n- If the queue was empty immediately before processing the arrival(s), start the delivery timer for the head-of-line packet so that its delivery occurs at absolute time t + delay_ms.\n- If the queue was non-empty, do not change the already-established delivery time for the current head-of-line packet; newly arrived packets wait behind it.\n\nOutput behavior (deliveries)\n- When the delivery timer for the head-of-line packet expires at simulation time T, emit exactly one message on data_out equal to that head packet (unchanged).\n- After emitting, remove that packet from the queue.\n- If the queue is still non-empty, immediately schedule the next head-of-line packet for delivery at absolute time T + delay_ms.\n- If the queue becomes empty, become passive again (no further internal events scheduled).\n\nOrdering and simultaneity edge cases\n- FIFO guarantee: if packet A is accepted before packet B (strictly earlier time, or same time but earlier in the input batch), then A is emitted before B.\n- If a new packet arrives at the exact same simulation time that a delivery is due, the model must still preserve FIFO with respect to prior enqueued packets: the due head-of-line delivery occurs for the packet that was already at the head; any newly arrived packets are enqueued behind existing queued packets and cannot be delivered before them.\n- delay_ms may be 0.0: in that case, the model delivers in FIFO order at the same simulation time as acceptance, using zero-time internal events while still ensuring that earlier enqueued packets are emitted before later ones.\n\nTermination\n- The model has no special termination action. Any packets remaining queued at the end of the overall simulation horizon are simply not delivered after the simulation stops.\n\nObservability\n- SubnetB1 produces no stdout/stderr records and has no external I/O; its only observable behavior is the timing and ordering of messages emitted on data_out.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "delay_ms",
+          "type": "float",
+          "structure": "From parent.link_delay_ms. Value: 3000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "Download data packet from Server boundary. Format: {'seq': int, 'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Enqueue on arrival; forward after delay_ms preserving FIFO order."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "Download data packet to Receiver. Format: {'seq': int, 'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit each enqueued packet after delay_ms, FIFO."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "fifo_buffered_timed_service"
+    }
+  },
+  {
+    "class_name": "SubnetB2",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/SubnetB2.py",
+    "logic_path": "Offline_File_Transfer.SubnetB2",
+    "specification": {
+      "function": "SubnetB2 is a reliable, lossless, FIFO one-way link that transports Receiver ACK messages to the Server boundary with a fixed propagation delay.\n\nSimulation time basis:\n- All timing is in milliseconds of simulation time.\n- The link delay is the fixed parameter delay_ms provided at construction.\n\nResponsibilities and observable behavior:\n- Accept ACK messages on input port ack_in. Each ACK must be a dict of the form {'bit': int} where bit is 0 or 1.\n- Preserve arrival order (FIFO) across all ACKs received, regardless of their bit values.\n- Forward each accepted ACK unchanged on output port ack_out exactly delay_ms after its acceptance time.\n- The link performs no transformation, filtering, deduplication, or ABP logic; it is purely a delayed FIFO transport.\n\nStartup behavior:\n- At time 0, the model has an empty internal FIFO queue and no scheduled output.\n- It emits no startup message on ack_out.\n\nState to remember:\n- An unbounded FIFO queue of pending ACK payloads.\n- For correct timing, the model must also remember the scheduled delivery time for the ACK at the head of the queue (or equivalently, the acceptance timestamp of the head element), so it can trigger output at the proper simulation time.\n\nInput handling (external transitions):\n- On any arrival(s) on ack_in at simulation time t, enqueue each received ACK payload in the order presented by the simulator for that same timestamp.\n- If the queue was previously empty (i.e., no output was scheduled), start the delivery timer for the newly enqueued head element so that the next output occurs at time t + delay_ms.\n- If the queue was not empty, do not change the already-scheduled delivery time of the current head element; newly arrived ACKs wait behind it.\n\nOutput timing and emission (internal transitions):\n- When the delivery timer expires at time T, emit exactly one ACK on ack_out: the payload at the head of the FIFO, unchanged.\n- After emitting, remove that ACK from the queue.\n- If the queue remains non-empty, schedule the next internal delivery event for the new head element at time T + delay_ms (i.e., each ACK experiences delay_ms from the moment it becomes head-of-line and is scheduled; equivalently, each ACK is delivered delay_ms after its own acceptance time in a pure FIFO with fixed delay).\n- If the queue becomes empty, become passive with no next internal event scheduled.\n\nConfluence / simultaneous input at delivery time:\n- If an ack_in arrival occurs at the exact same simulation time as a scheduled delivery event, the model must behave as a FIFO link that does not reorder messages across that timestamp:\n  - It must first deliver the ACK whose delivery time has matured (the current head) and then treat the new arrival(s) as enqueued behind any remaining queued items.\n  - Net effect: the matured ACK is not delayed further by simultaneous arrivals.\n\nEdge cases and validity:\n- delay_ms is expected to be non-negative. If delay_ms == 0, each accepted ACK is forwarded at the same simulation time while still preserving FIFO order (i.e., one per internal event at zero time advance, or an equivalent mechanism that preserves ordering).\n- If an ACK dict is missing 'bit' or bit is not 0/1, the model should still forward the dict unchanged (as a transparent link) rather than correcting it; higher-level ABP entities define semantic validity.\n\nTermination:\n- The model has no special termination action. Any queued ACKs that have not yet reached their delivery time by the global simulation horizon simply remain undelivered when the simulator stops.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "delay_ms",
+          "type": "float",
+          "structure": "From parent.link_delay_ms. Value: 3000.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "ACK from Receiver. Format: {'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Enqueue on arrival; forward after delay_ms preserving FIFO order."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "ACK to Server boundary. Format: {'bit': int} (0/1).",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emit each enqueued ACK after delay_ms, FIFO."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "fifo_buffered_timed_service"
+    }
+  },
+  {
+    "class_name": "Offline_File_Transfer",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer.py",
+    "logic_path": "Offline_File_Transfer",
+    "specification": {
+      "function": "Top-level coupled DEVS model that wires together a Dropbox-like offline synchronization scenario using two independent Alternating Bit Protocol (ABP) loops: upload Sender -> SubnetA1 -> Server and download Server -> SubnetB1 -> Receiver, with return ACK paths via SubnetA2 and SubnetB2. It routes scheduled stdin-derived control/request commands and all network packets/ACKs among children; all timing (preparation, processing, timeouts, link delays) occurs inside the respective atomic children or inside the coupled Server subtree. The root performs no active behavior beyond static coupling.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name (framework-reserved)."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None (framework-reserved)."
+        },
+        {
+          "name": "link_delay_ms",
+          "type": "float",
+          "structure": "Scenario constant: fixed one-way delay for each reliable FIFO subnet link in milliseconds. Value: 3000.0."
+        },
+        {
+          "name": "sender_preparation_ms",
+          "type": "float",
+          "structure": "Scenario constant: Sender preparation delay before sending when it starts/continues work, in milliseconds. Value: 10000.0."
+        },
+        {
+          "name": "sender_timeout_ms",
+          "type": "float",
+          "structure": "Scenario constant: Sender ACK timeout before retransmission, in milliseconds. Value: 20000.0."
+        },
+        {
+          "name": "server_receiver_processing_ms",
+          "type": "float",
+          "structure": "Scenario constant: ServerReceiver processing delay per received upload packet, in milliseconds. Value: 3000.0."
+        },
+        {
+          "name": "receiver_processing_ms",
+          "type": "float",
+          "structure": "Scenario constant: Receiver processing delay per received download packet, in milliseconds. Value: 10000.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

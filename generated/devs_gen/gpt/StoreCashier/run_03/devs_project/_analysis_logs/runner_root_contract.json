@@ -1,0 +1,62 @@
+{
+  "StoreCashier": {
+    "class_name": "StoreCashier",
+    "file_path": "store_cashier_model/devs_project/StoreCashier.py",
+    "logic_path": "StoreCashier",
+    "specification": {
+      "function": "Top-level coupled DEVS model for the two-employee store cashier scenario: instantiates one ClientGenerator, one FIFO Queue, and two Employee instances (Employee_1, Employee_2), and routes DEVS messages so that generated clients are enqueued, available employees are paired immediately with the oldest waiting client, and employees complete service over deterministic simulation time while required JSONL events are written by the atomic models that own each state change.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "client_mean",
+          "type": "float",
+          "structure": "Client inter-arrival mean in seconds. Source: CLI --client_mean. Default 10.0."
+        },
+        {
+          "name": "client_stddev",
+          "type": "float",
+          "structure": "Client inter-arrival stddev in seconds. Source: CLI --client_stddev. Default 5.0."
+        },
+        {
+          "name": "employee_1_mean",
+          "type": "float",
+          "structure": "Employee 1 service-time mean in seconds. Source: CLI --employee_1_mean. Default 20.0."
+        },
+        {
+          "name": "employee_1_stddev",
+          "type": "float",
+          "structure": "Employee 1 service-time stddev in seconds. Source: CLI --employee_1_stddev. Default 0.0."
+        },
+        {
+          "name": "employee_2_mean",
+          "type": "float",
+          "structure": "Employee 2 service-time mean in seconds. Source: CLI --employee_2_mean. Default 30.0."
+        },
+        {
+          "name": "employee_2_stddev",
+          "type": "float",
+          "structure": "Employee 2 service-time stddev in seconds. Source: CLI --employee_2_stddev. Default 4.0."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Optional RNG seed for reproducibility. Source: CLI --seed if provided; if omitted, models may use an unseeded RNG. Not required by spec."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "Barbershop_D1": {
+    "class_name": "Barbershop_D1",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1.py",
+    "logic_path": "Barbershop_D1",
+    "specification": {
+      "function": "Top-level barbershop coupled DEVS model that composes the schedule-driven customer arrival source with the reception, hair inspection, and hair cutting atomic workflows; it only instantiates children and routes DEVS messages among them to realize the end-to-end customer flow and completion feedback loop.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "reception_capacity",
+          "type": "int",
+          "structure": "Scenario constant. Maximum number of customers allowed in the reception waiting area queue. Fixed value: 8."
+        },
+        {
+          "name": "reception_checkin_time_s",
+          "type": "float",
+          "structure": "Scenario constant. Reception check-in processing time per customer in seconds. Fixed value: 5.0."
+        },
+        {
+          "name": "checkhair_consult_time_s",
+          "type": "float",
+          "structure": "Scenario constant. Hair inspection/consultation time per customer in seconds. Fixed value: 7.0."
+        },
+        {
+          "name": "cuthair_cut_time_s",
+          "type": "float",
+          "structure": "Scenario constant. Hair cutting time per customer in seconds. Fixed value: 20.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

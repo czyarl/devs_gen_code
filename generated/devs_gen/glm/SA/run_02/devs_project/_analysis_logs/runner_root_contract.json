@@ -1,0 +1,67 @@
+{
+  "StrategicAirlift_D0": {
+    "class_name": "StrategicAirlift_D0",
+    "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0.py",
+    "logic_path": "StrategicAirlift_D0",
+    "specification": {
+      "function": "Orchestrate the airfreight logistics simulation by coupling the cargo source, queue, fleet coordinator, aircraft fleet, and destination. The root model holds no active state; it initializes children with shared scenario constants and routes inter-model messages for pallet generation, queuing, assignment, transport cycles, and delivery recording.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "structure": "Total simulation time limit (passed to Facility for generation loop)."
+        },
+        {
+          "name": "num_aircraft",
+          "type": "int",
+          "structure": "Number of Aircraft instances to create."
+        },
+        {
+          "name": "pallet_interval",
+          "type": "float",
+          "structure": "Time interval between pallet generations."
+        },
+        {
+          "name": "pallet_expiration_time",
+          "type": "float",
+          "structure": "Time window for pallet expiration relative to generation."
+        },
+        {
+          "name": "flight_time",
+          "type": "float",
+          "structure": "Flight duration for aircraft transport."
+        },
+        {
+          "name": "unload_time",
+          "type": "float",
+          "structure": "Time required for unloading cargo at destination."
+        },
+        {
+          "name": "return_time",
+          "type": "float",
+          "structure": "Return flight duration."
+        },
+        {
+          "name": "maintenance_time",
+          "type": "float",
+          "structure": "Duration of maintenance phase for aircraft."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

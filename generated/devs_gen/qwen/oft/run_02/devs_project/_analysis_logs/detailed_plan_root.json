@@ -1,0 +1,574 @@
+{
+  "detailed": {
+    "class_name": "Offline_File_Transfer",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Orchestrates the file transfer simulation with all components and their interconnections.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Simulation duration in milliseconds (simulation time)"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect InputHandler.control_out to Sender.control.",
+      "Connect InputHandler.download_valve_out to Server.download_valve.",
+      "Connect Sender.data_out to SubnetA1.data_in.",
+      "Connect SubnetA1.data_out to Server.data_in.",
+      "Connect Server.ack_out to SubnetA2.ack_in.",
+      "Connect SubnetA2.ack_out to Sender.ack.",
+      "Connect Server.data_out to SubnetB1.data_in.",
+      "Connect SubnetB1.data_out to Receiver.data_in.",
+      "Connect Receiver.ack_out to SubnetB2.ack_in.",
+      "Connect SubnetB2.ack_out to Server.ack_in."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "InputHandler",
+      "model_type": "atomic",
+      "function": "Reads input from stdin and parses commands to emit control and request events to the Sender and Server respectively.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Reads stdin line-by-line. Each line is of format 'HH:MM:SS type value' or 'HH:MM:SS:mmm type value'. type can be 'control' or 'request'."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "control_out",
+          "type": "dict",
+          "structure": "Format: {'added': int, 'total_remaining': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emits control command to Sender."
+          }
+        },
+        {
+          "name": "download_valve_out",
+          "type": "dict",
+          "structure": "Format: {'allowed': bool}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emits download valve change to Server."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R002",
+        "R033",
+        "R046",
+        "R047",
+        "R051",
+        "R052",
+        "R053"
+      ]
+    },
+    {
+      "class_name": "Sender",
+      "model_type": "atomic",
+      "function": "Handles upload logic including packet preparation, ABP transmission, and timeout handling.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes JSONL records to stdout for each event: control_cmd, preparation_started, packet_sent, ack_received, timeout."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "preparation_delay",
+          "type": "float",
+          "structure": "Fixed 10s delay before sending packets"
+        },
+        {
+          "name": "timeout_duration",
+          "type": "float",
+          "structure": "Fixed 20s timeout for ACK"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "control",
+          "type": "dict",
+          "structure": "Format: {'added': int, 'total_remaining': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives control commands from InputHandler."
+          }
+        },
+        {
+          "name": "ack",
+          "type": "dict",
+          "structure": "Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives ACKs from A2 (SubnetA2)."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "Format: {'seq': int, 'bit': int, 'is_retry': bool}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends packet to A1 (SubnetA1)."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R009",
+        "R011",
+        "R012",
+        "R014",
+        "R016",
+        "R017",
+        "R020",
+        "R021",
+        "R022",
+        "R023",
+        "R024",
+        "R025",
+        "R026",
+        "R027",
+        "R029",
+        "R033",
+        "R034",
+        "R035",
+        "R036",
+        "R037",
+        "R038",
+        "R044",
+        "R046",
+        "R048",
+        "R056",
+        "R057",
+        "R058",
+        "R059",
+        "R060",
+        "R061",
+        "R063",
+        "R064",
+        "R065"
+      ]
+    },
+    {
+      "class_name": "Server",
+      "model_type": "coupled",
+      "function": "Acts as a coupled entity containing ServerReceiver and ServerSender. Routes messages internally based on their type.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives uploaded packets from A1 (SubnetA1)."
+          }
+        },
+        {
+          "name": "download_valve",
+          "type": "dict",
+          "structure": "Format: {'allowed': bool}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives download valve changes from InputHandler."
+          }
+        },
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives ACKs from B2 (SubnetB2)."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends ACK to A2 (SubnetA2)."
+          }
+        },
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends packet to B1 (SubnetB1)."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R009",
+        "R010",
+        "R011",
+        "R012",
+        "R013",
+        "R014",
+        "R027",
+        "R028",
+        "R029",
+        "R030",
+        "R031",
+        "R032",
+        "R033",
+        "R034",
+        "R035",
+        "R036",
+        "R037",
+        "R038",
+        "R039",
+        "R040",
+        "R042",
+        "R044",
+        "R045",
+        "R047",
+        "R048",
+        "R057",
+        "R062",
+        "R063",
+        "R064",
+        "R065"
+      ]
+    },
+    {
+      "class_name": "Receiver",
+      "model_type": "atomic",
+      "function": "Handles download logic including packet processing and ACK generation.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes JSONL records to stdout for each event: processing_started, ack_sent."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "processing_delay",
+          "type": "float",
+          "structure": "Fixed 10s delay for processing"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives data packets from B1 (SubnetB1)."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends ACK to B2 (SubnetB2)."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R010",
+        "R011",
+        "R012",
+        "R014",
+        "R027",
+        "R028",
+        "R033",
+        "R035",
+        "R036",
+        "R037",
+        "R038",
+        "R040",
+        "R041",
+        "R042",
+        "R045",
+        "R047",
+        "R049",
+        "R062",
+        "R063",
+        "R065",
+        "R066",
+        "R067"
+      ]
+    },
+    {
+      "class_name": "SubnetA1",
+      "model_type": "atomic",
+      "function": "Provides reliable FIFO communication with 3s delay from Sender to Server.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "delay",
+          "type": "float",
+          "structure": "Fixed 3s delay"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "Format: {'seq': int, 'bit': int, 'is_retry': bool}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives data packets from Sender."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "Format: {'seq': int, 'bit': int, 'is_retry': bool}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Forwards data packets to Server after 3s delay."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R043",
+        "R044",
+        "R046",
+        "R047"
+      ]
+    },
+    {
+      "class_name": "SubnetA2",
+      "model_type": "atomic",
+      "function": "Provides reliable FIFO communication with 3s delay from Server to Sender.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "delay",
+          "type": "float",
+          "structure": "Fixed 3s delay"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives ACKs from Server."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Forwards ACKs to Sender after 3s delay."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R043",
+        "R044",
+        "R046",
+        "R048"
+      ]
+    },
+    {
+      "class_name": "SubnetB1",
+      "model_type": "atomic",
+      "function": "Provides reliable FIFO communication with 3s delay from Server to Receiver.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "delay",
+          "type": "float",
+          "structure": "Fixed 3s delay"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives data packets from Server."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Forwards data packets to Receiver after 3s delay."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R043",
+        "R045",
+        "R048",
+        "R049"
+      ]
+    },
+    {
+      "class_name": "SubnetB2",
+      "model_type": "atomic",
+      "function": "Provides reliable FIFO communication with 3s delay from Receiver to Server.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "delay",
+          "type": "float",
+          "structure": "Fixed 3s delay"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives ACKs from Receiver."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Forwards ACKs to Server after 3s delay."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R043",
+        "R045",
+        "R047",
+        "R049"
+      ]
+    }
+  ]
+}

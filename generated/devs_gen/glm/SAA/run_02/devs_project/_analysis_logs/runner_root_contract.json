@@ -1,0 +1,57 @@
+{
+  "SAA_System": {
+    "class_name": "SAA_System",
+    "file_path": "saa_model/devs_project/SAA_System.py",
+    "logic_path": "SAA_System",
+    "specification": {
+      "function": "Route input requests through the processing pipeline and route observable facts to the final report collector.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "input_path",
+          "type": "str",
+          "structure": "Request file supplied by the runner via --input_file"
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Identifier copied into the final report via --test_name"
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Explicit scenario constant from --alarm_admin_delay"
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Explicit scenario constant from --authentication_delay"
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Explicit scenario constant from --display_delay"
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Explicit scenario constant from --max_simulation_time"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

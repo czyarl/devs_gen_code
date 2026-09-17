@@ -1,0 +1,82 @@
+{
+  "OTrain": {
+    "class_name": "OTrain",
+    "file_path": "otrain_model/devs_project/OTrain.py",
+    "logic_path": "OTrain",
+    "specification": {
+      "function": "Top-level coupled DEVS model that assembles the single Train, five PassengerGenerator instances (one per station), and five StationQueue instances (one per station). It wires passenger creation into per-station FIFO queues and wires train-arrival notifications into the station queues so they can schedule serial boarding onto the train. All required JSONL events are produced by the responsible atomic models in nondecreasing simulation-time order; the root performs no active behavior and does not do OS I/O.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "station_ids",
+          "type": "list",
+          "structure": "Fixed station ID list. Format: [1, 2, 3, 4, 5]. Source: scenario constant."
+        },
+        {
+          "name": "station_names",
+          "type": "dict",
+          "structure": "Fixed station name map. Format: {1:'Bayview', 2:'Carling', 3:'Carleton', 4:'Confed', 5:'Greenboro'}. Source: scenario constant."
+        },
+        {
+          "name": "travel_time_s",
+          "type": "int",
+          "structure": "Inter-station travel time in seconds. Fixed constant 225. Source: scenario constant."
+        },
+        {
+          "name": "route_sequence",
+          "type": "list",
+          "structure": "Repeating route as list of stops with station and direction. Format: [{'station_id': int, 'direction': int}, ...]. Fixed constant: [{'station_id':1,'direction':0},{'station_id':2,'direction':0},{'station_id':3,'direction':0},{'station_id':4,'direction':0},{'station_id':5,'direction':1},{'station_id':4,'direction':1},{'station_id':3,'direction':1},{'station_id':2,'direction':1},{'station_id':1,'direction':0}]. Source: scenario constant."
+        },
+        {
+          "name": "initial_train_arrival_time_s",
+          "type": "float",
+          "structure": "Initial train arrival time at first stop in seconds. Fixed constant 0.0. Source: scenario constant."
+        },
+        {
+          "name": "service_dt_s",
+          "type": "float",
+          "structure": "Serial service time step in seconds for both boarding and alighting. Fixed constant 0.025. Source: scenario constant."
+        },
+        {
+          "name": "init_passenger_time_s",
+          "type": "float",
+          "structure": "Time to generate initialization passenger at every station in seconds. Fixed constant 0.5. Source: scenario constant."
+        },
+        {
+          "name": "gen_mean_min",
+          "type": "float",
+          "structure": "Passenger inter-arrival Normal mean in minutes. Fixed constant 5.0. Source: scenario constant."
+        },
+        {
+          "name": "gen_std_min",
+          "type": "float",
+          "structure": "Passenger inter-arrival Normal stddev in minutes. Fixed constant 5.0. Source: scenario constant."
+        },
+        {
+          "name": "gen_clamp_min_min",
+          "type": "int",
+          "structure": "Lower clamp bound for inter-arrival in minutes. Fixed constant 1. Source: scenario constant."
+        },
+        {
+          "name": "gen_clamp_max_min",
+          "type": "int",
+          "structure": "Upper clamp bound for inter-arrival in minutes. Fixed constant 9. Source: scenario constant."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

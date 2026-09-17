@@ -1,0 +1,451 @@
+{
+  "sources": [
+    {
+      "id": "S01",
+      "title": "General",
+      "text": "general:\n### General Implementation Requirements\n1. Language & Environment:\n- Target Language: Python 3.10+\n- Standard Libraries: `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `simpy`, `xdevs`.\n\n2. Input Interface (Arguments & Stdin):\n- **CLI Arguments:** You MUST use the `argparse` library to handle configuration parameters.\n- **Data Stream:** If dynamic input is required, read from `sys.stdin` line-by-line.\n\n3. Output Interface:\n- Stream 1: KPI Data (sys.stdout)\n    - You MUST print ONLY the required event records to Standard Output.\n    - Format: JSONL. Each line is a valid, independent JSON object representing a key event.\n    - Emit records in nondecreasing absolute simulation-time order.\n    - Schema: Each JSON object MUST follow this structure:\n    ```\n    {\n        \"time\": <float>,        # Absolute simulation time (milliseconds)\n        \"entity\": <str>,        # Entity name: \"system\", \"sender\", \"receiver\", \"subnet\"\n        \"event\": <str>,         # Event name (see Event Types below)\n        \"payload\": <dict>       # Event-specific data\n    }\n    ```\n    - Example: `print(json.dumps({\"time\": 10.5, \"entity\": \"sender\", \"event\": \"packet_sent\", \"payload\": {\"seq_num\": 1, \"bit\": 0, \"is_retry\": false}}))`, or use your customized logger. \n- Stream 2: Any other data (sys.stderr)\n    - Print any other information to Standard Error. \n\n4. Time Format & Units:\n- Absolute Time: All time values in the output JSONL MUST be floats. The `\"time\"` field represents the absolute simulation time starting from `0.0`. \n- Precision: Keep at least 2 decimal places."
+    },
+    {
+      "id": "S02",
+      "title": "Scenario",
+      "text": "scenario:\n### Scenario: Reliable Data Transfer with Deterministic Noise Interference\n1. System Objective: Design a communication system consisting of a Sender, a Receiver, and two uni-directional transmission channels (Subnets). The goal is to transmit a sequence of packets reliably using an Alternating Bit Protocol (ABP) despite deterministic packet loss in the channels.\n\n2. Entity Behaviors:\nThe Sender:\n    - The total number of packets is configured before simulation by --total_packets. No runtime start message or stdin input is used; the Sender starts the first preparation delay autonomously at time 0.0.\n    - Before every original transmission and every retransmission, the Sender must undergo a preparation delay (default 10ms, configurable via --sender_delay).\n    - Sends packets sequentially through Subnet1. Each packet contains a sequence number (1, 2, ...) and a control bit (alternating between 0 and 1). The first bit is 0.\n    - After sending a packet, it starts a timer (default 20ms, configurable via --timeout).\n    - Stop-and-Wait Logic: It must not send the next packet until it receives a correct Acknowledgment (ACK) for the current one.\n    - Retransmission: If the timer expires before a valid ACK is received, the Sender retransmits the same packet and restarts the timer.\n    - Validation: An ACK is valid only if its bit matches the control bit of the current packet.\n    - Late ACK handling: The same packet remains current while a timeout-triggered retransmission is being prepared. A matching ACK received during that preparation is still valid, cancels the pending retransmission, and advances the Sender. If timeout expiry and a matching ACK occur at the same simulation time, process the timeout transition first and then the ACK; the ACK still cancels the newly pending retransmission before it is emitted.\n    - After sending the specified total number of packets, the Sender stops automatically.\n\nThe Receiver:\n    - Upon receiving a packet, it undergoes a processing delay (default 10ms, configurable via --receiver_delay) before processing.\n    - The Receiver must maintain one waiting buffer slot in addition to\n      the packet currently being processed. During a busy period, the\n      first newly received packet occupies that slot; further arrivals\n      are dropped until the slot is released. The buffered packet starts\n      processing immediately after the current packet finishes.\n    - After the processing delay, it extracts the control bit and immediately sends back an ACK packet containing that same bit through Subnet2.\n\nThe Subnets (Channels):\n    - There are two independent channels: Subnet1 (Sender -> Receiver) and Subnet2 (Receiver -> Sender).\n    - Latency: Every packet takes exactly 3ms (configurable via --channel_delay) to traverse.\n    - Deterministic Noise & Loss Model: Each subnet independently simulates interference using a deterministic formula.\n        - Each Subnet maintains an internal \"noise level\" value x, initialized to exactly the seed value (provided via --seed).\n        - \"Independently\" means the two subnets keep and update separate\n          state variables. Both must still start from the exact same\n          provided seed; do not derive a different seed for either side.\n        - Packet Fate Determination: When a packet arrives at a subnet, calculate a new noise level: x_new = (17 * x_old + 11) mod 100.\n        - If x_new < 10, the interference is too high, and the packet is dropped (vanishes). Otherwise, it is transmitted normally after the channel delay.\n        - After determination, update the noise level for the next packet: x_old = x_new.\n        - Timing: The noise calculation and fate determination happen immediately when the packet arrives at the subnet.\n\n3. Scenario Constraints:\n    - Time Unit Mapping: 1.0 simulation time unit = 1 Millisecond (ms).\n    - System starts at time 0.0 with all components initialized to idle states."
+    },
+    {
+      "id": "S03",
+      "title": "Args Input Output",
+      "text": "args_input_output:\n1. Command Line Arguments:\nThe script must accept the following named arguments:\n* `--total_packets` (int): The total number of packets the Sender intends to send in the autonomous session that starts at simulation time 0.0.\n* `--seed` (int): The initialization seed for the noise generator of both sides (the `x` value in the LCG formula). Default: 42.\n* `--timeout` (int): Sender's timeout duration in ms. Default: 20.\n* `--sender_delay` (int): Sender preparation delay in ms. Default: 10.\n* `--receiver_delay` (int): Receiver processing delay in ms. Default: 10.\n* `--channel_delay` (int): Subnet transmission delay in ms. Default: 3.\n* `--simulate_time` (int): The total simulation time to run in ms. Default: 1000.\n\n2. stdin Format:\n* No stdin input is required for this simulation. The system uses command line arguments for configuration.\n\n3. **Standard Output (stdout)**:\n* Format: JSONL, one independent JSON object per line\n* Each record MUST follow the format: `{\"time\": <float>, \"entity\": <str>, \"event\": <str>, \"payload\": <dict>}`\n* **Event Types and Formats**:\n    Sender Events:\n    - event: `delay_start` (Sender starts preparation delay)\n    - time: Sender's current time\n    - entity: `\"sender\"`\n    - payload: `{\"type\": \"preparation\", \"duration\": <float>}`\n    - Trigger: When Sender starts preparing a packet\n    \n    - event:  `packet_sent` (Packet sent)\n    - time: Sender's current time\n    - entity: `\"sender\"`\n    - payload: `{\"seq_num\": <int>, \"bit\": <0|1>, \"is_retry\": <bool>}`\n    - Trigger: When Sender completes preparation delay and hands packet to subnet\n    \n    - event: `ack_received` (ACK received)\n    - time: Sender's current time\n    - entity: `\"sender\"`\n    - payload: `{\"ack_bit\": <0|1>, \"is_valid\": <bool>}`\n    - Trigger: When Sender receives an ACK\n    \n    Receiver Events:\n    - event: `delay_start` (Receiver starts processing delay)\n    - time: Receiver's current time\n    - entity: `\"receiver\"`\n    - payload: `{\"type\": \"processing\", \"duration\": <float>}`\n    - Trigger: When Receiver starts processing a received packet\n    - This record is emitted at the start of processing, before the\n      `receiver_delay`; it must not be deferred and reported\n      retrospectively when processing completes.\n    \n    - event: `packet_received` (Packet successfully received)\n    - time: Receiver's current time\n    - entity: `\"receiver\"`\n    - payload: `{\"seq_num\": <int>, \"bit\": <0|1>}`\n    - Trigger: When Receiver completes processing delay and successfully receives packet\n    \n    Subnet Events:\n    - event: `packet_get` (Packet fate determined)\n    - time: Subnet's current time\n    - entity: `\"subnet\"`\n    - payload: `{\"behavior\": <\"drop\"|\"pass\">, \"channel\": <\"forward\"|\"backward\">, \"noise_value\": <int>}`\n    - Trigger: When packet arrives at subnet, before transmission delay starts\n    - Note: \"forward\" for Sender->Receiver channel, \"backward\" for Receiver->Sender channel"
+    }
+  ],
+  "items": [
+    {
+      "id": "R001",
+      "detail": "The script must use Python 3.10+ with standard libraries: `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `simpy`, `xdevs`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R002",
+      "detail": "The script must handle configuration parameters via CLI arguments using the `argparse` library.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R003",
+      "detail": "If dynamic input is required, read from `sys.stdin` line-by-line.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R004",
+      "detail": "KPI data must be printed to Standard Output (sys.stdout) in JSONL format, with each line being a valid, independent JSON object representing a key event.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R005",
+      "detail": "Each JSON object in the output must have the schema: {\"time\": <float>, \"entity\": <str>, \"event\": <str>, \"payload\": <dict>}.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R006",
+      "detail": "The \"time\" field in each JSON object must represent absolute simulation time in milliseconds with at least 2 decimal places.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R007",
+      "detail": "Records must be emitted in nondecreasing absolute simulation-time order.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R008",
+      "detail": "Any other information must be printed to Standard Error (sys.stderr).",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R009",
+      "detail": "The system must simulate a communication scenario involving a Sender, a Receiver, and two uni-directional Subnets (Subnet1 and Subnet2).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R010",
+      "detail": "The Sender must start autonomously at time 0.0 with a preparation delay of 10ms by default, configurable via --sender_delay.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R011",
+      "detail": "The Sender must send packets sequentially through Subnet1, each containing a sequence number (1, 2, ...) and a control bit (alternating between 0 and 1), starting with bit 0.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R012",
+      "detail": "After sending a packet, the Sender must start a timer of 20ms by default, configurable via --timeout.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R013",
+      "detail": "The Sender must not send the next packet until it receives a correct Acknowledgment (ACK) for the current one.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R014",
+      "detail": "If the timer expires before a valid ACK is received, the Sender must retransmit the same packet and restart the timer.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R015",
+      "detail": "An ACK is valid only if its bit matches the control bit of the current packet.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R016",
+      "detail": "If a matching ACK is received during a timeout-triggered retransmission preparation, it cancels the pending retransmission and advances the Sender.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R017",
+      "detail": "If timeout expiry and a matching ACK occur at the same simulation time, process the timeout transition first, then the ACK.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R018",
+      "detail": "After sending the specified total number of packets, the Sender must stop automatically.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R019",
+      "detail": "The Receiver must undergo a processing delay of 10ms by default, configurable via --receiver_delay, before processing each received packet.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R020",
+      "detail": "The Receiver must maintain one waiting buffer slot in addition to the packet currently being processed.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R021",
+      "detail": "During a busy period, the first newly received packet occupies the buffer slot; further arrivals are dropped until the slot is released.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R022",
+      "detail": "The buffered packet starts processing immediately after the current packet finishes.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R023",
+      "detail": "After the processing delay, the Receiver must extract the control bit and send back an ACK packet containing that same bit through Subnet2.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R024",
+      "detail": "Subnet1 (Sender -> Receiver) and Subnet2 (Receiver -> Sender) must each have a latency of 3ms by default, configurable via --channel_delay.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R025",
+      "detail": "Each subnet must independently simulate interference using a deterministic formula with an internal noise level x.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R026",
+      "detail": "Each subnet must initialize its noise level x to the seed value provided via --seed.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R027",
+      "detail": "Each subnet must update its noise level using the formula: x_new = (17 * x_old + 11) mod 100.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R028",
+      "detail": "If x_new < 10, the packet is dropped; otherwise, it is transmitted after the channel delay.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R029",
+      "detail": "After determining the packet fate, the subnet must update the noise level for the next packet: x_old = x_new.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R030",
+      "detail": "Noise calculation and fate determination must happen immediately when a packet arrives at the subnet.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R031",
+      "detail": "1.0 simulation time unit = 1 Millisecond (ms).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R032",
+      "detail": "The system must start at time 0.0 with all components initialized to idle states.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R033",
+      "detail": "The script must accept the following named arguments: --total_packets (int), --seed (int), --timeout (int), --sender_delay (int), --receiver_delay (int), --channel_delay (int), --simulate_time (int).",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R034",
+      "detail": "No stdin input is required for this simulation.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R035",
+      "detail": "The script must emit JSONL records to stdout with the following event types and payloads.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R036",
+      "detail": "Sender event: `delay_start` with payload {\"type\": \"preparation\", \"duration\": <float>}.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R037",
+      "detail": "Sender event: `packet_sent` with payload {\"seq_num\": <int>, \"bit\": <0|1>, \"is_retry\": <bool>}.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R038",
+      "detail": "Sender event: `ack_received` with payload {\"ack_bit\": <0|1>, \"is_valid\": <bool>}.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R039",
+      "detail": "Receiver event: `delay_start` with payload {\"type\": \"processing\", \"duration\": <float>}.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R040",
+      "detail": "Receiver event: `packet_received` with payload {\"seq_num\": <int>, \"bit\": <0|1>}.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R041",
+      "detail": "Subnet event: `packet_get` with payload {\"behavior\": <\"drop\"|\"pass\">, \"channel\": <\"forward\"|\"backward\">, \"noise_value\": <int>}.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R042",
+      "detail": "The Sender must emit a `delay_start` event when it starts preparing a packet.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "sender",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"type\": \"preparation\", \"duration\": <float>}",
+          "trigger": "Sender starts preparing a packet"
+        }
+      ]
+    },
+    {
+      "id": "R043",
+      "detail": "The Sender must emit a `packet_sent` event when it completes preparation delay and hands packet to subnet.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "sender",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"seq_num\": <int>, \"bit\": <0|1>, \"is_retry\": <bool>}",
+          "trigger": "Sender completes preparation delay and hands packet to subnet"
+        }
+      ]
+    },
+    {
+      "id": "R044",
+      "detail": "The Sender must emit an `ack_received` event when it receives an ACK.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "sender",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"ack_bit\": <0|1>, \"is_valid\": <bool>}",
+          "trigger": "Sender receives an ACK"
+        }
+      ]
+    },
+    {
+      "id": "R045",
+      "detail": "The Receiver must emit a `delay_start` event when it starts processing a received packet.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "receiver",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"type\": \"processing\", \"duration\": <float>}",
+          "trigger": "Receiver starts processing a received packet"
+        }
+      ]
+    },
+    {
+      "id": "R046",
+      "detail": "The Receiver must emit a `packet_received` event when it completes processing delay and successfully receives a packet.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "receiver",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"seq_num\": <int>, \"bit\": <0|1>}",
+          "trigger": "Receiver completes processing delay and successfully receives packet"
+        }
+      ]
+    },
+    {
+      "id": "R047",
+      "detail": "Each Subnet must emit a `packet_get` event when a packet arrives, before transmission delay starts.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "subnet",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"behavior\": <\"drop\"|\"pass\">, \"channel\": <\"forward\"|\"backward\">, \"noise_value\": <int>}",
+          "trigger": "Packet arrives at subnet, before transmission delay starts"
+        }
+      ]
+    }
+  ]
+}

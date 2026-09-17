@@ -1,0 +1,738 @@
+{
+  "class_name": "OTrain",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "OTrain",
+      "file_path": "otrain_model/devs_project/OTrain.py",
+      "logic_path": "OTrain",
+      "specification": {
+        "function": "Top-level coupled DEVS model that composes the Ottawa O-Train simulation: a single scheduled train moving across 5 fixed stations, per-station stochastic passenger generation, per-station FIFO boarding queues with serial boarding delays, and an onboard alighting queue with serial alighting delays. This coupled wrapper only instantiates children and wires DEVS message flows so that required JSONL events are written by the responsible atomic models in nondecreasing simulation-time order.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "station_ids",
+            "type": "list",
+            "structure": "Fixed station IDs in service order. Format: [1, 2, 3, 4, 5]. Source: explicit scenario constant."
+          },
+          {
+            "name": "station_names",
+            "type": "dict",
+            "structure": "Mapping station_id->station_name. Format: {1:'Bayview', 2:'Carling', 3:'Carleton', 4:'Confed', 5:'Greenboro'}. Source: explicit scenario constant."
+          },
+          {
+            "name": "travel_interval_s",
+            "type": "int",
+            "structure": "Fixed travel time between consecutive stations in seconds. Value: 225. Source: explicit scenario constant."
+          },
+          {
+            "name": "initial_train_station_id",
+            "type": "int",
+            "structure": "Initial train arrival station_id at t=0. Value: 1 (Bayview). Source: explicit scenario constant."
+          },
+          {
+            "name": "initial_train_direction",
+            "type": "int",
+            "structure": "Initial train direction at t=0. Value: 0 (Southbound). Source: explicit scenario constant."
+          },
+          {
+            "name": "route_sequence",
+            "type": "list",
+            "structure": "Repeating route as list of stops with direction. Format: [{'station_id': int, 'direction': int}, ...] with concrete value: [{'station_id':1,'direction':0},{'station_id':2,'direction':0},{'station_id':3,'direction':0},{'station_id':4,'direction':0},{'station_id':5,'direction':1},{'station_id':4,'direction':1},{'station_id':3,'direction':1},{'station_id':2,'direction':1},{'station_id':1,'direction':0}]. Source: explicit scenario constant."
+          },
+          {
+            "name": "init_passenger_time_s",
+            "type": "float",
+            "structure": "Time of initialization passenger creation at each station in seconds. Value: 0.5. Source: explicit scenario constant."
+          },
+          {
+            "name": "gen_mean_min",
+            "type": "float",
+            "structure": "Passenger interarrival normal mean in minutes. Value: 5.0. Source: explicit scenario constant."
+          },
+          {
+            "name": "gen_std_min",
+            "type": "float",
+            "structure": "Passenger interarrival normal std dev in minutes. Value: 5.0. Source: explicit scenario constant."
+          },
+          {
+            "name": "gen_clamp_min_min",
+            "type": "int",
+            "structure": "Lower clamp bound for generated interval in minutes. Value: 1. Source: explicit scenario constant."
+          },
+          {
+            "name": "gen_clamp_max_min",
+            "type": "int",
+            "structure": "Upper clamp bound for generated interval in minutes. Value: 9. Source: explicit scenario constant."
+          },
+          {
+            "name": "board_alight_dt_s",
+            "type": "float",
+            "structure": "Serial service time step for both boarding and alighting in seconds. Value: 0.025. Source: explicit scenario constant."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "Train",
+        "file_path": "otrain_model/devs_project/OTrain_libs/Train.py",
+        "logic_path": "OTrain.Train",
+        "specification": {
+          "function": "Responsibility\n- Autonomously schedule and advance the single train along a fixed, repeating route defined by route_sequence.\n- At each scheduled stop arrival, (1) emit a DEVS arrival notice on both output ports and (2) emit exactly one JSONL `train_arrival` event record to stdout.\n\nSimulation clock and time units\n- The model’s internal notion of time is simulation time in seconds (float).\n- All timestamps placed into DEVS messages and JSONL records are absolute simulation timestamps in seconds, with precision up to milliseconds.\n\nStartup behavior\n- On initialization, the model is ready to emit the first arrival at simulation time t=0.0.\n- The first emitted stop MUST correspond to initial_train_station_id and initial_train_direction (expected: station_id=1, direction=0) and must be consistent with the first element of route_sequence. If they are inconsistent, the model:\n  - Uses route_sequence[0] as the authoritative first stop for scheduling/emission, and\n  - Logs a warning to stderr describing the mismatch.\n\nRoute progression and scheduling\n- Maintain an integer route index i pointing into route_sequence.\n- Maintain next_arrival_time (float) for the next stop.\n- At t=0.0, set i=0 and next_arrival_time=0.0.\n- After each emitted arrival at index i, advance i := (i+1) mod len(route_sequence) and schedule the next arrival at next_arrival_time := previous_arrival_time + travel_interval_s.\n- travel_interval_s is treated as an exact constant interval between consecutive stops; no stochastic variation is applied.\n\nObservable outputs at each stop arrival\nAt each scheduled arrival time T for stop = route_sequence[i] with fields:\n- station_id = stop['station_id'] (must be int in 1..5)\n- direction = stop['direction'] (must be int in {0,1})\n\nThe model performs all of the following, all at the same simulation time T:\n1) DEVS message on `arrival_out`:\n   - Payload format: {'time': T, 'station_id': station_id, 'direction': direction}\n   - Intended to be broadcast by the parent coupled model to all StationQueue instances.\n2) DEVS message on `arrival_to_train_queue_out`:\n   - Payload format: {'time': T, 'station_id': station_id, 'direction': direction}\n   - Intended to be routed by the parent coupled model to TrainQueue.\n3) stdout JSONL event record (exactly one line per stop):\n   - Object schema:\n     {\n       'time': T,\n       'event': 'train_arrival',\n       'entity_type': 'train',\n       'station_id': station_id,\n       'station': station_names[station_id],\n       'payload': {'station': station_id, 'direction': direction}\n     }\n   - Must be emitted using JSON serialization (print(json.dumps(obj))).\n   - Records must be emitted in nondecreasing simulation-time order; since this model emits only at its own scheduled arrival times and schedules strictly increasing times by travel_interval_s, this ordering is preserved.\n\nInput handling\n- This model has no input ports and does not consume DEVS inputs.\n\nState to remember\n- station_names mapping for station_id->station string.\n- route_sequence list of stop dicts.\n- travel_interval_s constant.\n- Current route index i.\n- Next scheduled arrival absolute time.\n- (Optional) last_emitted_time for defensive monotonicity checks; if a computed T < last_emitted_time, do not emit to stdout and instead log an error to stderr (this should not occur under correct configuration).\n\nValidation and edge cases\n- If route_sequence is empty: the model cannot schedule arrivals; it must remain passive (no outputs) and log an error to stderr.\n- If any stop entry lacks required keys ('station_id','direction') or contains out-of-range values (station_id not in 1..5, direction not in {0,1}):\n  - Log an error to stderr identifying the offending stop and index.\n  - Skip emitting outputs for that stop and still advance to the next index at the next scheduled time (i.e., time continues to advance by travel_interval_s).\n- If station_names does not contain a station_id used by route_sequence:\n  - Use a fallback station string 'UNKNOWN' in the stdout record and log a warning to stderr.\n\nTermination\n- The model runs indefinitely (repeating route) and relies on the simulation runner’s horizon to stop the overall simulation. It does not emit any special final record on termination.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Write-only. For every stop arrival, emit exactly one JSONL line via print(json.dumps(obj)). Schema: {'time': float (sim time, ms precision), 'event':'train_arrival', 'entity_type':'train', 'station_id': int 1..5, 'station': str mapped from station_id, 'payload': {'station': int 1..5, 'direction': int (0 southbound, 1 northbound)}}. Records must be emitted in nondecreasing simulation-time order; this model only emits at its own scheduled arrival times."
+            },
+            {
+              "target": "stderr",
+              "content": "Write-only. Optional debug/progress logs (not JSONL events) such as current stop index and next scheduled time; must not write non-event content to stdout."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "station_names",
+              "type": "dict",
+              "structure": "Mapping station_id->station_name. Format: {1:'Bayview',2:'Carling',3:'Carleton',4:'Confed',5:'Greenboro'}. Source: passed from OTrain."
+            },
+            {
+              "name": "travel_interval_s",
+              "type": "int",
+              "structure": "Seconds between consecutive route stops. Value: 225. Source: passed from OTrain."
+            },
+            {
+              "name": "initial_train_station_id",
+              "type": "int",
+              "structure": "Initial station_id at t=0. Value: 1. Source: passed from OTrain."
+            },
+            {
+              "name": "initial_train_direction",
+              "type": "int",
+              "structure": "Initial direction at t=0. Value: 0. Source: passed from OTrain."
+            },
+            {
+              "name": "route_sequence",
+              "type": "list",
+              "structure": "Repeating route sequence. Format: [{'station_id': int, 'direction': int}, ...] with concrete value as specified by OTrain. Source: passed from OTrain."
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "arrival_out",
+              "type": "dict",
+              "structure": "Train arrival notice. Format: {'time': float, 'station_id': int, 'direction': int}. 'time' is the absolute simulation timestamp when the train arrives; station_id in 1..5; direction in {0,1}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Emitted at each scheduled stop arrival. Broadcast to all StationQueue instances; each StationQueue acts only when station_id matches its own station_id."
+              }
+            },
+            {
+              "name": "arrival_to_train_queue_out",
+              "type": "dict",
+              "structure": "Train arrival notice for onboard alighting. Format: {'time': float, 'station_id': int, 'direction': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Emitted at each scheduled stop arrival to TrainQueue to trigger alighting for that station."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "autonomous_periodic_source"
+        }
+      },
+      {
+        "class_name": "PassengerGenerator",
+        "file_path": "otrain_model/devs_project/OTrain_libs/PassengerGenerator.py",
+        "logic_path": "OTrain.PassengerGenerator",
+        "specification": {
+          "function": "Purpose and responsibility:\n- Autonomous passenger source for exactly one origin station (station_id). It generates passengers over simulation time and emits each passenger as a DEVS message on port passenger_out to the corresponding StationQueue instance, and also records the creation as one JSONL `passenger_generated` event to stdout.\n\nSimulation time and units:\n- The model’s internal clock is in seconds (float). All scheduled creation times are absolute simulation timestamps in seconds.\n- Interarrival sampling is performed in minutes, then clamped in minutes, then converted to seconds and rounded to the nearest integer second before being added to the current simulation time.\n\nStartup behavior:\n- On initialization, the model schedules exactly one special “initialization passenger” creation at absolute time init_passenger_time_s (given as 0.5s).\n- The initialization passenger has:\n  - passenger_num = 0\n  - passenger_id = 0\n  - origin = station_id\n  - destination chosen uniformly among the other 4 stations (1..5 excluding origin), same selection rule as normal passengers.\n- After scheduling the initialization passenger, the model also schedules the next (non-initial) passenger creation time by sampling an interarrival interval as described below and adding it to init_passenger_time_s (i.e., the first stochastic passenger occurs after the init passenger, not at t=0).\n\nPassenger generation loop (non-initial passengers):\n- The model maintains a monotonically increasing passenger counter passenger_num starting at 1 for the first non-initial passenger.\n- Each time a non-initial passenger is created at simulation time t:\n  1) Destination selection:\n     - Choose destination uniformly at random from the set {1,2,3,4,5} \\ {origin}.\n  2) Passenger ID encoding:\n     - passenger_id = passenger_num * 100 + origin * 10 + destination.\n  3) Emit outputs (same simulation time t):\n     - Send one DEVS message on passenger_out with payload:\n       {'time': t, 'passenger_id': passenger_id, 'passenger_num': passenger_num, 'origin': origin, 'destination': destination}\n     - Print exactly one JSONL line to stdout with the required schema:\n       {'time': t, 'event':'passenger_generated', 'entity_type':'passenger_generator', 'station_id': origin, 'station': station_names[origin], 'payload': {'passenger_id': passenger_id, 'passenger_num': passenger_num, 'origin': origin, 'destination': destination}}\n  4) Schedule the next passenger creation:\n     - Sample a Normal random variable in minutes: x ~ Normal(gen_mean_min, gen_std_min).\n     - Clamp in minutes: x_clamped = min(max(x, gen_clamp_min_min), gen_clamp_max_min).\n     - Convert to seconds and round to nearest integer second: dt_s = int(round(x_clamped * 60)).\n     - Edge case handling: if dt_s <= 0 (possible only via pathological rounding or misconfiguration), force dt_s = 1 to preserve forward progress and nondecreasing time ordering.\n     - Next creation time = t + dt_s.\n  5) Increment passenger_num by 1.\n\nInitialization passenger emission details:\n- At time t = init_passenger_time_s, emit exactly one passenger with:\n  - passenger_id = 0\n  - passenger_num = 0\n  - origin = station_id\n  - destination uniformly chosen among other stations\n- Outputs at that time mirror the non-initial case:\n  - DEVS message on passenger_out with the same dict format.\n  - One stdout JSONL `passenger_generated` record with the same top-level fields and payload fields.\n\nInput handling:\n- This atomic model has no input ports and therefore never reacts to external DEVS messages. Its behavior is entirely autonomous based on its internal schedule.\n\nOutput timing and ordering constraints:\n- For each passenger creation, the DEVS output and the stdout JSONL record occur at the same simulation timestamp (the creation time).\n- Within this model, records are emitted in nondecreasing simulation-time order because creation times are strictly increasing after applying dt_s >= 1.\n- The model must not print any non-JSONL content to stdout. Optional diagnostic information (e.g., raw sampled interval, clamped value, dt_s) may be written to stderr.\n\nState to remember:\n- station_id and station_names mapping.\n- passenger_num counter (int), starting at 0 for the init passenger and then 1.. for subsequent passengers.\n- The next scheduled creation time (absolute, seconds).\n- No buffering of passengers is needed beyond the single passenger being emitted at an event time.\n\nTermination behavior:\n- The model continues scheduling future passengers indefinitely; it relies on the simulation horizon to stop execution.\n- No special end-of-simulation output is produced by this model.\n\nValidity and edge cases:\n- Destination must always be in 1..5 and not equal to origin; if station_id is outside 1..5 or station_names lacks station_id, this is a configuration error (may be reported to stderr) but the model should still avoid emitting malformed stdout events.\n- Normal sampling may produce NaN or non-finite values only under abnormal RNG conditions; if encountered, treat as gen_mean_min before clamping to preserve operation (and optionally log to stderr).",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Write-only. For each passenger created at this generator's station (including the initialization passenger at t=0.5), emit exactly one JSONL line. Schema: {'time': float, 'event':'passenger_generated', 'entity_type':'passenger_generator', 'station_id': int (this generator's origin station), 'station': str mapped from station_id, 'payload': {'passenger_id': int (0 for init else passenger_num*100 + origin*10 + destination), 'passenger_num': int (0 for init else >=1), 'origin': int (must equal station_id), 'destination': int (1..5, != origin)}}. Must be printed in nondecreasing simulation-time order."
+            },
+            {
+              "target": "stderr",
+              "content": "Write-only. Optional debug logs (e.g., sampled interval before/after clamping) to stderr only."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "station_id",
+              "type": "int",
+              "structure": "Origin station for this generator instance. Value: one of 1..5. Source: derived by OTrain when instantiating 5 generators."
+            },
+            {
+              "name": "station_names",
+              "type": "dict",
+              "structure": "Mapping station_id->station_name. Format: {1:'Bayview',2:'Carling',3:'Carleton',4:'Confed',5:'Greenboro'}. Source: passed from OTrain."
+            },
+            {
+              "name": "init_passenger_time_s",
+              "type": "float",
+              "structure": "Initialization passenger time in seconds. Value: 0.5. Source: passed from OTrain."
+            },
+            {
+              "name": "gen_mean_min",
+              "type": "float",
+              "structure": "Normal mean in minutes. Value: 5.0. Source: passed from OTrain."
+            },
+            {
+              "name": "gen_std_min",
+              "type": "float",
+              "structure": "Normal std dev in minutes. Value: 5.0. Source: passed from OTrain."
+            },
+            {
+              "name": "gen_clamp_min_min",
+              "type": "int",
+              "structure": "Clamp lower bound in minutes. Value: 1. Source: passed from OTrain."
+            },
+            {
+              "name": "gen_clamp_max_min",
+              "type": "int",
+              "structure": "Clamp upper bound in minutes. Value: 9. Source: passed from OTrain."
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "passenger_out",
+              "type": "dict",
+              "structure": "Passenger data to enqueue at the origin station. Format: {'time': float, 'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}. Constraints: origin==this generator's station_id; destination in 1..5 and != origin; passenger_id encoding per requirements (passenger_num*100 + origin*10 + destination) except initialization passenger_id=0 at t=0.5.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Emitted whenever a passenger is created (including initialization passenger). Routed to the StationQueue instance for the same origin station_id."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "autonomous_periodic_source"
+        }
+      },
+      {
+        "class_name": "StationQueue",
+        "file_path": "otrain_model/devs_project/OTrain_libs/StationQueue.py",
+        "logic_path": "OTrain.StationQueue",
+        "specification": {
+          "function": "StationQueue is a leaf atomic DEVS model instantiated once per station_id in {1..5}. It maintains an unbounded strict FIFO queue of validated passenger records for that station and, upon a matching train arrival, produces a serial sequence of boarding completions spaced by board_dt_s, emitting one DEVS boarded passenger message per boarded passenger and one JSONL `passenger_boarding` record to stdout per boarding.\n\nResponsibilities and observable behavior\n- Queueing: Accept passenger arrival messages on passenger_in and, if valid, append them to the tail of the internal FIFO without reordering.\n- Validation: A passenger message is considered valid iff:\n  - It is a dict containing keys time, passenger_id, passenger_num, origin, destination.\n  - origin == this StationQueue.station_id.\n  - destination is an int in 1..5 and destination != origin.\n  Invalid passengers are rejected (not enqueued, no DEVS output). The model may write a human-readable warning to stderr describing the rejection.\n- Boarding trigger: On train_arrival_in, if msg.station_id != this.station_id, ignore the message (no state change besides optional debug). If it matches, the model begins/continues a “boarding session” for this arrival.\n\nSimulation clock and timing\n- The model’s time base is seconds (float) in the same absolute simulation clock as all other models.\n- When a matching train arrival is received at simulation time t_arrival (taken from the message’s time field; if absent, use the current simulation time as observed by the DEVS engine), the model schedules boarding completion events at:\n  - t_arrival + 1*board_dt_s for the first boarded passenger,\n  - t_arrival + 2*board_dt_s for the second,\n  - … continuing with +k*board_dt_s.\n- Each boarding completion time is the `time` field in both the boarded_out DEVS message and the stdout JSONL record.\n\nState to remember\n- station_id, station_names, board_dt_s (from constructor).\n- waiting_fifo: FIFO of passenger dicts that have been accepted and not yet boarded.\n- boarding_active: whether the model currently has a scheduled next boarding completion.\n- next_board_time: absolute simulation time of the next scheduled boarding completion (only meaningful when boarding_active is true).\n- last_emitted_time: last simulation time at which this model printed a JSONL record to stdout (used to ensure nondecreasing print times; if a computed boarding time is earlier due to malformed inputs, clamp to last_emitted_time).\n\nInput handling rules and edge cases\n- Passenger arrivals during an active boarding session:\n  - They are validated and, if valid, appended to waiting_fifo immediately.\n  - They do not change the already-scheduled next_board_time.\n  - They may be boarded later in the same session if the train arrival has already started boarding and the FIFO becomes non-empty when a boarding completion fires.\n- Train arrivals while a boarding session is active:\n  - If for a different station_id: ignore.\n  - If for the same station_id: treat as a new arrival superseding the prior session only if it occurs at a strictly later simulation time than the current session’s base arrival time; the model resets the boarding schedule so that the next boarding completion is at (new_arrival_time + board_dt_s) and continues boarding from the current FIFO. If it is at the same time or earlier, ignore to avoid duplicating triggers.\n- Empty queue on arrival:\n  - If waiting_fifo is empty when a matching arrival is received, no boarding is scheduled and the model remains idle.\n- Empty queue at a scheduled boarding completion:\n  - If a boarding completion fires but waiting_fifo is empty (e.g., because the queue was emptied earlier), the model cancels further boarding (becomes idle).\n\nOutputs\n- DEVS output (boarded_out):\n  - Emitted once per boarded passenger at the boarding completion time.\n  - Payload format exactly: {'time': float, 'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int} where time is the completion time.\n- Stdout JSONL (one line per boarded passenger):\n  - Emitted at the same moment the boarded_out message is produced.\n  - Schema exactly: {'time': float, 'event':'passenger_boarding', 'entity_type':'station_queue', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}.\n  - station is station_names[station_id].\n  - Records are printed in nondecreasing simulation-time order for this model by ensuring each printed record’s time is >= last_emitted_time (clamping upward if necessary).\n- Stderr:\n  - Optional warnings for rejected passengers or malformed messages; never print JSONL events to stderr.\n\nTermination\n- The model has no autonomous stop condition. It remains passive when idle (no scheduled internal event) and relies on the simulation runner to end the simulation at the configured horizon.\n\nCorrectness properties\n- FIFO discipline: passengers are boarded strictly in the order they were accepted into waiting_fifo.\n- Serial delay: within a single triggered boarding session, successive boarded passengers are spaced by exactly board_dt_s in completion time.\n- No phantom boarding: a passenger is boarded at most once and only if previously accepted into the FIFO.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Write-only. For each successful board from this station, emit exactly one JSONL line. Schema: {'time': float, 'event':'passenger_boarding', 'entity_type':'station_queue', 'station_id': int (this station), 'station': str mapped from station_id, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int (==station_id), 'destination': int (!=origin)}}. Time is the actual boarding completion time (arrival_time + k*0.025). Must be printed in nondecreasing simulation-time order."
+            },
+            {
+              "target": "stderr",
+              "content": "Write-only. Optional warnings (e.g., rejected passenger due to invalid origin/destination encoding) to stderr only."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "station_id",
+              "type": "int",
+              "structure": "Station ID for this queue instance. Value: one of 1..5. Source: derived by OTrain when instantiating 5 queues."
+            },
+            {
+              "name": "station_names",
+              "type": "dict",
+              "structure": "Mapping station_id->station_name. Format: {1:'Bayview',2:'Carling',3:'Carleton',4:'Confed',5:'Greenboro'}. Source: passed from OTrain."
+            },
+            {
+              "name": "board_dt_s",
+              "type": "float",
+              "structure": "Serial boarding delta time in seconds. Value: 0.025. Source: passed from OTrain."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "passenger_in",
+              "type": "dict",
+              "structure": "Passenger data to enqueue. Format: {'time': float, 'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive passengers generated for this station. Queue accepts only if origin==this StationQueue.station_id and destination!=origin; otherwise it rejects (no DEVS output) and may log to stderr."
+              }
+            },
+            {
+              "name": "train_arrival_in",
+              "type": "dict",
+              "structure": "Train arrival notice. Format: {'time': float, 'station_id': int, 'direction': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive broadcast train arrivals. This StationQueue triggers boarding only when station_id matches its own station_id; otherwise ignore."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "boarded_out",
+              "type": "dict",
+              "structure": "Boarded passenger to be added onboard. Format: {'time': float, 'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}. 'time' is the boarding completion time.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Emitted once per boarded passenger after serial delay steps following a matching train_arrival_in. Routed to TrainQueue for onboard tracking and later alighting."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "fifo_buffered_timed_service"
+        }
+      },
+      {
+        "class_name": "TrainQueue",
+        "file_path": "otrain_model/devs_project/OTrain_libs/TrainQueue.py",
+        "logic_path": "OTrain.TrainQueue",
+        "specification": {
+          "function": "TrainQueue is a leaf atomic DEVS model that represents the onboard passenger set for the single train.\n\nResponsibilities and observable behavior\n- Maintain an onboard collection of passenger records, logically grouped by destination station_id.\n- Accept boarded passenger messages on boarded_in and add them to the onboard grouping keyed by passenger['destination'].\n- Accept train arrival notices on train_arrival_in. For each arrival at station S at simulation time T, initiate an alighting process for exactly the passengers currently onboard whose destination==S.\n- For each passenger that alights, emit exactly one JSONL record to stdout with event='passenger_exiting' and the schema defined in the locked contract. No DEVS output messages are produced.\n\nSimulation time and ordering\n- The model’s notion of time is the DEVS simulation clock in seconds.\n- Alighting completion times are computed as T + k*alight_dt_s, where k starts at 1 for the first alighting passenger for that arrival, then increments by 1 per subsequent passenger alighting at that same stop.\n- Stdout records produced by this model must be printed in nondecreasing simulation-time order. This model guarantees local nondecreasing order by emitting alighting events strictly in increasing completion-time order for each arrival and by never emitting an event timestamp earlier than the arrival that triggered it.\n\nState to remember\n- station_names: mapping station_id -> station string used to populate the top-level 'station' field.\n- alight_dt_s: fixed serial alighting delta time (0.025s).\n- onboard_by_destination: dict[int, deque[dict]] (or equivalent) mapping destination station_id to an ordered collection of passenger dicts. Ordering within each destination group is the order in which passengers were boarded into the train for that destination.\n- Pending alighting schedule for the most recently processed arrival that still has remaining passengers to alight:\n  - active_arrival_time: float\n  - active_station_id: int\n  - active_queue: reference/copy of the passengers to alight for that station (captured at arrival time)\n  - next_alight_index or remaining_count to compute the next completion time\n\nStartup behavior\n- At initialization, onboard_by_destination is empty and there is no active/pending alighting.\n- The model is passive (no autonomous internal events) until it receives either boarded_in or train_arrival_in.\n\nInput handling\n1) boarded_in (boarded passenger)\n- Expected format: {'time': float, 'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}.\n- On receipt, the passenger dict is appended to onboard_by_destination[destination].\n- The 'time' field is treated as informational (boarding completion time) and does not by itself trigger any output from TrainQueue.\n- If destination is missing or outside 1..5, the passenger is not added and the model may write a debug warning to stderr (never to stdout).\n\n2) train_arrival_in (arrival notice)\n- Expected format: {'time': float, 'station_id': int, 'direction': int}.\n- On receipt at simulation time T (which should match msg['time']), the model identifies the current onboard passengers with destination==station_id.\n- Those passengers are removed from onboard_by_destination[station_id] immediately (so they are no longer considered onboard for future arrivals), and a serial alighting process is scheduled for them.\n- Alighting is triggered even if zero passengers match; in that case, no stdout output is produced and the model returns to passive.\n\nSerial alighting process\n- The passengers selected for alighting at arrival time are processed one-by-one.\n- For i from 1..N (N = number of selected passengers), at completion time T + i*alight_dt_s:\n  - Emit one JSONL line to stdout with:\n    - time: T + i*alight_dt_s\n    - event: 'passenger_exiting'\n    - entity_type: 'train_queue'\n    - station_id: station_id from arrival\n    - station: station_names[station_id]\n    - payload: {'passenger_id': ..., 'passenger_num': ..., 'origin': ..., 'destination': ...} where destination equals station_id.\n- The model must not emit any other event types to stdout.\n\nConcurrency / edge cases\n- Multiple boarded_in messages may arrive at the same simulation time; all are incorporated before any later alighting completion times.\n- If a new train_arrival_in is received while an earlier arrival’s alighting sequence is still in progress, the model must preserve nondecreasing stdout time order. Therefore:\n  - It must not schedule/emit any alighting completion time earlier than the next already-scheduled alighting completion time.\n  - Practically, this means arrivals are expected to be far apart (225s) relative to alight_dt_s, but if they overlap due to model coupling, the model should queue the later arrival’s alighting batch and start it no earlier than the completion time of the last pending alight from the earlier batch.\n- If station_names lacks the arriving station_id, the model may fall back to str(station_id) for the 'station' field only if required to continue; otherwise it should log to stderr and still emit with a best-effort station string. (Preferred: station_names is complete per scenario.)\n- If alight_dt_s <= 0, treat it as 0 (zero-delay serial) while still emitting in a deterministic passenger order; optionally log a warning to stderr.\n\nTermination\n- The model has no special termination action. It remains passive when no inputs are pending and no alighting is scheduled.\n- It does not print any final summary; it only prints per-passenger exiting events as they occur.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Write-only. For each passenger that alights at its destination, emit exactly one JSONL line. Schema: {'time': float, 'event':'passenger_exiting', 'entity_type':'train_queue', 'station_id': int (arrival/destination station), 'station': str mapped from station_id, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int (==station_id)}}. Time is the actual alighting completion time (arrival_time + k*0.025). Must be printed in nondecreasing simulation-time order."
+            },
+            {
+              "target": "stderr",
+              "content": "Write-only. Optional debug logs (e.g., onboard counts by destination after boarding/alighting) to stderr only."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "station_names",
+              "type": "dict",
+              "structure": "Mapping station_id->station_name. Format: {1:'Bayview',2:'Carling',3:'Carleton',4:'Confed',5:'Greenboro'}. Source: passed from OTrain."
+            },
+            {
+              "name": "alight_dt_s",
+              "type": "float",
+              "structure": "Serial alighting delta time in seconds. Value: 0.025. Source: passed from OTrain."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "boarded_in",
+              "type": "dict",
+              "structure": "Boarded passenger to add onboard. Format: {'time': float, 'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive boarded passengers from any StationQueue; add to onboard grouping keyed by destination."
+              }
+            },
+            {
+              "name": "train_arrival_in",
+              "type": "dict",
+              "structure": "Train arrival notice. Format: {'time': float, 'station_id': int, 'direction': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive every train arrival. Trigger alighting only for onboard passengers whose destination equals station_id; others remain onboard."
+              }
+            }
+          ],
+          "output_ports": [],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect Train.arrival_out -> StationQueue[*].train_arrival_in (broadcast to all 5 StationQueue instances; each instance triggers boarding only when msg.station_id matches its own station_id).",
+      "Connect Train.arrival_to_train_queue_out -> TrainQueue.train_arrival_in.",
+      "Connect PassengerGenerator[*].passenger_out -> StationQueue[matching station_id].passenger_in (one-to-one by PassengerGenerator.station_id == StationQueue.station_id; no broadcast).",
+      "Connect StationQueue[*].boarded_out -> TrainQueue.boarded_in (all stations feed the single onboard queue)."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "Train",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Train",
+          "file_path": "otrain_model/devs_project/OTrain_libs/Train.py",
+          "logic_path": "OTrain.Train",
+          "specification": {
+            "function": "Responsibility\n- Autonomously schedule and advance the single train along a fixed, repeating route defined by route_sequence.\n- At each scheduled stop arrival, (1) emit a DEVS arrival notice on both output ports and (2) emit exactly one JSONL `train_arrival` event record to stdout.\n\nSimulation clock and time units\n- The model’s internal notion of time is simulation time in seconds (float).\n- All timestamps placed into DEVS messages and JSONL records are absolute simulation timestamps in seconds, with precision up to milliseconds.\n\nStartup behavior\n- On initialization, the model is ready to emit the first arrival at simulation time t=0.0.\n- The first emitted stop MUST correspond to initial_train_station_id and initial_train_direction (expected: station_id=1, direction=0) and must be consistent with the first element of route_sequence. If they are inconsistent, the model:\n  - Uses route_sequence[0] as the authoritative first stop for scheduling/emission, and\n  - Logs a warning to stderr describing the mismatch.\n\nRoute progression and scheduling\n- Maintain an integer route index i pointing into route_sequence.\n- Maintain next_arrival_time (float) for the next stop.\n- At t=0.0, set i=0 and next_arrival_time=0.0.\n- After each emitted arrival at index i, advance i := (i+1) mod len(route_sequence) and schedule the next arrival at next_arrival_time := previous_arrival_time + travel_interval_s.\n- travel_interval_s is treated as an exact constant interval between consecutive stops; no stochastic variation is applied.\n\nObservable outputs at each stop arrival\nAt each scheduled arrival time T for stop = route_sequence[i] with fields:\n- station_id = stop['station_id'] (must be int in 1..5)\n- direction = stop['direction'] (must be int in {0,1})\n\nThe model performs all of the following, all at the same simulation time T:\n1) DEVS message on `arrival_out`:\n   - Payload format: {'time': T, 'station_id': station_id, 'direction': direction}\n   - Intended to be broadcast by the parent coupled model to all StationQueue instances.\n2) DEVS message on `arrival_to_train_queue_out`:\n   - Payload format: {'time': T, 'station_id': station_id, 'direction': direction}\n   - Intended to be routed by the parent coupled model to TrainQueue.\n3) stdout JSONL event record (exactly one line per stop):\n   - Object schema:\n     {\n       'time': T,\n       'event': 'train_arrival',\n       'entity_type': 'train',\n       'station_id': station_id,\n       'station': station_names[station_id],\n       'payload': {'station': station_id, 'direction': direction}\n     }\n   - Must be emitted using JSON serialization (print(json.dumps(obj))).\n   - Records must be emitted in nondecreasing simulation-time order; since this model emits only at its own scheduled arrival times and schedules strictly increasing times by travel_interval_s, this ordering is preserved.\n\nInput handling\n- This model has no input ports and does not consume DEVS inputs.\n\nState to remember\n- station_names mapping for station_id->station string.\n- route_sequence list of stop dicts.\n- travel_interval_s constant.\n- Current route index i.\n- Next scheduled arrival absolute time.\n- (Optional) last_emitted_time for defensive monotonicity checks; if a computed T < last_emitted_time, do not emit to stdout and instead log an error to stderr (this should not occur under correct configuration).\n\nValidation and edge cases\n- If route_sequence is empty: the model cannot schedule arrivals; it must remain passive (no outputs) and log an error to stderr.\n- If any stop entry lacks required keys ('station_id','direction') or contains out-of-range values (station_id not in 1..5, direction not in {0,1}):\n  - Log an error to stderr identifying the offending stop and index.\n  - Skip emitting outputs for that stop and still advance to the next index at the next scheduled time (i.e., time continues to advance by travel_interval_s).\n- If station_names does not contain a station_id used by route_sequence:\n  - Use a fallback station string 'UNKNOWN' in the stdout record and log a warning to stderr.\n\nTermination\n- The model runs indefinitely (repeating route) and relies on the simulation runner’s horizon to stop the overall simulation. It does not emit any special final record on termination.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Write-only. For every stop arrival, emit exactly one JSONL line via print(json.dumps(obj)). Schema: {'time': float (sim time, ms precision), 'event':'train_arrival', 'entity_type':'train', 'station_id': int 1..5, 'station': str mapped from station_id, 'payload': {'station': int 1..5, 'direction': int (0 southbound, 1 northbound)}}. Records must be emitted in nondecreasing simulation-time order; this model only emits at its own scheduled arrival times."
+              },
+              {
+                "target": "stderr",
+                "content": "Write-only. Optional debug/progress logs (not JSONL events) such as current stop index and next scheduled time; must not write non-event content to stdout."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "station_names",
+                "type": "dict",
+                "structure": "Mapping station_id->station_name. Format: {1:'Bayview',2:'Carling',3:'Carleton',4:'Confed',5:'Greenboro'}. Source: passed from OTrain."
+              },
+              {
+                "name": "travel_interval_s",
+                "type": "int",
+                "structure": "Seconds between consecutive route stops. Value: 225. Source: passed from OTrain."
+              },
+              {
+                "name": "initial_train_station_id",
+                "type": "int",
+                "structure": "Initial station_id at t=0. Value: 1. Source: passed from OTrain."
+              },
+              {
+                "name": "initial_train_direction",
+                "type": "int",
+                "structure": "Initial direction at t=0. Value: 0. Source: passed from OTrain."
+              },
+              {
+                "name": "route_sequence",
+                "type": "list",
+                "structure": "Repeating route sequence. Format: [{'station_id': int, 'direction': int}, ...] with concrete value as specified by OTrain. Source: passed from OTrain."
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "arrival_out",
+                "type": "dict",
+                "structure": "Train arrival notice. Format: {'time': float, 'station_id': int, 'direction': int}. 'time' is the absolute simulation timestamp when the train arrives; station_id in 1..5; direction in {0,1}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Emitted at each scheduled stop arrival. Broadcast to all StationQueue instances; each StationQueue acts only when station_id matches its own station_id."
+                }
+              },
+              {
+                "name": "arrival_to_train_queue_out",
+                "type": "dict",
+                "structure": "Train arrival notice for onboard alighting. Format: {'time': float, 'station_id': int, 'direction': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Emitted at each scheduled stop arrival to TrainQueue to trigger alighting for that station."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "autonomous_periodic_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "PassengerGenerator",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "PassengerGenerator",
+          "file_path": "otrain_model/devs_project/OTrain_libs/PassengerGenerator.py",
+          "logic_path": "OTrain.PassengerGenerator",
+          "specification": {
+            "function": "Purpose and responsibility:\n- Autonomous passenger source for exactly one origin station (station_id). It generates passengers over simulation time and emits each passenger as a DEVS message on port passenger_out to the corresponding StationQueue instance, and also records the creation as one JSONL `passenger_generated` event to stdout.\n\nSimulation time and units:\n- The model’s internal clock is in seconds (float). All scheduled creation times are absolute simulation timestamps in seconds.\n- Interarrival sampling is performed in minutes, then clamped in minutes, then converted to seconds and rounded to the nearest integer second before being added to the current simulation time.\n\nStartup behavior:\n- On initialization, the model schedules exactly one special “initialization passenger” creation at absolute time init_passenger_time_s (given as 0.5s).\n- The initialization passenger has:\n  - passenger_num = 0\n  - passenger_id = 0\n  - origin = station_id\n  - destination chosen uniformly among the other 4 stations (1..5 excluding origin), same selection rule as normal passengers.\n- After scheduling the initialization passenger, the model also schedules the next (non-initial) passenger creation time by sampling an interarrival interval as described below and adding it to init_passenger_time_s (i.e., the first stochastic passenger occurs after the init passenger, not at t=0).\n\nPassenger generation loop (non-initial passengers):\n- The model maintains a monotonically increasing passenger counter passenger_num starting at 1 for the first non-initial passenger.\n- Each time a non-initial passenger is created at simulation time t:\n  1) Destination selection:\n     - Choose destination uniformly at random from the set {1,2,3,4,5} \\ {origin}.\n  2) Passenger ID encoding:\n     - passenger_id = passenger_num * 100 + origin * 10 + destination.\n  3) Emit outputs (same simulation time t):\n     - Send one DEVS message on passenger_out with payload:\n       {'time': t, 'passenger_id': passenger_id, 'passenger_num': passenger_num, 'origin': origin, 'destination': destination}\n     - Print exactly one JSONL line to stdout with the required schema:\n       {'time': t, 'event':'passenger_generated', 'entity_type':'passenger_generator', 'station_id': origin, 'station': station_names[origin], 'payload': {'passenger_id': passenger_id, 'passenger_num': passenger_num, 'origin': origin, 'destination': destination}}\n  4) Schedule the next passenger creation:\n     - Sample a Normal random variable in minutes: x ~ Normal(gen_mean_min, gen_std_min).\n     - Clamp in minutes: x_clamped = min(max(x, gen_clamp_min_min), gen_clamp_max_min).\n     - Convert to seconds and round to nearest integer second: dt_s = int(round(x_clamped * 60)).\n     - Edge case handling: if dt_s <= 0 (possible only via pathological rounding or misconfiguration), force dt_s = 1 to preserve forward progress and nondecreasing time ordering.\n     - Next creation time = t + dt_s.\n  5) Increment passenger_num by 1.\n\nInitialization passenger emission details:\n- At time t = init_passenger_time_s, emit exactly one passenger with:\n  - passenger_id = 0\n  - passenger_num = 0\n  - origin = station_id\n  - destination uniformly chosen among other stations\n- Outputs at that time mirror the non-initial case:\n  - DEVS message on passenger_out with the same dict format.\n  - One stdout JSONL `passenger_generated` record with the same top-level fields and payload fields.\n\nInput handling:\n- This atomic model has no input ports and therefore never reacts to external DEVS messages. Its behavior is entirely autonomous based on its internal schedule.\n\nOutput timing and ordering constraints:\n- For each passenger creation, the DEVS output and the stdout JSONL record occur at the same simulation timestamp (the creation time).\n- Within this model, records are emitted in nondecreasing simulation-time order because creation times are strictly increasing after applying dt_s >= 1.\n- The model must not print any non-JSONL content to stdout. Optional diagnostic information (e.g., raw sampled interval, clamped value, dt_s) may be written to stderr.\n\nState to remember:\n- station_id and station_names mapping.\n- passenger_num counter (int), starting at 0 for the init passenger and then 1.. for subsequent passengers.\n- The next scheduled creation time (absolute, seconds).\n- No buffering of passengers is needed beyond the single passenger being emitted at an event time.\n\nTermination behavior:\n- The model continues scheduling future passengers indefinitely; it relies on the simulation horizon to stop execution.\n- No special end-of-simulation output is produced by this model.\n\nValidity and edge cases:\n- Destination must always be in 1..5 and not equal to origin; if station_id is outside 1..5 or station_names lacks station_id, this is a configuration error (may be reported to stderr) but the model should still avoid emitting malformed stdout events.\n- Normal sampling may produce NaN or non-finite values only under abnormal RNG conditions; if encountered, treat as gen_mean_min before clamping to preserve operation (and optionally log to stderr).",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Write-only. For each passenger created at this generator's station (including the initialization passenger at t=0.5), emit exactly one JSONL line. Schema: {'time': float, 'event':'passenger_generated', 'entity_type':'passenger_generator', 'station_id': int (this generator's origin station), 'station': str mapped from station_id, 'payload': {'passenger_id': int (0 for init else passenger_num*100 + origin*10 + destination), 'passenger_num': int (0 for init else >=1), 'origin': int (must equal station_id), 'destination': int (1..5, != origin)}}. Must be printed in nondecreasing simulation-time order."
+              },
+              {
+                "target": "stderr",
+                "content": "Write-only. Optional debug logs (e.g., sampled interval before/after clamping) to stderr only."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "station_id",
+                "type": "int",
+                "structure": "Origin station for this generator instance. Value: one of 1..5. Source: derived by OTrain when instantiating 5 generators."
+              },
+              {
+                "name": "station_names",
+                "type": "dict",
+                "structure": "Mapping station_id->station_name. Format: {1:'Bayview',2:'Carling',3:'Carleton',4:'Confed',5:'Greenboro'}. Source: passed from OTrain."
+              },
+              {
+                "name": "init_passenger_time_s",
+                "type": "float",
+                "structure": "Initialization passenger time in seconds. Value: 0.5. Source: passed from OTrain."
+              },
+              {
+                "name": "gen_mean_min",
+                "type": "float",
+                "structure": "Normal mean in minutes. Value: 5.0. Source: passed from OTrain."
+              },
+              {
+                "name": "gen_std_min",
+                "type": "float",
+                "structure": "Normal std dev in minutes. Value: 5.0. Source: passed from OTrain."
+              },
+              {
+                "name": "gen_clamp_min_min",
+                "type": "int",
+                "structure": "Clamp lower bound in minutes. Value: 1. Source: passed from OTrain."
+              },
+              {
+                "name": "gen_clamp_max_min",
+                "type": "int",
+                "structure": "Clamp upper bound in minutes. Value: 9. Source: passed from OTrain."
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "passenger_out",
+                "type": "dict",
+                "structure": "Passenger data to enqueue at the origin station. Format: {'time': float, 'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}. Constraints: origin==this generator's station_id; destination in 1..5 and != origin; passenger_id encoding per requirements (passenger_num*100 + origin*10 + destination) except initialization passenger_id=0 at t=0.5.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Emitted whenever a passenger is created (including initialization passenger). Routed to the StationQueue instance for the same origin station_id."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "autonomous_periodic_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "StationQueue",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "StationQueue",
+          "file_path": "otrain_model/devs_project/OTrain_libs/StationQueue.py",
+          "logic_path": "OTrain.StationQueue",
+          "specification": {
+            "function": "StationQueue is a leaf atomic DEVS model instantiated once per station_id in {1..5}. It maintains an unbounded strict FIFO queue of validated passenger records for that station and, upon a matching train arrival, produces a serial sequence of boarding completions spaced by board_dt_s, emitting one DEVS boarded passenger message per boarded passenger and one JSONL `passenger_boarding` record to stdout per boarding.\n\nResponsibilities and observable behavior\n- Queueing: Accept passenger arrival messages on passenger_in and, if valid, append them to the tail of the internal FIFO without reordering.\n- Validation: A passenger message is considered valid iff:\n  - It is a dict containing keys time, passenger_id, passenger_num, origin, destination.\n  - origin == this StationQueue.station_id.\n  - destination is an int in 1..5 and destination != origin.\n  Invalid passengers are rejected (not enqueued, no DEVS output). The model may write a human-readable warning to stderr describing the rejection.\n- Boarding trigger: On train_arrival_in, if msg.station_id != this.station_id, ignore the message (no state change besides optional debug). If it matches, the model begins/continues a “boarding session” for this arrival.\n\nSimulation clock and timing\n- The model’s time base is seconds (float) in the same absolute simulation clock as all other models.\n- When a matching train arrival is received at simulation time t_arrival (taken from the message’s time field; if absent, use the current simulation time as observed by the DEVS engine), the model schedules boarding completion events at:\n  - t_arrival + 1*board_dt_s for the first boarded passenger,\n  - t_arrival + 2*board_dt_s for the second,\n  - … continuing with +k*board_dt_s.\n- Each boarding completion time is the `time` field in both the boarded_out DEVS message and the stdout JSONL record.\n\nState to remember\n- station_id, station_names, board_dt_s (from constructor).\n- waiting_fifo: FIFO of passenger dicts that have been accepted and not yet boarded.\n- boarding_active: whether the model currently has a scheduled next boarding completion.\n- next_board_time: absolute simulation time of the next scheduled boarding completion (only meaningful when boarding_active is true).\n- last_emitted_time: last simulation time at which this model printed a JSONL record to stdout (used to ensure nondecreasing print times; if a computed boarding time is earlier due to malformed inputs, clamp to last_emitted_time).\n\nInput handling rules and edge cases\n- Passenger arrivals during an active boarding session:\n  - They are validated and, if valid, appended to waiting_fifo immediately.\n  - They do not change the already-scheduled next_board_time.\n  - They may be boarded later in the same session if the train arrival has already started boarding and the FIFO becomes non-empty when a boarding completion fires.\n- Train arrivals while a boarding session is active:\n  - If for a different station_id: ignore.\n  - If for the same station_id: treat as a new arrival superseding the prior session only if it occurs at a strictly later simulation time than the current session’s base arrival time; the model resets the boarding schedule so that the next boarding completion is at (new_arrival_time + board_dt_s) and continues boarding from the current FIFO. If it is at the same time or earlier, ignore to avoid duplicating triggers.\n- Empty queue on arrival:\n  - If waiting_fifo is empty when a matching arrival is received, no boarding is scheduled and the model remains idle.\n- Empty queue at a scheduled boarding completion:\n  - If a boarding completion fires but waiting_fifo is empty (e.g., because the queue was emptied earlier), the model cancels further boarding (becomes idle).\n\nOutputs\n- DEVS output (boarded_out):\n  - Emitted once per boarded passenger at the boarding completion time.\n  - Payload format exactly: {'time': float, 'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int} where time is the completion time.\n- Stdout JSONL (one line per boarded passenger):\n  - Emitted at the same moment the boarded_out message is produced.\n  - Schema exactly: {'time': float, 'event':'passenger_boarding', 'entity_type':'station_queue', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}.\n  - station is station_names[station_id].\n  - Records are printed in nondecreasing simulation-time order for this model by ensuring each printed record’s time is >= last_emitted_time (clamping upward if necessary).\n- Stderr:\n  - Optional warnings for rejected passengers or malformed messages; never print JSONL events to stderr.\n\nTermination\n- The model has no autonomous stop condition. It remains passive when idle (no scheduled internal event) and relies on the simulation runner to end the simulation at the configured horizon.\n\nCorrectness properties\n- FIFO discipline: passengers are boarded strictly in the order they were accepted into waiting_fifo.\n- Serial delay: within a single triggered boarding session, successive boarded passengers are spaced by exactly board_dt_s in completion time.\n- No phantom boarding: a passenger is boarded at most once and only if previously accepted into the FIFO.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Write-only. For each successful board from this station, emit exactly one JSONL line. Schema: {'time': float, 'event':'passenger_boarding', 'entity_type':'station_queue', 'station_id': int (this station), 'station': str mapped from station_id, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int (==station_id), 'destination': int (!=origin)}}. Time is the actual boarding completion time (arrival_time + k*0.025). Must be printed in nondecreasing simulation-time order."
+              },
+              {
+                "target": "stderr",
+                "content": "Write-only. Optional warnings (e.g., rejected passenger due to invalid origin/destination encoding) to stderr only."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "station_id",
+                "type": "int",
+                "structure": "Station ID for this queue instance. Value: one of 1..5. Source: derived by OTrain when instantiating 5 queues."
+              },
+              {
+                "name": "station_names",
+                "type": "dict",
+                "structure": "Mapping station_id->station_name. Format: {1:'Bayview',2:'Carling',3:'Carleton',4:'Confed',5:'Greenboro'}. Source: passed from OTrain."
+              },
+              {
+                "name": "board_dt_s",
+                "type": "float",
+                "structure": "Serial boarding delta time in seconds. Value: 0.025. Source: passed from OTrain."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "passenger_in",
+                "type": "dict",
+                "structure": "Passenger data to enqueue. Format: {'time': float, 'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive passengers generated for this station. Queue accepts only if origin==this StationQueue.station_id and destination!=origin; otherwise it rejects (no DEVS output) and may log to stderr."
+                }
+              },
+              {
+                "name": "train_arrival_in",
+                "type": "dict",
+                "structure": "Train arrival notice. Format: {'time': float, 'station_id': int, 'direction': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive broadcast train arrivals. This StationQueue triggers boarding only when station_id matches its own station_id; otherwise ignore."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "boarded_out",
+                "type": "dict",
+                "structure": "Boarded passenger to be added onboard. Format: {'time': float, 'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}. 'time' is the boarding completion time.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Emitted once per boarded passenger after serial delay steps following a matching train_arrival_in. Routed to TrainQueue for onboard tracking and later alighting."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "fifo_buffered_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "TrainQueue",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "TrainQueue",
+          "file_path": "otrain_model/devs_project/OTrain_libs/TrainQueue.py",
+          "logic_path": "OTrain.TrainQueue",
+          "specification": {
+            "function": "TrainQueue is a leaf atomic DEVS model that represents the onboard passenger set for the single train.\n\nResponsibilities and observable behavior\n- Maintain an onboard collection of passenger records, logically grouped by destination station_id.\n- Accept boarded passenger messages on boarded_in and add them to the onboard grouping keyed by passenger['destination'].\n- Accept train arrival notices on train_arrival_in. For each arrival at station S at simulation time T, initiate an alighting process for exactly the passengers currently onboard whose destination==S.\n- For each passenger that alights, emit exactly one JSONL record to stdout with event='passenger_exiting' and the schema defined in the locked contract. No DEVS output messages are produced.\n\nSimulation time and ordering\n- The model’s notion of time is the DEVS simulation clock in seconds.\n- Alighting completion times are computed as T + k*alight_dt_s, where k starts at 1 for the first alighting passenger for that arrival, then increments by 1 per subsequent passenger alighting at that same stop.\n- Stdout records produced by this model must be printed in nondecreasing simulation-time order. This model guarantees local nondecreasing order by emitting alighting events strictly in increasing completion-time order for each arrival and by never emitting an event timestamp earlier than the arrival that triggered it.\n\nState to remember\n- station_names: mapping station_id -> station string used to populate the top-level 'station' field.\n- alight_dt_s: fixed serial alighting delta time (0.025s).\n- onboard_by_destination: dict[int, deque[dict]] (or equivalent) mapping destination station_id to an ordered collection of passenger dicts. Ordering within each destination group is the order in which passengers were boarded into the train for that destination.\n- Pending alighting schedule for the most recently processed arrival that still has remaining passengers to alight:\n  - active_arrival_time: float\n  - active_station_id: int\n  - active_queue: reference/copy of the passengers to alight for that station (captured at arrival time)\n  - next_alight_index or remaining_count to compute the next completion time\n\nStartup behavior\n- At initialization, onboard_by_destination is empty and there is no active/pending alighting.\n- The model is passive (no autonomous internal events) until it receives either boarded_in or train_arrival_in.\n\nInput handling\n1) boarded_in (boarded passenger)\n- Expected format: {'time': float, 'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}.\n- On receipt, the passenger dict is appended to onboard_by_destination[destination].\n- The 'time' field is treated as informational (boarding completion time) and does not by itself trigger any output from TrainQueue.\n- If destination is missing or outside 1..5, the passenger is not added and the model may write a debug warning to stderr (never to stdout).\n\n2) train_arrival_in (arrival notice)\n- Expected format: {'time': float, 'station_id': int, 'direction': int}.\n- On receipt at simulation time T (which should match msg['time']), the model identifies the current onboard passengers with destination==station_id.\n- Those passengers are removed from onboard_by_destination[station_id] immediately (so they are no longer considered onboard for future arrivals), and a serial alighting process is scheduled for them.\n- Alighting is triggered even if zero passengers match; in that case, no stdout output is produced and the model returns to passive.\n\nSerial alighting process\n- The passengers selected for alighting at arrival time are processed one-by-one.\n- For i from 1..N (N = number of selected passengers), at completion time T + i*alight_dt_s:\n  - Emit one JSONL line to stdout with:\n    - time: T + i*alight_dt_s\n    - event: 'passenger_exiting'\n    - entity_type: 'train_queue'\n    - station_id: station_id from arrival\n    - station: station_names[station_id]\n    - payload: {'passenger_id': ..., 'passenger_num': ..., 'origin': ..., 'destination': ...} where destination equals station_id.\n- The model must not emit any other event types to stdout.\n\nConcurrency / edge cases\n- Multiple boarded_in messages may arrive at the same simulation time; all are incorporated before any later alighting completion times.\n- If a new train_arrival_in is received while an earlier arrival’s alighting sequence is still in progress, the model must preserve nondecreasing stdout time order. Therefore:\n  - It must not schedule/emit any alighting completion time earlier than the next already-scheduled alighting completion time.\n  - Practically, this means arrivals are expected to be far apart (225s) relative to alight_dt_s, but if they overlap due to model coupling, the model should queue the later arrival’s alighting batch and start it no earlier than the completion time of the last pending alight from the earlier batch.\n- If station_names lacks the arriving station_id, the model may fall back to str(station_id) for the 'station' field only if required to continue; otherwise it should log to stderr and still emit with a best-effort station string. (Preferred: station_names is complete per scenario.)\n- If alight_dt_s <= 0, treat it as 0 (zero-delay serial) while still emitting in a deterministic passenger order; optionally log a warning to stderr.\n\nTermination\n- The model has no special termination action. It remains passive when no inputs are pending and no alighting is scheduled.\n- It does not print any final summary; it only prints per-passenger exiting events as they occur.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Write-only. For each passenger that alights at its destination, emit exactly one JSONL line. Schema: {'time': float, 'event':'passenger_exiting', 'entity_type':'train_queue', 'station_id': int (arrival/destination station), 'station': str mapped from station_id, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int (==station_id)}}. Time is the actual alighting completion time (arrival_time + k*0.025). Must be printed in nondecreasing simulation-time order."
+              },
+              {
+                "target": "stderr",
+                "content": "Write-only. Optional debug logs (e.g., onboard counts by destination after boarding/alighting) to stderr only."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "station_names",
+                "type": "dict",
+                "structure": "Mapping station_id->station_name. Format: {1:'Bayview',2:'Carling',3:'Carleton',4:'Confed',5:'Greenboro'}. Source: passed from OTrain."
+              },
+              {
+                "name": "alight_dt_s",
+                "type": "float",
+                "structure": "Serial alighting delta time in seconds. Value: 0.025. Source: passed from OTrain."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "boarded_in",
+                "type": "dict",
+                "structure": "Boarded passenger to add onboard. Format: {'time': float, 'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive boarded passengers from any StationQueue; add to onboard grouping keyed by destination."
+                }
+              },
+              {
+                "name": "train_arrival_in",
+                "type": "dict",
+                "structure": "Train arrival notice. Format: {'time': float, 'station_id': int, 'direction': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive every train arrival. Trigger alighting only for onboard passengers whose destination equals station_id; others remain onboard."
+                }
+              }
+            ],
+            "output_ports": [],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

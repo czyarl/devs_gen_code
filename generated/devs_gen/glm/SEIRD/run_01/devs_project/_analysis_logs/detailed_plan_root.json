@@ -1,0 +1,146 @@
+{
+  "detailed": {
+    "class_name": "SEIRD_D1",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Root coupled model that encapsulates the SEIRD simulation. It passes configuration parameters from the runner to the child process and contains the single atomic component responsible for the simulation logic and output generation.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "Time step for numerical integration (CLI arg --dt)"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time (CLI arg --simulation_time)"
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "Total population size (CLI arg --total_population)"
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "Initial number of infected individuals (CLI arg --initial_infective)"
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "Transmission rate beta (CLI arg --transmission_rate)"
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "Average days from exposure to infectious (CLI arg --incubation_period)"
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "Average days a person stays infectious (CLI arg --infectivity_period)"
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "Mortality rate as percentage (CLI arg --mortality)"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": []
+  },
+  "children": [
+    {
+      "class_name": "SeirdProcess",
+      "model_type": "atomic",
+      "function": "Implements the discrete-time SEIRD compartmental model. Initializes state (S=N-I0, E=0, I=I0, R=0, D=0). Performs state updates at fixed intervals k*dt where k*dt < simulation_time. Calculates transitions: S->E (beta*S*I/N), E->I (E/incubation), I->R/D (I/infectivity). Applies 'cut' logic (min(new_flow, source_compartment)) to ensure numerical stability. Reports the final state at time = simulation_time to stdout. Logs debug information to stderr.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "At the end of simulation (time = simulation_time), write exactly one JSON object. Format: {'time': float, 'susceptible': float, 'exposed': float, 'infective': float, 'recovered': float, 'deceased': float}. Counts must have 2 decimal places."
+        },
+        {
+          "target": "stderr",
+          "content": "Print debug, progress, or warning information as needed."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "Time step for numerical integration"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time"
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "Total population size"
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "Initial number of infected individuals"
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "Transmission rate beta"
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "Average days from exposure to infectious"
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "Average days a person stays infectious"
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "Mortality rate as percentage"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R003",
+        "R004",
+        "R005",
+        "R006"
+      ]
+    }
+  ]
+}

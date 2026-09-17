@@ -1,0 +1,132 @@
+[
+  {
+    "name": "IOBS_D1",
+    "description": "Top-level coupled model for the IOBS_D1 system. Orchestrates the flow of authentication and transaction requests through the processing pipeline.",
+    "children_names": [
+      "InputReader1",
+      "AAM1",
+      "ANV1",
+      "PV1",
+      "BPM1",
+      "TPM1"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R038",
+      "R039",
+      "R040",
+      "R041",
+      "R042",
+      "R043",
+      "R044",
+      "R045"
+    ]
+  },
+  {
+    "name": "InputReader1",
+    "description": "The only atomic model that reads the timestamped stdin stream. Parses each line into a request and schedules it to AAM at the specified time. Writes the input event to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R003",
+      "R012",
+      "R013",
+      "R014",
+      "R016",
+      "R017",
+      "R028",
+      "R029",
+      "R039",
+      "R040"
+    ]
+  },
+  {
+    "name": "AAM1",
+    "description": "Receives login requests from InputReader1. Validates the request and forwards valid ones to ANV. Invalid requests trigger a logout event and are not forwarded further.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R018",
+      "R019",
+      "R030",
+      "R029",
+      "R041"
+    ]
+  },
+  {
+    "name": "ANV1",
+    "description": "Verifies account numbers from AAM. Performs a 50% random check. Passes verified accounts to PV; fails end processing.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R020",
+      "R031",
+      "R030",
+      "R042"
+    ]
+  },
+  {
+    "name": "PV1",
+    "description": "Performs password verification with a 50% success chance per attempt. Keeps trying until success, then forwards to BPM.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R021",
+      "R032"
+    ]
+  },
+  {
+    "name": "BPM1",
+    "description": "Generates random bill amounts between 0 and 40, constrained by account balance. Forwards the bill amount to TPM.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R022",
+      "R033",
+      "R032",
+      "R044"
+    ]
+  },
+  {
+    "name": "TPM1",
+    "description": "Processes transactions by deducting bill amounts from the account balance and tracking transaction counts. Writes final balance and count to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R023",
+      "R034",
+      "R033",
+      "R045"
+    ]
+  }
+]

@@ -1,0 +1,646 @@
+{
+  "class_name": "Barbershop_D1",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "Barbershop_D1",
+      "file_path": "barbershop_model/devs_project/Barbershop_D1.py",
+      "logic_path": "Barbershop_D1",
+      "specification": {
+        "function": "Top-level coupled DEVS model for the barbershop scenario. It instantiates the required direct children (ScheduleSource, Reception, Checkhair, Cuthair) and provides only DEVS message routing so scheduled arrivals flow ScheduleSource -> Reception -> Checkhair -> Cuthair and completion feedback flows Cuthair -> Checkhair -> Reception. The coupled wrapper contains no active logic; same-time ordering is achieved by DEVS semantics within atomic models (internal completions and their immediate handoffs occur before processing external arrivals at the same simulation time).",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "reception_queue_capacity",
+            "type": "int",
+            "structure": "Strict maximum number of customers allowed in reception waiting area. Scenario constant: 8."
+          },
+          {
+            "name": "reception_checkin_time_s",
+            "type": "float",
+            "structure": "Reception check-in processing time per customer in seconds. Scenario constant: 5.0."
+          },
+          {
+            "name": "checkhair_consult_time_s",
+            "type": "float",
+            "structure": "Hair inspection/consultation time per customer in seconds. Scenario constant: 7.0."
+          },
+          {
+            "name": "cuthair_cut_time_s",
+            "type": "float",
+            "structure": "Hair cutting time per customer in seconds. Scenario constant: 20.0."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "ScheduleSource",
+        "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/ScheduleSource.py",
+        "logic_path": "Barbershop_D1.ScheduleSource",
+        "specification": {
+          "function": "ScheduleSource is an autonomous atomic DEVS source that (1) preloads a complete arrival schedule from stdin before the simulation starts and (2) emits the literal DEVS message 'newcust' on port newcust_out exactly at the scheduled absolute simulation times.\n\nResponsibilities and observable behavior\n- Pre-simulation input consumption (one-time): During model initialization (before the simulation loop begins), read all lines from sys.stdin until EOF. This model must not read from stdin again during the simulation run.\n- Parsing: For each non-empty line, attempt to parse the format `HH:MM:SS:mm EventName` where:\n  - HH, MM, SS, mm are base-10 integers.\n  - EventName must be exactly the string `newcust`.\n  - Convert to absolute simulation time in seconds as:\n    time_s = HH*3600 + MM*60 + SS + (mm/100.0)\n  - If parsing fails (wrong token count, non-integers, missing separators, out-of-range components, negative values) or EventName is not `newcust`, write a warning to sys.stderr and skip the line.\n- Schedule construction: Store all successfully parsed time_s values in an internal list and sort it into nondecreasing order. Duplicate timestamps are allowed and represent multiple arrivals at the same simulation time.\n- Emission semantics: The model autonomously emits one 'newcust' message per scheduled entry. If k entries share the same timestamp t, it must emit k separate 'newcust' messages at simulation time t (in a single DEVS output phase for that time).\n- Timing: The simulation clock unit is seconds; all stored times and time advances are in seconds. Emissions occur at absolute times relative to simulation start time 0.0.\n\nStartup and initial state\n- After preloading stdin, if the schedule is empty, the model remains passive for the entire run (no outputs).\n- If the earliest scheduled time is 0.0, the model’s first output occurs at simulation time 0.0 without any special “startup” message beyond that scheduled emission.\n\nState that must be remembered\n- schedule_times: list[float] of all valid event times, sorted nondecreasing.\n- next_index: int index of the next event to emit (0..len(schedule_times)).\n- (optional) current_time_cache: the next scheduled time (derived from schedule_times[next_index]) to avoid recomputation.\n\nInternal progression and output timing rules\n- While next_index < len(schedule_times):\n  - Let t_next = schedule_times[next_index].\n  - The model’s next internal event is scheduled for absolute time t_next.\n  - At that internal event time, emit 'newcust' on newcust_out for every schedule entry equal to t_next (i.e., advance through all duplicates), then update next_index to the first entry with time > t_next.\n  - After emitting, if more events remain, schedule the next internal event for the next distinct time; otherwise become passive.\n\nEdge cases and validation\n- Blank/whitespace-only lines: ignored silently.\n- Component ranges: If any of HH, MM, SS, mm is negative, or if MM>=60, SS>=60, or mm>=100, treat as malformed: warn to stderr and skip.\n- Non-monotone input: allowed; sorting enforces a nondecreasing internal schedule.\n- Times beyond any global simulation horizon: still part of the schedule; whether they occur depends on the simulator’s configured end time.\n\nSame-time ordering constraint (system-level)\n- This model only generates external arrivals. The required same-time ordering (internal completions and immediate handoffs before applying new arrivals at the same timestamp) is achieved by DEVS simulator semantics in the overall system. ScheduleSource must not attempt to reorder or delay arrivals to enforce that policy; it emits exactly at the scheduled absolute times.\n\nTermination\n- After emitting the final scheduled 'newcust', the model becomes passive (no further internal events). It performs no stdout output and no end-of-run reporting.",
+          "external_io": [
+            {
+              "target": "stdin",
+              "content": "READ (one-time, pre-simulation): consume all lines from sys.stdin before starting the simulation loop. Each non-empty line must match `HH:MM:SS:mm EventName` where EventName is exactly `newcust`. Parse HH,MM,SS,mm into absolute seconds float: time_s = HH*3600 + MM*60 + SS + (mm/100.0). Build an internal nondecreasing schedule of event times; do not interleave stdin reads with the simulation run."
+            },
+            {
+              "target": "stderr",
+              "content": "WRITE (optional diagnostics only): if a line is malformed or EventName is not `newcust`, write a warning to sys.stderr and skip that line. Do not write any non-JSONL content to stdout."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name; instantiate as 'schedule' or similar (not constrained by output schema)."
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None."
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "newcust_out",
+              "type": "str",
+              "structure": "Literal string: 'newcust'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Autonomously send 'newcust' to Reception at each parsed absolute schedule time. No startup message is required unless the schedule contains an event at time 0.0."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "stdin_plaintext_timestamped_event_source"
+        }
+      },
+      {
+        "class_name": "Reception",
+        "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/Reception.py",
+        "logic_path": "Barbershop_D1.Reception",
+        "specification": {
+          "function": "Reception is a leaf atomic DEVS model named exactly `reception` that manages a strict-capacity FIFO waiting area and a single check-in server, and conditionally hands checked-in customers to Checkhair based on an explicit availability input.\n\nTime and clock\n- Simulation time unit is seconds; the model’s notion of “now” is the DEVS current simulation time (float).\n- All delays are expressed in seconds; check-in duration is exactly `checkin_time_s` (given as 5.0).\n\nRemembered state (must persist across events)\n- `queue_capacity` (int, fixed at 8) and `checkin_time_s` (float, fixed at 5.0).\n- FIFO queue of waiting customers. Customers are indistinguishable; it is sufficient to store a count or placeholders, but FIFO semantics must be preserved for head-of-line processing.\n- `total customers num` (int): current number of customers physically in Reception (i.e., in the waiting area including any customer currently being checked-in). This equals the queue length and is the only tracked state variable that must be logged.\n- Check-in server status for the head-of-line customer:\n  - `checking_in` (bool): whether a 5-second check-in timer is currently running for the head-of-line customer.\n  - `checkin_deadline_time` (float or None): absolute time when the current head-of-line check-in completes.\n- Post-check-in handoff latch:\n  - `pending_handoff` (bool): True iff a head-of-line customer has completed check-in but has not yet been sent to Checkhair due to lack of availability.\n- Latest known Checkhair availability:\n  - `checkhair_available` (bool): last received value from `checkhair_available_in`. If no value has ever been received yet, treat as False for gating sends (but the sibling contract states Checkhair will send True at t=0).\n\nStartup behavior\n- Initialize the queue empty, `total customers num = 0`, `checking_in = False`, `pending_handoff = False`.\n- Do not emit any stdout JSONL at startup unless `total customers num` changes (it does not at initialization).\n- The model is passive (no scheduled internal event) until either (a) it accepts an arrival and starts a check-in timer, or (b) it has a pending handoff and receives availability True (which triggers an immediate zero-delay send at that same simulation time).\n\nExternal input handling (all inputs at time t are applied in the DEVS external transition at time t, after any internal transition at t has executed; this supports the required same-time ordering)\n1) `arrival_in` receives `'newcust'` at time t:\n- If current queue length < `queue_capacity`:\n  - Enqueue the customer at the tail.\n  - Increment `total customers num` by 1.\n  - Immediately emit a Type A JSONL state record to stdout at time t reflecting the new `total customers num`.\n  - If the server is idle (`checking_in` is False) and there is no `pending_handoff`, start check-in for the head-of-line customer by scheduling an internal completion exactly `checkin_time_s` seconds later (deadline t + checkin_time_s) and setting `checking_in = True`.\n- Else (queue length == `queue_capacity`):\n  - Ignore the arrival completely (no queue change, no state log).\n\n2) `service_done_in` receives `'done'` at time t (from Checkhair indicating full service completion):\n- Decrement `total customers num` by 1 (this represents the customer leaving the overall system after barber completion; Reception’s tracked count must reflect this).\n- Emit a Type A JSONL state record to stdout at time t with the updated `total customers num`.\n- No other direct effect on the reception queue/check-in timer (the customer being reported done is not necessarily the head-of-line; it is the one previously handed off). The queue already excluded that customer at handoff time.\n\n3) `checkhair_available_in` receives a boolean at time t:\n- Update `checkhair_available` to the received value.\n- If the value is True and `pending_handoff` is True, schedule an immediate (zero simulation time) internal event to perform the handoff at time t (so the send occurs at the same absolute time t).\n\nInternal event behavior (timed and zero-delay)\nReception has two kinds of internal firings:\nA) Check-in completion firing at time t = `checkin_deadline_time`:\n- This firing indicates the head-of-line customer has completed exactly 5 seconds of check-in while still counted in the queue during the interval.\n- Set `checking_in = False`.\n- Now attempt handoff gating:\n  - If `checkhair_available` is True:\n    - Immediately hand off the checked-in head-of-line customer to Checkhair by producing one output on port `cust` with content `'newcust'` at time t.\n    - Simultaneously emit one Type B JSONL message record to stdout at time t: `{'time': t, 'type': 'message', 'model': 'reception', 'port': 'cust', 'content': 'newcust'}`.\n    - Remove exactly one customer from the head of the FIFO queue (dequeue).\n    - (No change to `total customers num` at handoff time; the tracked variable changes only on acceptance and on `done` feedback.)\n    - If the queue is still nonempty after dequeue, start check-in for the new head-of-line immediately by scheduling the next completion at t + `checkin_time_s` and setting `checking_in = True`.\n    - If the queue becomes empty, remain idle.\n  - Else (`checkhair_available` is False):\n    - Do not dequeue.\n    - Set `pending_handoff = True` to remember that the head-of-line is checked-in and ready.\n    - Remain without a check-in timer running (do not start the next customer) until the pending handoff is completed.\n\nB) Zero-delay handoff firing at time t (triggered only when `pending_handoff` is True and availability becomes True):\n- Preconditions: `pending_handoff == True`, `checkhair_available == True`, and the queue is nonempty.\n- Perform the handoff at time t exactly as in A/available case:\n  - Output `'newcust'` on port `cust` and emit the Type B JSONL message record at time t.\n  - Dequeue exactly one customer from the head.\n  - Set `pending_handoff = False`.\n  - If the queue remains nonempty, start check-in for the new head-of-line by scheduling completion at t + `checkin_time_s` and setting `checking_in = True`.\n\nOutput timing and ordering guarantees\n- Every stdout record is emitted at the absolute simulation time when the semantic event occurs:\n  - State record at the exact time an arrival is accepted or a `done` is received.\n  - Message record at the exact time the `cust` output is sent.\n- The model must not print anything except the specified JSONL objects to stdout.\n- The model must ensure its own emitted record times are nondecreasing. (Global nondecreasing order is achieved by the simulation engine’s event ordering; within the same time t, it is acceptable to emit multiple records with identical `time`.)\n\nEdge cases and validity rules\n- Multiple inputs at the same simulation time t:\n  - DEVS semantics apply: if an internal event is scheduled at t, it executes before processing external arrivals at t, satisfying the required “internal completions/handoffs before new arrivals” rule.\n  - If multiple external messages arrive at the same t on different ports, process them in a way that preserves the semantics above; in particular, any `checkhair_available_in=True` at time t must be able to trigger an immediate handoff at time t if `pending_handoff` is already True.\n- If `checkhair_available_in` has not yet been received, treat availability as False (conservative gating).\n- If `service_done_in='done'` is received when `total customers num` is already 0, write a warning to stderr and clamp at 0 (do not go negative), and do not emit a state record unless the value actually changes.\n- If `arrival_in` receives any payload other than literal `'newcust'`, ignore and optionally warn to stderr.\n\nTermination\n- The model has no special termination action; it simply stops when the overall simulation ends. No final summary is printed by this model.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "WRITE JSONL only:\n- Type A (state) whenever `total customers num` changes: {'time': float, 'type': 'state', 'model': 'reception', 'field': 'total customers num', 'value': int}.\n- Type B (message) whenever Reception sends to Checkhair on port 'cust': {'time': float, 'type': 'message', 'model': 'reception', 'port': 'cust', 'content': 'newcust'}.\nEmit records at the absolute simulation time of the change/send; overall stream must be nondecreasing by time."
+            },
+            {
+              "target": "stderr",
+              "content": "WRITE (optional): debug/progress/warnings only. Never write non-JSONL to stdout."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name; MUST be instantiated as 'reception' to match output schema."
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None."
+            },
+            {
+              "name": "queue_capacity",
+              "type": "int",
+              "structure": "Strict capacity of waiting area. Value: 8."
+            },
+            {
+              "name": "checkin_time_s",
+              "type": "float",
+              "structure": "Per-customer check-in duration in seconds. Value: 5.0."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "arrival_in",
+              "type": "str",
+              "structure": "Literal string: 'newcust'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive customer arrival events from ScheduleSource. On receipt at time t: if current queue size < queue_capacity, accept and increment `total customers num` (log state); else ignore (no state change). Same-time ordering is handled by DEVS: arrivals at time t are applied after any internal completions and their immediate handoffs due at time t."
+              }
+            },
+            {
+              "name": "service_done_in",
+              "type": "str",
+              "structure": "Literal string: 'done'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive completion notification from Checkhair indicating a customer's full service is complete. On receipt at time t: decrement `total customers num` (log state)."
+              }
+            },
+            {
+              "name": "checkhair_available_in",
+              "type": "bool",
+              "structure": "True means Checkhair is available to accept a new customer; False means busy.",
+              "protocol": {
+                "initial_signal": "expects True at t=0 from Checkhair",
+                "description": "Availability feedback from Checkhair. Reception may only send a checked-in customer to Checkhair when availability is True; if a check-in completes while availability is False, Reception waits until it becomes True, then immediately sends the pending customer."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "cust",
+              "type": "str",
+              "structure": "Literal string: 'newcust'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send 'newcust' to Checkhair when (a) the head-of-line customer has completed the 5-second check-in and (b) Checkhair is available. Each send must also produce a Type B message JSONL record with port 'cust'."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      },
+      {
+        "class_name": "Checkhair",
+        "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/Checkhair.py",
+        "logic_path": "Barbershop_D1.Checkhair",
+        "specification": {
+          "function": "Checkhair is an atomic DEVS model that coordinates the Hair Inspection phase for exactly one customer at a time and provides availability feedback to Reception.\n\nSimulation time and units\n- Uses the DEVS simulation clock in seconds; time starts at 0.0.\n- All delays are expressed in seconds; the consultation duration is consult_time_s (fixed at 7.0 by configuration).\n\nRemembered state\n- available (bool): whether the model can accept a new customer.\n- customer (str|None): tracked status for logging; changes only to 'newcust' when a customer is accepted, and to 'done' when cutting completion is received.\n- phase (enum-like): one of {IDLE_AVAILABLE, CONSULTING, WAITING_CUT_DONE}. This disambiguates whether the next internal event is a consult completion or whether the model is waiting purely for an external 'done'.\n- pending_forward (bool): whether the model must emit the consult-complete handoff to Cuthair at the next internal event.\n\nStartup behavior (t = 0.0)\n- Initially available=True, phase=IDLE_AVAILABLE, customer=None.\n- Actively emits available_out=True at time 0.0 (availability announcement). No JSONL is required for availability changes.\n- No other outputs are produced at startup.\n\nInput handling\n1) cust_in receives 'newcust' from Reception\n- Accepted only when available=True (phase=IDLE_AVAILABLE).\n- On acceptance at time t:\n  - Set available=False immediately and emit available_out=False at time t.\n  - Set customer='newcust' and immediately write a Type A JSONL state record to stdout at time t:\n    {'time': t, 'type': 'state', 'model': 'checkhair', 'field': 'customer', 'value': 'newcust'}\n  - Begin the consultation hold for exactly consult_time_s seconds by scheduling an internal completion at time t + consult_time_s.\n- If 'newcust' arrives while available=False (CONSULTING or WAITING_CUT_DONE):\n  - Treat as an unexpected condition (Reception should not send then). Ignore the message (no state change, no outputs) and optionally write a warning to stderr.\n\n2) cut_done_in receives 'done' from Cuthair\n- Expected only when phase=WAITING_CUT_DONE.\n- On receipt at time t:\n  - Set customer='done' and immediately write a Type A JSONL state record to stdout at time t.\n  - Send 'done' to Reception on to_reception at the same time t and write a Type B JSONL message record to stdout at time t:\n    {'time': t, 'type': 'message', 'model': 'checkhair', 'port': 'to_reception', 'content': 'done'}\n  - Only after sending to Reception, become available again: set available=True and emit available_out=True at time t.\n  - Return to phase=IDLE_AVAILABLE.\n- If 'done' arrives in any other phase:\n  - Ignore (no state change, no outputs) and optionally warn to stderr.\n\nInternal timing and outputs\n- Consult completion internal event:\n  - Occurs exactly consult_time_s seconds after accepting 'newcust'.\n  - At its firing time t:\n    - Send 'newcust' to Cuthair on port to_cut and write a Type B JSONL message record to stdout at time t:\n      {'time': t, 'type': 'message', 'model': 'checkhair', 'port': 'to_cut', 'content': 'newcust'}\n    - Transition to phase=WAITING_CUT_DONE (still busy; available remains False).\n    - No further internal events are scheduled; the model passivates awaiting cut_done_in.\n\nOutput timing and ordering guarantees\n- Every JSONL record is emitted at the absolute simulation time of the corresponding state change or send.\n- Records produced by a single transition (e.g., receiving 'done' and then sending to Reception) share the same timestamp t; they must be printed in the causal order: state('done') record first, then the message record for to_reception.\n- The model never prints non-JSONL to stdout; optional diagnostics go to stderr.\n\nEdge cases and robustness\n- consult_time_s must be nonnegative. If consult_time_s == 0.0, the consult completion occurs at the same simulation time as acceptance; the model must still (a) log customer='newcust' at time t, then (b) send to_cut at time t, then wait for 'done'.\n- Duplicate or out-of-order inputs (e.g., 'done' while not waiting, or 'newcust' while busy) are ignored to preserve single-customer exclusivity.\n\nTermination\n- The model has no special end-of-simulation action; it simply remains in its current phase when the simulator stops.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "WRITE JSONL only:\n- Type A (state) whenever `customer` changes: {'time': float, 'type': 'state', 'model': 'checkhair', 'field': 'customer', 'value': 'newcust'|'done'}.\n- Type B (message) whenever Checkhair sends:\n  * to Cuthair on port 'to_cut' with content 'newcust'\n  * to Reception on port 'to_reception' with content 'done'\nSchema: {'time': float, 'type': 'message', 'model': 'checkhair', 'port': 'to_cut'|'to_reception', 'content': 'newcust'|'done'}.\nEmit at the absolute simulation time of the state change or send; overall stream must be nondecreasing by time."
+            },
+            {
+              "target": "stderr",
+              "content": "WRITE (optional): debug/progress/warnings only. Never write non-JSONL to stdout."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name; MUST be instantiated as 'checkhair' to match output schema."
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None."
+            },
+            {
+              "name": "consult_time_s",
+              "type": "float",
+              "structure": "Consultation duration in seconds. Value: 7.0."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "cust_in",
+              "type": "str",
+              "structure": "Literal string: 'newcust'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive 'newcust' from Reception only when available. Upon receipt: become busy, emit availability False, set `customer`='newcust' (log state), and schedule consult completion after consult_time_s."
+              }
+            },
+            {
+              "name": "cut_done_in",
+              "type": "str",
+              "structure": "Literal string: 'done'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive 'done' from Cuthair indicating cutting finished. Upon receipt: set `customer`='done' (log state), send 'done' to Reception, then become available again and emit availability True (after notifying Reception)."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "to_cut",
+              "type": "str",
+              "structure": "Literal string: 'newcust'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "After holding the customer for exactly consult_time_s (7.0s), send 'newcust' to Cuthair and log a Type B message record with port 'to_cut'."
+              }
+            },
+            {
+              "name": "to_reception",
+              "type": "str",
+              "structure": "Literal string: 'done'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Upon receiving 'done' from Cuthair, send 'done' to Reception before becoming available again; log a Type B message record with port 'to_reception'."
+              }
+            },
+            {
+              "name": "available_out",
+              "type": "bool",
+              "structure": "True means available; False means busy.",
+              "protocol": {
+                "initial_signal": "actively sends True at t=0",
+                "description": "Availability feedback to Reception. Send True at t=0 (initially available). Send False immediately when accepting a customer. Send True again only after receiving 'done' from Cuthair and after sending 'done' to Reception."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_available_worker"
+        }
+      },
+      {
+        "class_name": "Cuthair",
+        "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/Cuthair.py",
+        "logic_path": "Barbershop_D1.Cuthair",
+        "specification": {
+          "function": "Cuthair is a leaf atomic DEVS model representing a single hair-cutting chair that can process at most one customer at a time.\n\nResponsibilities and observable behavior\n- Accept exactly the literal input message 'newcust' on input port to_cut_in when idle.\n- Upon accepting a customer, become busy and start a fixed-duration cutting service of length cut_time_s (20.0 seconds).\n- When the cutting service completes (exactly cut_time_s after acceptance, in simulation seconds), perform two observable actions at the same absolute simulation time t_complete:\n  1) Increment an internal cumulative counter total_customer_done by +1 and immediately emit a Type A JSONL state record to stdout:\n     {'time': t_complete, 'type': 'state', 'model': 'cuthair', 'field': 'total customer done', 'value': <int>}\n  2) Send the literal output message 'done' on output port out to Checkhair and immediately emit a Type B JSONL message record to stdout:\n     {'time': t_complete, 'type': 'message', 'model': 'cuthair', 'port': 'out', 'content': 'done'}\n- After completion and emission, return to idle and be ready to accept the next 'newcust'.\n\nSimulation time and timing rules\n- The model’s time base is seconds; simulation starts at time 0.0.\n- The cutting duration is exactly cut_time_s seconds measured in simulation time; no real-time delays are used.\n- Output records must be stamped with the absolute simulation time at which the increment/send occurs (t_complete).\n- If multiple outputs occur at the same time (state increment and message send), both records must use the same time value; their relative print order may be state then message, but must not violate the global nondecreasing-time JSONL requirement.\n\nStartup behavior\n- At initialization, total_customer_done is set to 0.\n- No JSONL is emitted at startup (because the tracked variable is only logged when it increments).\n- The model begins idle (not cutting) and schedules no internal completion until a 'newcust' is accepted.\n\nInput handling and edge cases\n- Valid input payload is the literal string 'newcust' on to_cut_in.\n- If any other payload is received on to_cut_in, write a warning to stderr and ignore it (no state change, no timer changes, no outputs).\n- If 'newcust' is received while the model is busy (a cut is already in progress), treat it as unexpected: write a warning to stderr and ignore it (do not queue, do not preempt, do not reset the ongoing timer, and do not change total_customer_done).\n\nState that must be remembered\n- busy flag (idle vs. cutting in progress).\n- service_deadline or remaining time until completion for the current in-progress cut (derived from acceptance time + cut_time_s).\n- total_customer_done: integer cumulative count of completed cuts.\n\nTermination\n- The model has no special termination action; it remains passive when idle and continues processing until the overall simulation stops.\n\nCorrectness notes\n- The model must never write non-JSONL to stdout.\n- Warnings/debug information may be written to stderr.\n- The model must not emit any 'done' unless it previously accepted a 'newcust' and exactly cut_time_s seconds have elapsed in simulation time.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "WRITE JSONL only:\n- Type A (state) whenever `total customer done` increments: {'time': float, 'type': 'state', 'model': 'cuthair', 'field': 'total customer done', 'value': int}.\n- Type B (message) whenever Cuthair sends to Checkhair on port 'out' with content 'done': {'time': float, 'type': 'message', 'model': 'cuthair', 'port': 'out', 'content': 'done'}.\nEmit at the absolute simulation time of the increment/send; overall stream must be nondecreasing by time."
+            },
+            {
+              "target": "stderr",
+              "content": "WRITE (optional): debug/progress/warnings only. Never write non-JSONL to stdout."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name; MUST be instantiated as 'cuthair' to match output schema."
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None."
+            },
+            {
+              "name": "cut_time_s",
+              "type": "float",
+              "structure": "Cutting duration in seconds. Value: 20.0."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "to_cut_in",
+              "type": "str",
+              "structure": "Literal string: 'newcust'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive 'newcust' from Checkhair to start cutting. If already busy, treat as an unexpected condition: warn to stderr and ignore (no state change)."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "out",
+              "type": "str",
+              "structure": "Literal string: 'done'.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "After holding the customer for exactly cut_time_s (20.0s), increment `total customer done` (log state) and send 'done' to Checkhair; also log a Type B message record with port 'out'."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "single_inflight_timed_service"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect ScheduleSource.newcust_out to Reception.arrival_in.",
+      "Connect Checkhair.available_out to Reception.checkhair_available_in.",
+      "Connect Reception.cust to Checkhair.cust_in.",
+      "Connect Checkhair.to_cut to Cuthair.to_cut_in.",
+      "Connect Cuthair.out to Checkhair.cut_done_in.",
+      "Connect Checkhair.to_reception to Reception.service_done_in."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "ScheduleSource",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "ScheduleSource",
+          "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/ScheduleSource.py",
+          "logic_path": "Barbershop_D1.ScheduleSource",
+          "specification": {
+            "function": "ScheduleSource is an autonomous atomic DEVS source that (1) preloads a complete arrival schedule from stdin before the simulation starts and (2) emits the literal DEVS message 'newcust' on port newcust_out exactly at the scheduled absolute simulation times.\n\nResponsibilities and observable behavior\n- Pre-simulation input consumption (one-time): During model initialization (before the simulation loop begins), read all lines from sys.stdin until EOF. This model must not read from stdin again during the simulation run.\n- Parsing: For each non-empty line, attempt to parse the format `HH:MM:SS:mm EventName` where:\n  - HH, MM, SS, mm are base-10 integers.\n  - EventName must be exactly the string `newcust`.\n  - Convert to absolute simulation time in seconds as:\n    time_s = HH*3600 + MM*60 + SS + (mm/100.0)\n  - If parsing fails (wrong token count, non-integers, missing separators, out-of-range components, negative values) or EventName is not `newcust`, write a warning to sys.stderr and skip the line.\n- Schedule construction: Store all successfully parsed time_s values in an internal list and sort it into nondecreasing order. Duplicate timestamps are allowed and represent multiple arrivals at the same simulation time.\n- Emission semantics: The model autonomously emits one 'newcust' message per scheduled entry. If k entries share the same timestamp t, it must emit k separate 'newcust' messages at simulation time t (in a single DEVS output phase for that time).\n- Timing: The simulation clock unit is seconds; all stored times and time advances are in seconds. Emissions occur at absolute times relative to simulation start time 0.0.\n\nStartup and initial state\n- After preloading stdin, if the schedule is empty, the model remains passive for the entire run (no outputs).\n- If the earliest scheduled time is 0.0, the model’s first output occurs at simulation time 0.0 without any special “startup” message beyond that scheduled emission.\n\nState that must be remembered\n- schedule_times: list[float] of all valid event times, sorted nondecreasing.\n- next_index: int index of the next event to emit (0..len(schedule_times)).\n- (optional) current_time_cache: the next scheduled time (derived from schedule_times[next_index]) to avoid recomputation.\n\nInternal progression and output timing rules\n- While next_index < len(schedule_times):\n  - Let t_next = schedule_times[next_index].\n  - The model’s next internal event is scheduled for absolute time t_next.\n  - At that internal event time, emit 'newcust' on newcust_out for every schedule entry equal to t_next (i.e., advance through all duplicates), then update next_index to the first entry with time > t_next.\n  - After emitting, if more events remain, schedule the next internal event for the next distinct time; otherwise become passive.\n\nEdge cases and validation\n- Blank/whitespace-only lines: ignored silently.\n- Component ranges: If any of HH, MM, SS, mm is negative, or if MM>=60, SS>=60, or mm>=100, treat as malformed: warn to stderr and skip.\n- Non-monotone input: allowed; sorting enforces a nondecreasing internal schedule.\n- Times beyond any global simulation horizon: still part of the schedule; whether they occur depends on the simulator’s configured end time.\n\nSame-time ordering constraint (system-level)\n- This model only generates external arrivals. The required same-time ordering (internal completions and immediate handoffs before applying new arrivals at the same timestamp) is achieved by DEVS simulator semantics in the overall system. ScheduleSource must not attempt to reorder or delay arrivals to enforce that policy; it emits exactly at the scheduled absolute times.\n\nTermination\n- After emitting the final scheduled 'newcust', the model becomes passive (no further internal events). It performs no stdout output and no end-of-run reporting.",
+            "external_io": [
+              {
+                "target": "stdin",
+                "content": "READ (one-time, pre-simulation): consume all lines from sys.stdin before starting the simulation loop. Each non-empty line must match `HH:MM:SS:mm EventName` where EventName is exactly `newcust`. Parse HH,MM,SS,mm into absolute seconds float: time_s = HH*3600 + MM*60 + SS + (mm/100.0). Build an internal nondecreasing schedule of event times; do not interleave stdin reads with the simulation run."
+              },
+              {
+                "target": "stderr",
+                "content": "WRITE (optional diagnostics only): if a line is malformed or EventName is not `newcust`, write a warning to sys.stderr and skip that line. Do not write any non-JSONL content to stdout."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name; instantiate as 'schedule' or similar (not constrained by output schema)."
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None."
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "newcust_out",
+                "type": "str",
+                "structure": "Literal string: 'newcust'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Autonomously send 'newcust' to Reception at each parsed absolute schedule time. No startup message is required unless the schedule contains an event at time 0.0."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "stdin_plaintext_timestamped_event_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Reception",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Reception",
+          "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/Reception.py",
+          "logic_path": "Barbershop_D1.Reception",
+          "specification": {
+            "function": "Reception is a leaf atomic DEVS model named exactly `reception` that manages a strict-capacity FIFO waiting area and a single check-in server, and conditionally hands checked-in customers to Checkhair based on an explicit availability input.\n\nTime and clock\n- Simulation time unit is seconds; the model’s notion of “now” is the DEVS current simulation time (float).\n- All delays are expressed in seconds; check-in duration is exactly `checkin_time_s` (given as 5.0).\n\nRemembered state (must persist across events)\n- `queue_capacity` (int, fixed at 8) and `checkin_time_s` (float, fixed at 5.0).\n- FIFO queue of waiting customers. Customers are indistinguishable; it is sufficient to store a count or placeholders, but FIFO semantics must be preserved for head-of-line processing.\n- `total customers num` (int): current number of customers physically in Reception (i.e., in the waiting area including any customer currently being checked-in). This equals the queue length and is the only tracked state variable that must be logged.\n- Check-in server status for the head-of-line customer:\n  - `checking_in` (bool): whether a 5-second check-in timer is currently running for the head-of-line customer.\n  - `checkin_deadline_time` (float or None): absolute time when the current head-of-line check-in completes.\n- Post-check-in handoff latch:\n  - `pending_handoff` (bool): True iff a head-of-line customer has completed check-in but has not yet been sent to Checkhair due to lack of availability.\n- Latest known Checkhair availability:\n  - `checkhair_available` (bool): last received value from `checkhair_available_in`. If no value has ever been received yet, treat as False for gating sends (but the sibling contract states Checkhair will send True at t=0).\n\nStartup behavior\n- Initialize the queue empty, `total customers num = 0`, `checking_in = False`, `pending_handoff = False`.\n- Do not emit any stdout JSONL at startup unless `total customers num` changes (it does not at initialization).\n- The model is passive (no scheduled internal event) until either (a) it accepts an arrival and starts a check-in timer, or (b) it has a pending handoff and receives availability True (which triggers an immediate zero-delay send at that same simulation time).\n\nExternal input handling (all inputs at time t are applied in the DEVS external transition at time t, after any internal transition at t has executed; this supports the required same-time ordering)\n1) `arrival_in` receives `'newcust'` at time t:\n- If current queue length < `queue_capacity`:\n  - Enqueue the customer at the tail.\n  - Increment `total customers num` by 1.\n  - Immediately emit a Type A JSONL state record to stdout at time t reflecting the new `total customers num`.\n  - If the server is idle (`checking_in` is False) and there is no `pending_handoff`, start check-in for the head-of-line customer by scheduling an internal completion exactly `checkin_time_s` seconds later (deadline t + checkin_time_s) and setting `checking_in = True`.\n- Else (queue length == `queue_capacity`):\n  - Ignore the arrival completely (no queue change, no state log).\n\n2) `service_done_in` receives `'done'` at time t (from Checkhair indicating full service completion):\n- Decrement `total customers num` by 1 (this represents the customer leaving the overall system after barber completion; Reception’s tracked count must reflect this).\n- Emit a Type A JSONL state record to stdout at time t with the updated `total customers num`.\n- No other direct effect on the reception queue/check-in timer (the customer being reported done is not necessarily the head-of-line; it is the one previously handed off). The queue already excluded that customer at handoff time.\n\n3) `checkhair_available_in` receives a boolean at time t:\n- Update `checkhair_available` to the received value.\n- If the value is True and `pending_handoff` is True, schedule an immediate (zero simulation time) internal event to perform the handoff at time t (so the send occurs at the same absolute time t).\n\nInternal event behavior (timed and zero-delay)\nReception has two kinds of internal firings:\nA) Check-in completion firing at time t = `checkin_deadline_time`:\n- This firing indicates the head-of-line customer has completed exactly 5 seconds of check-in while still counted in the queue during the interval.\n- Set `checking_in = False`.\n- Now attempt handoff gating:\n  - If `checkhair_available` is True:\n    - Immediately hand off the checked-in head-of-line customer to Checkhair by producing one output on port `cust` with content `'newcust'` at time t.\n    - Simultaneously emit one Type B JSONL message record to stdout at time t: `{'time': t, 'type': 'message', 'model': 'reception', 'port': 'cust', 'content': 'newcust'}`.\n    - Remove exactly one customer from the head of the FIFO queue (dequeue).\n    - (No change to `total customers num` at handoff time; the tracked variable changes only on acceptance and on `done` feedback.)\n    - If the queue is still nonempty after dequeue, start check-in for the new head-of-line immediately by scheduling the next completion at t + `checkin_time_s` and setting `checking_in = True`.\n    - If the queue becomes empty, remain idle.\n  - Else (`checkhair_available` is False):\n    - Do not dequeue.\n    - Set `pending_handoff = True` to remember that the head-of-line is checked-in and ready.\n    - Remain without a check-in timer running (do not start the next customer) until the pending handoff is completed.\n\nB) Zero-delay handoff firing at time t (triggered only when `pending_handoff` is True and availability becomes True):\n- Preconditions: `pending_handoff == True`, `checkhair_available == True`, and the queue is nonempty.\n- Perform the handoff at time t exactly as in A/available case:\n  - Output `'newcust'` on port `cust` and emit the Type B JSONL message record at time t.\n  - Dequeue exactly one customer from the head.\n  - Set `pending_handoff = False`.\n  - If the queue remains nonempty, start check-in for the new head-of-line by scheduling completion at t + `checkin_time_s` and setting `checking_in = True`.\n\nOutput timing and ordering guarantees\n- Every stdout record is emitted at the absolute simulation time when the semantic event occurs:\n  - State record at the exact time an arrival is accepted or a `done` is received.\n  - Message record at the exact time the `cust` output is sent.\n- The model must not print anything except the specified JSONL objects to stdout.\n- The model must ensure its own emitted record times are nondecreasing. (Global nondecreasing order is achieved by the simulation engine’s event ordering; within the same time t, it is acceptable to emit multiple records with identical `time`.)\n\nEdge cases and validity rules\n- Multiple inputs at the same simulation time t:\n  - DEVS semantics apply: if an internal event is scheduled at t, it executes before processing external arrivals at t, satisfying the required “internal completions/handoffs before new arrivals” rule.\n  - If multiple external messages arrive at the same t on different ports, process them in a way that preserves the semantics above; in particular, any `checkhair_available_in=True` at time t must be able to trigger an immediate handoff at time t if `pending_handoff` is already True.\n- If `checkhair_available_in` has not yet been received, treat availability as False (conservative gating).\n- If `service_done_in='done'` is received when `total customers num` is already 0, write a warning to stderr and clamp at 0 (do not go negative), and do not emit a state record unless the value actually changes.\n- If `arrival_in` receives any payload other than literal `'newcust'`, ignore and optionally warn to stderr.\n\nTermination\n- The model has no special termination action; it simply stops when the overall simulation ends. No final summary is printed by this model.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "WRITE JSONL only:\n- Type A (state) whenever `total customers num` changes: {'time': float, 'type': 'state', 'model': 'reception', 'field': 'total customers num', 'value': int}.\n- Type B (message) whenever Reception sends to Checkhair on port 'cust': {'time': float, 'type': 'message', 'model': 'reception', 'port': 'cust', 'content': 'newcust'}.\nEmit records at the absolute simulation time of the change/send; overall stream must be nondecreasing by time."
+              },
+              {
+                "target": "stderr",
+                "content": "WRITE (optional): debug/progress/warnings only. Never write non-JSONL to stdout."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name; MUST be instantiated as 'reception' to match output schema."
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None."
+              },
+              {
+                "name": "queue_capacity",
+                "type": "int",
+                "structure": "Strict capacity of waiting area. Value: 8."
+              },
+              {
+                "name": "checkin_time_s",
+                "type": "float",
+                "structure": "Per-customer check-in duration in seconds. Value: 5.0."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "arrival_in",
+                "type": "str",
+                "structure": "Literal string: 'newcust'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive customer arrival events from ScheduleSource. On receipt at time t: if current queue size < queue_capacity, accept and increment `total customers num` (log state); else ignore (no state change). Same-time ordering is handled by DEVS: arrivals at time t are applied after any internal completions and their immediate handoffs due at time t."
+                }
+              },
+              {
+                "name": "service_done_in",
+                "type": "str",
+                "structure": "Literal string: 'done'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive completion notification from Checkhair indicating a customer's full service is complete. On receipt at time t: decrement `total customers num` (log state)."
+                }
+              },
+              {
+                "name": "checkhair_available_in",
+                "type": "bool",
+                "structure": "True means Checkhair is available to accept a new customer; False means busy.",
+                "protocol": {
+                  "initial_signal": "expects True at t=0 from Checkhair",
+                  "description": "Availability feedback from Checkhair. Reception may only send a checked-in customer to Checkhair when availability is True; if a check-in completes while availability is False, Reception waits until it becomes True, then immediately sends the pending customer."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "cust",
+                "type": "str",
+                "structure": "Literal string: 'newcust'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send 'newcust' to Checkhair when (a) the head-of-line customer has completed the 5-second check-in and (b) Checkhair is available. Each send must also produce a Type B message JSONL record with port 'cust'."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Checkhair",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Checkhair",
+          "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/Checkhair.py",
+          "logic_path": "Barbershop_D1.Checkhair",
+          "specification": {
+            "function": "Checkhair is an atomic DEVS model that coordinates the Hair Inspection phase for exactly one customer at a time and provides availability feedback to Reception.\n\nSimulation time and units\n- Uses the DEVS simulation clock in seconds; time starts at 0.0.\n- All delays are expressed in seconds; the consultation duration is consult_time_s (fixed at 7.0 by configuration).\n\nRemembered state\n- available (bool): whether the model can accept a new customer.\n- customer (str|None): tracked status for logging; changes only to 'newcust' when a customer is accepted, and to 'done' when cutting completion is received.\n- phase (enum-like): one of {IDLE_AVAILABLE, CONSULTING, WAITING_CUT_DONE}. This disambiguates whether the next internal event is a consult completion or whether the model is waiting purely for an external 'done'.\n- pending_forward (bool): whether the model must emit the consult-complete handoff to Cuthair at the next internal event.\n\nStartup behavior (t = 0.0)\n- Initially available=True, phase=IDLE_AVAILABLE, customer=None.\n- Actively emits available_out=True at time 0.0 (availability announcement). No JSONL is required for availability changes.\n- No other outputs are produced at startup.\n\nInput handling\n1) cust_in receives 'newcust' from Reception\n- Accepted only when available=True (phase=IDLE_AVAILABLE).\n- On acceptance at time t:\n  - Set available=False immediately and emit available_out=False at time t.\n  - Set customer='newcust' and immediately write a Type A JSONL state record to stdout at time t:\n    {'time': t, 'type': 'state', 'model': 'checkhair', 'field': 'customer', 'value': 'newcust'}\n  - Begin the consultation hold for exactly consult_time_s seconds by scheduling an internal completion at time t + consult_time_s.\n- If 'newcust' arrives while available=False (CONSULTING or WAITING_CUT_DONE):\n  - Treat as an unexpected condition (Reception should not send then). Ignore the message (no state change, no outputs) and optionally write a warning to stderr.\n\n2) cut_done_in receives 'done' from Cuthair\n- Expected only when phase=WAITING_CUT_DONE.\n- On receipt at time t:\n  - Set customer='done' and immediately write a Type A JSONL state record to stdout at time t.\n  - Send 'done' to Reception on to_reception at the same time t and write a Type B JSONL message record to stdout at time t:\n    {'time': t, 'type': 'message', 'model': 'checkhair', 'port': 'to_reception', 'content': 'done'}\n  - Only after sending to Reception, become available again: set available=True and emit available_out=True at time t.\n  - Return to phase=IDLE_AVAILABLE.\n- If 'done' arrives in any other phase:\n  - Ignore (no state change, no outputs) and optionally warn to stderr.\n\nInternal timing and outputs\n- Consult completion internal event:\n  - Occurs exactly consult_time_s seconds after accepting 'newcust'.\n  - At its firing time t:\n    - Send 'newcust' to Cuthair on port to_cut and write a Type B JSONL message record to stdout at time t:\n      {'time': t, 'type': 'message', 'model': 'checkhair', 'port': 'to_cut', 'content': 'newcust'}\n    - Transition to phase=WAITING_CUT_DONE (still busy; available remains False).\n    - No further internal events are scheduled; the model passivates awaiting cut_done_in.\n\nOutput timing and ordering guarantees\n- Every JSONL record is emitted at the absolute simulation time of the corresponding state change or send.\n- Records produced by a single transition (e.g., receiving 'done' and then sending to Reception) share the same timestamp t; they must be printed in the causal order: state('done') record first, then the message record for to_reception.\n- The model never prints non-JSONL to stdout; optional diagnostics go to stderr.\n\nEdge cases and robustness\n- consult_time_s must be nonnegative. If consult_time_s == 0.0, the consult completion occurs at the same simulation time as acceptance; the model must still (a) log customer='newcust' at time t, then (b) send to_cut at time t, then wait for 'done'.\n- Duplicate or out-of-order inputs (e.g., 'done' while not waiting, or 'newcust' while busy) are ignored to preserve single-customer exclusivity.\n\nTermination\n- The model has no special end-of-simulation action; it simply remains in its current phase when the simulator stops.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "WRITE JSONL only:\n- Type A (state) whenever `customer` changes: {'time': float, 'type': 'state', 'model': 'checkhair', 'field': 'customer', 'value': 'newcust'|'done'}.\n- Type B (message) whenever Checkhair sends:\n  * to Cuthair on port 'to_cut' with content 'newcust'\n  * to Reception on port 'to_reception' with content 'done'\nSchema: {'time': float, 'type': 'message', 'model': 'checkhair', 'port': 'to_cut'|'to_reception', 'content': 'newcust'|'done'}.\nEmit at the absolute simulation time of the state change or send; overall stream must be nondecreasing by time."
+              },
+              {
+                "target": "stderr",
+                "content": "WRITE (optional): debug/progress/warnings only. Never write non-JSONL to stdout."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name; MUST be instantiated as 'checkhair' to match output schema."
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None."
+              },
+              {
+                "name": "consult_time_s",
+                "type": "float",
+                "structure": "Consultation duration in seconds. Value: 7.0."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "cust_in",
+                "type": "str",
+                "structure": "Literal string: 'newcust'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive 'newcust' from Reception only when available. Upon receipt: become busy, emit availability False, set `customer`='newcust' (log state), and schedule consult completion after consult_time_s."
+                }
+              },
+              {
+                "name": "cut_done_in",
+                "type": "str",
+                "structure": "Literal string: 'done'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive 'done' from Cuthair indicating cutting finished. Upon receipt: set `customer`='done' (log state), send 'done' to Reception, then become available again and emit availability True (after notifying Reception)."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "to_cut",
+                "type": "str",
+                "structure": "Literal string: 'newcust'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "After holding the customer for exactly consult_time_s (7.0s), send 'newcust' to Cuthair and log a Type B message record with port 'to_cut'."
+                }
+              },
+              {
+                "name": "to_reception",
+                "type": "str",
+                "structure": "Literal string: 'done'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Upon receiving 'done' from Cuthair, send 'done' to Reception before becoming available again; log a Type B message record with port 'to_reception'."
+                }
+              },
+              {
+                "name": "available_out",
+                "type": "bool",
+                "structure": "True means available; False means busy.",
+                "protocol": {
+                  "initial_signal": "actively sends True at t=0",
+                  "description": "Availability feedback to Reception. Send True at t=0 (initially available). Send False immediately when accepting a customer. Send True again only after receiving 'done' from Cuthair and after sending 'done' to Reception."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_available_worker"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Cuthair",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Cuthair",
+          "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/Cuthair.py",
+          "logic_path": "Barbershop_D1.Cuthair",
+          "specification": {
+            "function": "Cuthair is a leaf atomic DEVS model representing a single hair-cutting chair that can process at most one customer at a time.\n\nResponsibilities and observable behavior\n- Accept exactly the literal input message 'newcust' on input port to_cut_in when idle.\n- Upon accepting a customer, become busy and start a fixed-duration cutting service of length cut_time_s (20.0 seconds).\n- When the cutting service completes (exactly cut_time_s after acceptance, in simulation seconds), perform two observable actions at the same absolute simulation time t_complete:\n  1) Increment an internal cumulative counter total_customer_done by +1 and immediately emit a Type A JSONL state record to stdout:\n     {'time': t_complete, 'type': 'state', 'model': 'cuthair', 'field': 'total customer done', 'value': <int>}\n  2) Send the literal output message 'done' on output port out to Checkhair and immediately emit a Type B JSONL message record to stdout:\n     {'time': t_complete, 'type': 'message', 'model': 'cuthair', 'port': 'out', 'content': 'done'}\n- After completion and emission, return to idle and be ready to accept the next 'newcust'.\n\nSimulation time and timing rules\n- The model’s time base is seconds; simulation starts at time 0.0.\n- The cutting duration is exactly cut_time_s seconds measured in simulation time; no real-time delays are used.\n- Output records must be stamped with the absolute simulation time at which the increment/send occurs (t_complete).\n- If multiple outputs occur at the same time (state increment and message send), both records must use the same time value; their relative print order may be state then message, but must not violate the global nondecreasing-time JSONL requirement.\n\nStartup behavior\n- At initialization, total_customer_done is set to 0.\n- No JSONL is emitted at startup (because the tracked variable is only logged when it increments).\n- The model begins idle (not cutting) and schedules no internal completion until a 'newcust' is accepted.\n\nInput handling and edge cases\n- Valid input payload is the literal string 'newcust' on to_cut_in.\n- If any other payload is received on to_cut_in, write a warning to stderr and ignore it (no state change, no timer changes, no outputs).\n- If 'newcust' is received while the model is busy (a cut is already in progress), treat it as unexpected: write a warning to stderr and ignore it (do not queue, do not preempt, do not reset the ongoing timer, and do not change total_customer_done).\n\nState that must be remembered\n- busy flag (idle vs. cutting in progress).\n- service_deadline or remaining time until completion for the current in-progress cut (derived from acceptance time + cut_time_s).\n- total_customer_done: integer cumulative count of completed cuts.\n\nTermination\n- The model has no special termination action; it remains passive when idle and continues processing until the overall simulation stops.\n\nCorrectness notes\n- The model must never write non-JSONL to stdout.\n- Warnings/debug information may be written to stderr.\n- The model must not emit any 'done' unless it previously accepted a 'newcust' and exactly cut_time_s seconds have elapsed in simulation time.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "WRITE JSONL only:\n- Type A (state) whenever `total customer done` increments: {'time': float, 'type': 'state', 'model': 'cuthair', 'field': 'total customer done', 'value': int}.\n- Type B (message) whenever Cuthair sends to Checkhair on port 'out' with content 'done': {'time': float, 'type': 'message', 'model': 'cuthair', 'port': 'out', 'content': 'done'}.\nEmit at the absolute simulation time of the increment/send; overall stream must be nondecreasing by time."
+              },
+              {
+                "target": "stderr",
+                "content": "WRITE (optional): debug/progress/warnings only. Never write non-JSONL to stdout."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name; MUST be instantiated as 'cuthair' to match output schema."
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None."
+              },
+              {
+                "name": "cut_time_s",
+                "type": "float",
+                "structure": "Cutting duration in seconds. Value: 20.0."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "to_cut_in",
+                "type": "str",
+                "structure": "Literal string: 'newcust'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive 'newcust' from Checkhair to start cutting. If already busy, treat as an unexpected condition: warn to stderr and ignore (no state change)."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "out",
+                "type": "str",
+                "structure": "Literal string: 'done'.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "After holding the customer for exactly cut_time_s (20.0s), increment `total customer done` (log state) and send 'done' to Checkhair; also log a Type B message record with port 'out'."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "single_inflight_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

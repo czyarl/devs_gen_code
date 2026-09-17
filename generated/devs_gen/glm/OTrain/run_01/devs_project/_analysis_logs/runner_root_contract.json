@@ -1,0 +1,62 @@
+{
+  "OTrain": {
+    "class_name": "OTrain",
+    "file_path": "otrain_model/devs_project/OTrain.py",
+    "logic_path": "OTrain",
+    "specification": {
+      "function": "Top-level coupled model for the O-Train simulation. Instantiates 5 Station atomic models and 1 Train atomic model. Connects the Train to all Stations to broadcast arrival events, enabling boarding and alighting logic. Propagates configuration constants such as station IDs, names, route definitions, and timing parameters to children. Does not perform IO operations directly; all stdout logging and event generation are handled by the child atomic models.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "station_configs",
+          "type": "list",
+          "structure": "List of station configuration dicts. Format: [{'id': 1, 'name': 'Bayview'}, {'id': 2, 'name': 'Carling'}, ...]"
+        },
+        {
+          "name": "route_sequence",
+          "type": "list",
+          "structure": "List of tuples defining the repeating route. Format: [(1, 0), (2, 0), (3, 0), (4, 0), (5, 1), (4, 1), (3, 1), (2, 1), (1, 0)]"
+        },
+        {
+          "name": "travel_interval",
+          "type": "float",
+          "structure": "Seconds between consecutive stations (225.0)"
+        },
+        {
+          "name": "boarding_delay",
+          "type": "float",
+          "structure": "Seconds per passenger boarding (0.025)"
+        },
+        {
+          "name": "alighting_delay",
+          "type": "float",
+          "structure": "Seconds per passenger alighting (0.025)"
+        },
+        {
+          "name": "passenger_gen_mean",
+          "type": "float",
+          "structure": "Mean time in minutes for passenger generation (5.0)"
+        },
+        {
+          "name": "passenger_gen_std",
+          "type": "float",
+          "structure": "Std dev time in minutes for passenger generation (5.0)"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

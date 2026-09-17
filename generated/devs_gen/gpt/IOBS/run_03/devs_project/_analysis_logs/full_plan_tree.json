@@ -1,0 +1,898 @@
+{
+  "class_name": "IOBS_D1",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "IOBS_D1",
+      "file_path": "iobs_model/devs_project/IOBS_D1.py",
+      "logic_path": "IOBS_D1",
+      "specification": {
+        "function": "Top-level coupled DEVS model that composes the Internet Online Banking System pipeline InputReader1 → AAM1 → ANV1 → PV1 → BPM1 → TPM1. The root performs only structural composition and DEVS couplings; all stdin parsing, random decisions, timing delays, and JSONL stdout/stderr output are performed by the atomic children.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "stage_delay_s",
+            "type": "float",
+            "structure": "Scenario constant: processing delay in seconds for each processing entity (AAM1, ANV1, PV1, BPM1, TPM1). Default/typical value: 10.0."
+          },
+          {
+            "name": "tpm_initial_balance",
+            "type": "int",
+            "structure": "Scenario constant: initial account balance for TPM1. Default/typical value: 3000."
+          },
+          {
+            "name": "bpm_bill_min",
+            "type": "int",
+            "structure": "Scenario constant: minimum bill amount BPM1 may generate (inclusive). Default/typical value: 0."
+          },
+          {
+            "name": "bpm_bill_max",
+            "type": "int",
+            "structure": "Scenario constant: maximum bill amount BPM1 may generate (inclusive), before constraining by remaining balance. Default/typical value: 40."
+          },
+          {
+            "name": "anv_pass_probability",
+            "type": "float",
+            "structure": "Scenario constant: probability ANV1 passes verification. Default/typical value: 0.5."
+          },
+          {
+            "name": "pv_success_probability",
+            "type": "float",
+            "structure": "Scenario constant: per-attempt probability PV1 succeeds password verification. Default/typical value: 0.5 (PV retries internally until success)."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "InputReader1",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/InputReader1.py",
+        "logic_path": "IOBS_D1.InputReader1",
+        "specification": {
+          "function": "InputReader1 is a leaf atomic DEVS source model and the only model allowed to consume dynamic external input from sys.stdin. It reads stdin line-by-line until EOF, interprets each non-empty line as one login request with whitespace-separated fields `HH:MM:SS:mmm valid invalid`, converts the timestamp to an absolute simulation time in seconds (float), and schedules exactly one DEVS output message on port `request_out` at that absolute time. It also produces required JSONL observations on stdout: one `start` record at absolute simulation time 0.0, and one `input` record for each successfully parsed request at that request’s absolute time.\n\nSimulation time basis and conversion:\n- The DEVS simulation clock unit is seconds (float).\n- For each parsed timestamp token `HH:MM:SS:mmm`, compute `request_time = HH*3600 + MM*60 + SS + (mmm/1000.0)`.\n- The computed `request_time` is treated as an absolute simulation time (not relative to model start).\n\nStartup behavior (t = 0):\n- At the beginning of the simulation (absolute time 0.0), emit exactly one stdout JSONL record:\n  `{ \"time\": 0.0, \"model\": \"input_reader1\", \"event\": \"start\", \"data\": {} }`.\n- The model MUST NOT emit any login request at t=0 unless stdin contains a line whose parsed timestamp equals 0.0.\n- After emitting `start`, the model may preload/parse stdin immediately (during initialization) or incrementally; however, it must preserve the externally observable timing semantics: each request is emitted and logged at its parsed absolute time.\n\nInput handling (stdin consumption and parsing):\n- Read stdin until EOF. Ignore lines that are empty or contain only whitespace.\n- For a non-empty line, split on whitespace and expect exactly 3 tokens: timestamp, valid, invalid.\n- Parse `valid` as int and require it to be 1 for a request to be considered well-formed (compatibility field). Parse `invalid` as int and require it to be either 0 or 1.\n- If a line is malformed (wrong token count, timestamp not parseable, non-integer fields, valid!=1, invalid not in {0,1}), the model must not emit any DEVS message and must not emit an `input` JSONL record for that line. It may write a diagnostic warning to stderr.\n\nScheduling and output timing:\n- For each successfully parsed request, the model creates an internal scheduled emission at absolute time `request_time`.\n- At absolute time `request_time`, the model performs both of the following (same simulation time):\n  1) Emit exactly one DEVS message on `request_out` with payload:\n     `{'request_time': request_time, 'valid': 1, 'invalid': invalid}`.\n  2) Emit exactly one stdout JSONL record:\n     `{ \"time\": request_time, \"model\": \"input_reader1\", \"event\": \"input\", \"data\": {\"valid\": 1, \"invalid\": invalid} }`.\n- If multiple requests share the same `request_time` or have very close timestamps, the model must handle them correctly by emitting one message+record per request, all at their respective absolute times. For equal timestamps, it may emit them in the same internal event or in multiple zero-time-separated internal events, but the resulting stdout stream must remain in nondecreasing `time` order.\n\nState to remember:\n- A schedule of pending parsed requests not yet emitted, each containing at least: `request_time` (float) and `invalid` (int). `valid` is always 1 for emitted requests.\n- A flag indicating whether the `start` record has been emitted.\n- Optional: bookkeeping to ensure stable ordering among requests with identical timestamps (e.g., preserve stdin order).\n\nOrdering and stdout/stderr rules:\n- Stdout must contain only JSONL objects with schema `{time, model, event, data}` and nothing else.\n- Records produced by this model must be emitted in nondecreasing absolute simulation-time order. (This model can guarantee this by sorting scheduled requests by `request_time` and emitting accordingly.)\n- Any non-JSONL diagnostics (malformed line warnings, counts, etc.) must go to stderr only.\n\nTermination / passivity:\n- After EOF is reached and all scheduled requests have been emitted (or if there were no valid requests), the model becomes passive and produces no further outputs.\n- The model does not depend on any DEVS input ports and never receives DEVS messages.\n\nEdge cases:\n- If stdin is empty or contains only malformed/blank lines: emit only the `start` record at t=0.0 and then remain passive.\n- If a parsed `request_time` is earlier than 0.0 (should not occur with the specified timestamp format): treat as malformed, emit nothing for that line, and optionally warn to stderr.\n- If input timestamps are not in chronological order: the model must still emit outputs at the correct absolute times and keep stdout in nondecreasing time order (i.e., schedule by timestamp, not by read order).",
+          "external_io": [
+            {
+              "target": "stdin",
+              "content": "READ. Source: sys.stdin. Read line-by-line until EOF. Each non-empty line format: `HH:MM:SS:mmm valid invalid` (whitespace-separated). Parse timestamp into absolute simulation time in seconds as float: HH*3600 + MM*60 + SS + mmm/1000. valid is expected to be int 1 (kept for compatibility); invalid is int 0 or 1."
+            },
+            {
+              "target": "stdout",
+              "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. Records produced by this model only: (1) At absolute t=0.0 emit `{time: 0.0, model: \"input_reader1\", event: \"start\", data: {}}`. (2) For each parsed request, at the request's parsed absolute simulation time emit `{time: <parsed_time_s>, model: \"input_reader1\", event: \"input\", data: {\"valid\": 1, \"invalid\": <0|1>}}`. Do not print any non-JSONL content to stdout."
+            },
+            {
+              "target": "stderr",
+              "content": "WRITE. Optional diagnostics only (e.g., malformed line warnings, progress). Must not write JSONL event records here."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "request_out",
+              "type": "dict",
+              "structure": "Login request message. Format: {'request_time': float, 'valid': int, 'invalid': int}. Constraints: valid==1; invalid in {0,1}. request_time is absolute simulation time in seconds parsed from input timestamp.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "For each stdin line parsed into a request, schedule emission at absolute time == request_time and send exactly one message to AAM1."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "stdin_plaintext_timestamped_event_source"
+        }
+      },
+      {
+        "class_name": "AAM1",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/AAM1.py",
+        "logic_path": "IOBS_D1.AAM1",
+        "specification": {
+          "function": "AAM1 is an atomic, leaf DEVS processing stage (AccountAccessManager) that accepts timestamped login requests on port `request_in`, processes them one-at-a-time with a fixed service time `stage_delay_s`, and upon service completion (a) writes exactly one required JSONL event record to stdout and (b) conditionally forwards the request to the next DEVS stage via port `to_anv`.\n\nSimulation time and units:\n- The DEVS simulation clock is in seconds (float). All timing decisions and emitted record `time` fields use this simulation time directly (no real-time delays).\n\nStartup behavior:\n- On initialization, AAM1 is idle, has an empty FIFO buffer, and schedules no internal event until it receives input.\n- It emits no startup messages on `to_anv` and produces no stdout records at t=0.\n\nInput handling and buffering:\n- Each message received on `request_in` must be a dict of the form `{'request_time': float, 'valid': int, 'invalid': int}`.\n- AAM1 must handle multiple requests arriving at the same simulation time or in rapid succession. It does so by enqueuing all arrivals in an unbounded FIFO queue in the order they are received by the simulator.\n- If AAM1 is idle when at least one request is available (either newly arrived or already queued), it immediately begins service on the oldest queued request at the current simulation time `t_start`.\n\nService discipline and timing:\n- AAM1 processes requests sequentially (single server). Only one request may be in service at a time.\n- Once a request begins service at time `t_start`, it completes at `t_complete = t_start + stage_delay_s`.\n- While busy, additional arrivals are only queued; they do not preempt or alter the completion time of the in-service request.\n- If `stage_delay_s == 0.0`, completion occurs at the same simulation time as service start; the model must still preserve the sequential semantics (i.e., complete one request per internal event and then, if more are queued, schedule another immediate completion).\n\nOutputs at service completion (the only time AAM1 produces outputs):\nFor the request that completes service at time `t_complete`:\n1) Stdout JSONL record (always exactly one per completed request):\n- If `invalid == 0`: emit to stdout one line JSON object exactly\n  `{ \"time\": t_complete, \"model\": \"AAM1\", \"event\": \"account_generated\", \"data\": {} }`.\n- If `invalid == 1`: emit to stdout one line JSON object exactly\n  `{ \"time\": t_complete, \"model\": \"AAM1\", \"event\": \"logout\", \"data\": {} }`.\n- The `data` object must be empty `{}`.\n\n2) DEVS port output (conditional):\n- If `invalid == 0`, emit exactly one DEVS message on output port `to_anv` at time `t_complete`. Payload is the forwarded request dict; at minimum it must preserve `{'request_time': float, 'valid': int, 'invalid': int}` unchanged.\n- If `invalid == 1`, emit no DEVS output (logout is terminal and stdout-only).\n\nOrdering and stdout constraints:\n- AAM1 prints only the records defined above to stdout.\n- Because completions occur at nondecreasing times under FIFO single-server timing, AAM1’s own stdout emissions are nondecreasing in `time`. (Global ordering across models is handled by the simulator/run harness, not by AAM1.)\n\nState that must be remembered:\n- `stage_delay_s` constant.\n- A FIFO queue of waiting request dicts.\n- Busy/idle status.\n- The currently in-service request (or equivalent) and its scheduled completion time.\n\nTermination/passivity:\n- When the queue is empty and no request is in service, AAM1 is passive (no scheduled internal event) and waits for the next `request_in`.\n\nEdge cases and validation expectations:\n- Requests are expected to have `valid == 1` and `invalid` in `{0,1}` per scenario. If malformed values are received, AAM1 should not write additional stdout records; it may optionally write a diagnostic to stderr and treat the request as invalid (i.e., produce `logout` and no DEVS output) to avoid breaking the pipeline.\n- The model must not read stdin or write any non-JSONL content to stdout.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When AAM finishes processing a request at time t_complete = t_arrival + stage_delay_s: if invalid==0 emit `{time: t_complete, model: \"AAM1\", event: \"account_generated\", data: {}}`; if invalid==1 emit `{time: t_complete, model: \"AAM1\", event: \"logout\", data: {}}`."
+            },
+            {
+              "target": "stderr",
+              "content": "WRITE. Optional diagnostics only (e.g., internal queue/busy warnings)."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "stage_delay_s",
+              "type": "float",
+              "structure": "Seconds of processing delay per request. Supplied by root IOBS_D1. Typical value: 10.0."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "request_in",
+              "type": "dict",
+              "structure": "Login request message. Format: {'request_time': float, 'valid': int, 'invalid': int}.",
+              "protocol": {
+                "initial_signal": "expects first message from InputReader1 when stdin provides one (not necessarily at t=0)",
+                "description": "Receive one message per parsed stdin request. If multiple requests arrive with close timestamps, the model must buffer and process them sequentially; each request completion occurs stage_delay_s after that request begins service."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "to_anv",
+              "type": "dict",
+              "structure": "Forwarded request for downstream verification. Format: {'request_time': float, 'valid': int, 'invalid': int}. Sent only for valid login (invalid==0).",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Emit exactly once per request that is not logged out, at the moment the AAM delay completes for that request."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "fifo_buffered_timed_service"
+        }
+      },
+      {
+        "class_name": "ANV1",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/ANV1.py",
+        "logic_path": "IOBS_D1.ANV1",
+        "specification": {
+          "function": "ANV1 is a leaf atomic DEVS processing stage that verifies account numbers for login requests forwarded by AAM1.\n\nResponsibilities and observable behavior\n- For each accepted request, ANV1 performs exactly one verification decision after a fixed processing delay stage_delay_s.\n- At the completion instant of that delay, ANV1 MUST write exactly one JSONL stdout record of event type \"verification\" with schema `{ \"time\": <float>, \"model\": \"ANV1\", \"event\": \"verification\", \"data\": {\"pass\": <0|1>, \"fail\": <0|1>} }`, where exactly one of pass/fail equals 1.\n- If the decision is pass, ANV1 MUST also emit exactly one DEVS message on output port to_pv at that same completion time. If the decision is fail, ANV1 MUST emit no DEVS output for that request (the request terminates here).\n\nSimulation time and timing rules\n- The model’s time base is simulation seconds (float), consistent with upstream request_time values.\n- Each request experiences a service time of exactly stage_delay_s.\n- If ANV1 is idle when a request arrives at simulation time t_arrival, service for that request starts at t_arrival and completes at t_arrival + stage_delay_s.\n- If ANV1 is busy when a request arrives, the request is buffered (FIFO). Service for the next request begins immediately when the prior one completes (no extra gap), so its completion time is `t_service_start + stage_delay_s`, where `t_service_start` is the previous completion time.\n- This sequential service rule ensures correct handling of multiple requests with close timestamps and preserves nondecreasing stdout event times.\n\nInput handling\n- Input port: request_in receives dicts of the form `{'request_time': float, 'valid': int, 'invalid': int}`.\n- ANV1 assumes it only receives requests that AAM1 accepted (invalid==0). If a malformed or unexpected request arrives (e.g., missing keys or invalid!=0), ANV1 should not crash; it may optionally write diagnostics to stderr and treat it as a failed verification (i.e., still consume it, wait stage_delay_s, emit the required verification JSONL with fail=1, and emit no DEVS output). This preserves the timing contract and stdout schema.\n\nRandom decision semantics\n- For each request, at the moment the request’s service completes, ANV1 draws one Bernoulli outcome using pass_probability:\n  - pass with probability pass_probability\n  - fail with probability 1 - pass_probability\n- The draw is independent per request.\n- The model relies on the program-level RNG seeding policy (set externally by the overall simulator) and does not reseed per request.\n\nState that must be remembered\n- A FIFO queue of pending request payloads.\n- Whether the server is busy/idle.\n- The payload currently in service (the request being processed).\n- The scheduled completion time for the in-service request (or equivalently, the remaining time until completion).\n- The verification outcome for the in-service request once decided (or decide it at completion time just before emitting outputs).\n\nOutputs\n- Stdout (required): At each request completion time t_complete, emit exactly one JSONL record:\n  - `time` = t_complete\n  - `model` = \"ANV1\"\n  - `event` = \"verification\"\n  - `data` = {\"pass\": 1, \"fail\": 0} on pass, else {\"pass\": 0, \"fail\": 1}\n- DEVS output port to_pv (conditional): On pass only, at the same t_complete, emit:\n  - `{'request_time': <original request_time>, 'valid': <original valid>, 'invalid': <original invalid>, 'anv_pass': 1}`\n  - No message is emitted on fail.\n\nStartup and termination\n- Startup: ANV1 is passive (idle) with an empty queue and no scheduled internal event until it receives its first request.\n- Termination: ANV1 has no special terminal action; it simply becomes passive when its queue is empty and no request is in service. Any finalization is handled by the simulation runner.\n\nEdge cases\n- stage_delay_s == 0.0: completion occurs at the same simulation time as service start; ANV1 must still preserve FIFO ordering for multiple simultaneous arrivals by processing them sequentially with zero-time internal steps while keeping stdout times nondecreasing.\n- Multiple arrivals at the same timestamp: all are enqueued in arrival order; completions occur in FIFO order separated by stage_delay_s (or same time if stage_delay_s==0, still FIFO).",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When ANV finishes at time t_complete = t_service_start + stage_delay_s, emit `{time: t_complete, model: \"ANV1\", event: \"verification\", data: {\"pass\": <0|1>, \"fail\": <0|1>}}` with exactly one of pass/fail set to 1."
+            },
+            {
+              "target": "stderr",
+              "content": "WRITE. Optional diagnostics only."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "stage_delay_s",
+              "type": "float",
+              "structure": "Seconds of processing delay per request. Supplied by root IOBS_D1. Typical value: 10.0."
+            },
+            {
+              "name": "pass_probability",
+              "type": "float",
+              "structure": "Probability of pass outcome. Supplied by root IOBS_D1. Typical value: 0.5."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "request_in",
+              "type": "dict",
+              "structure": "Request message from AAM1. Format: {'request_time': float, 'valid': int, 'invalid': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive only requests that AAM1 accepted (invalid==0). If multiple requests arrive close together, buffer and process sequentially; after the stage delay, decide pass/fail randomly using pass_probability."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "to_pv",
+              "type": "dict",
+              "structure": "Forwarded request on pass. Format: {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int}. anv_pass is 1 for forwarded messages.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Emit only when verification passes, at the moment the ANV delay completes."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "fifo_buffered_timed_service"
+        }
+      },
+      {
+        "class_name": "PV1",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/PV1.py",
+        "logic_path": "IOBS_D1.PV1",
+        "specification": {
+          "function": "PV1 is an atomic, leaf DEVS model that implements the PasswordVerifier stage in the IOBS pipeline.\n\nResponsibility\n- Accept requests that have already passed ANV1 via input port request_in.\n- For each accepted request, simulate password verification as repeated independent Bernoulli trials with per-trial success probability success_probability, continuing until the first success occurs (therefore the verification outcome is always success=1).\n- Impose a fixed processing delay stage_delay_s per request, and only when that delay completes:\n  1) write exactly one required JSONL stdout record for PV verification, and\n  2) emit exactly one DEVS message on output port to_bpm carrying the original request fields plus pv_success and pv_attempts.\n\nSimulation time and timing semantics\n- The DEVS simulation clock unit is seconds (float), matching the stdout JSONL `time` field.\n- Each request experiences a PV service time of exactly stage_delay_s seconds, measured from the moment PV1 begins service for that request (not from the request’s original request_time field).\n- If multiple requests arrive while PV1 is busy, PV1 must buffer them and process sequentially (FIFO). The service start time for the next request is the completion time of the previous one. This ensures correct handling of close timestamps and preserves nondecreasing event-time emission.\n- The completion time for a request is t_complete = t_service_start + stage_delay_s.\n\nStartup behavior\n- At initialization, PV1 is idle with an empty FIFO queue and no scheduled internal completion.\n- PV1 does not emit any startup DEVS messages and does not write anything to stdout at time 0.\n\nInput handling\n- On receiving one or more messages on request_in at the current simulation time t_now:\n  - Each message must be treated as one independent request instance.\n  - PV1 enqueues each request payload as received (dict) without modifying it at arrival time.\n  - If PV1 is idle before processing these arrivals, it immediately begins service on the oldest queued request at t_service_start = t_now and schedules its completion at t_now + stage_delay_s.\n  - If PV1 is already busy, arrivals are only enqueued; they do not change the already-scheduled completion time of the in-service request.\n\nPassword verification attempt count\n- For each request when it begins service, PV1 determines pv_attempts as the number of Bernoulli trials required to obtain the first success with probability success_probability per trial:\n  - pv_attempts is a positive integer (>= 1).\n  - Trials are independent and identically distributed.\n  - The model must conceptually “repeat until success”; it must not emit failures externally and must not terminate a request due to failure.\n  - Edge case handling: if success_probability <= 0.0, the required “eventually succeeds” behavior would be impossible; implementations should treat this as a configuration error (diagnostic to stderr) and may clamp to a minimal positive probability for continuation, but the intended/valid configuration is success_probability in (0, 1]. If success_probability >= 1.0, pv_attempts is deterministically 1.\n\nOutput behavior (on service completion)\n- When the active request completes at time t_complete:\n  1) Stdout JSONL: PV1 must print exactly one line to sys.stdout with schema\n     {\"time\": <float>, \"model\": \"PV1\", \"event\": \"verification\", \"data\": {\"success\": 1, \"attempts\": <positive int>}}\n     where time == t_complete and attempts == pv_attempts for that request.\n  2) DEVS output: PV1 must emit exactly one dict on to_bpm at the same simulation time t_complete with format:\n     {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int, 'pv_success': int, 'pv_attempts': int}\n     where pv_success == 1 and pv_attempts == pv_attempts.\n- After emitting outputs for the completed request, PV1 removes it from service and:\n  - if the FIFO queue is non-empty, immediately begins service on the next queued request at t_service_start = t_complete, scheduling its completion at t_complete + stage_delay_s;\n  - otherwise becomes idle with no scheduled internal event.\n\nOrdering and stdout constraints\n- PV1 must never write non-JSONL content to stdout.\n- Because PV1 only emits records at completion times that are monotonically increasing for sequential service, PV1’s own stdout records are naturally in nondecreasing time order.\n\nState that must be remembered\n- stage_delay_s (configuration constant).\n- success_probability (configuration constant).\n- FIFO queue of pending request dicts.\n- Busy/idle status and the currently in-service request’s computed pv_attempts.\n\nTermination\n- PV1 is passive when idle (no internal events scheduled).\n- PV1 does not define an explicit terminal action; it simply stops producing outputs when no further inputs arrive and its queue drains.\n\nValid edge cases\n- Multiple arrivals at the same simulation time: all are enqueued in arrival order and processed sequentially.\n- stage_delay_s == 0.0: completion occurs at the same simulation time as service start; PV1 must still emit exactly once per request and preserve FIFO ordering (potentially via immediate successive internal events at the same timestamp, depending on framework semantics).\n- success_probability == 1.0: attempts is always 1.\n- success_probability very small but > 0: attempts may be large; PV1 must still compute it and proceed (no external retries/events).",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When PV finishes at time t_complete = t_service_start + stage_delay_s, emit `{time: t_complete, model: \"PV1\", event: \"verification\", data: {\"success\": 1, \"attempts\": <positive int>}}` where attempts is the number of Bernoulli trials needed to get first success with probability success_probability."
+            },
+            {
+              "target": "stderr",
+              "content": "WRITE. Optional diagnostics only."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "stage_delay_s",
+              "type": "float",
+              "structure": "Seconds of processing delay per request. Supplied by root IOBS_D1. Typical value: 10.0."
+            },
+            {
+              "name": "success_probability",
+              "type": "float",
+              "structure": "Per-attempt success probability. Supplied by root IOBS_D1. Typical value: 0.5."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "request_in",
+              "type": "dict",
+              "structure": "Request message from ANV1. Format: {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive only requests that passed ANV. Determine attempts count via repeated Bernoulli trials until success; success is always 1 in the emitted stdout record."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "to_bpm",
+              "type": "dict",
+              "structure": "Forwarded request after password verification success. Format: {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int, 'pv_success': int, 'pv_attempts': int}. pv_success is 1; pv_attempts is positive int.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Emit exactly once per received request, at the moment the PV delay completes."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "fifo_buffered_timed_service"
+        }
+      },
+      {
+        "class_name": "BPM1",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/BPM1.py",
+        "logic_path": "IOBS_D1.BPM1",
+        "specification": {
+          "function": "Atomic BillPaymentManager (BPM1) that provides fixed-delay bill generation and forwards the bill to TPM1 while logging the required JSONL `bill` event.\n\nResponsibilities and observable behavior\n- Accepts successful password-verification requests from PV1 on `request_in`.\n- Buffers and processes requests sequentially (FIFO) to correctly handle multiple arrivals with close timestamps.\n- For each accepted request, starts service at the later of (a) the request’s arrival simulation time to BPM1 and (b) the time BPM1 becomes idle.\n- Completes service exactly `stage_delay_s` seconds after service start. At completion time `t_complete`, BPM1:\n  1) Chooses an integer bill amount subject to constraints (see “Bill amount generation and constraints”).\n  2) Writes exactly one stdout JSONL record: `{ \"time\": t_complete, \"model\": \"BPM1\", \"event\": \"bill\", \"data\": {\"amount\": amount} }`.\n  3) Emits exactly one DEVS output on `bill_out` with payload `{'amount': amount}` at the same simulation time `t_complete`.\n\nSimulation time and ordering\n- All timing is in simulation seconds (float).\n- The `bill` JSONL record time equals the DEVS output emission time for `bill_out`.\n- When multiple requests are processed, completion times are nondecreasing because BPM1 is single-server FIFO with fixed service time.\n\nState to remember\n- `remaining_balance` (int): the latest known remaining balance used to constrain bill generation.\n  - Initialized to `initial_remaining_balance` at model start.\n  - Updated whenever a message arrives on `balance_update_in`.\n- A FIFO queue of pending PV-success requests awaiting service.\n- Busy/idle status and (when busy) the scheduled completion time for the in-service request.\n\nInput handling\n- `request_in` (from PV1): each message represents a request that has already succeeded password verification.\n  - On receipt, enqueue the request.\n  - If BPM1 is idle, begin service immediately at the current simulation time; otherwise keep it queued.\n- `balance_update_in` (from TPM1): asynchronous feedback messages of format `{'remaining': int, 'count': int}`.\n  - On receipt, set `remaining_balance` to the provided `remaining`.\n  - These updates do not interrupt or modify an already in-service request’s scheduled completion time.\n  - The most recently received `remaining_balance` value at the moment a bill is generated (service completion) is the value used for constraining that bill.\n\nBill amount generation and constraints\n- At each service completion, generate `amount` as a random integer in `[bill_min, bill_max]` additionally constrained by the current `remaining_balance`:\n  - Let `cap = min(bill_max, remaining_balance)`.\n  - If `cap < bill_min` (e.g., remaining balance is below the minimum), then set `amount = cap` (which will be < bill_min) would violate the stated constraint; therefore BPM1 must instead clamp to a feasible nonnegative payment: set `amount = max(0, remaining_balance)` and also ensure `amount <= bill_max`. Concretely: `amount = max(0, min(bill_max, remaining_balance))`. This preserves the requirement that the amount must not exceed remaining balance and stays within the scenario’s nonnegative bill domain.\n  - Otherwise (normal case), sample uniformly from integers `[bill_min, cap]`.\n- The chosen `amount` is used both for stdout logging and for the `bill_out` message.\n\nTermination\n- BPM1 has no autonomous termination condition. It remains passive when idle with an empty queue.\n- Any optional diagnostics may be written to stderr, but stdout must contain only the required JSONL event records.\n\nEdge cases\n- Multiple close-timestamp requests: handled via FIFO buffering and single in-flight service; each request’s completion time is `service_start + stage_delay_s` where `service_start` accounts for prior queued work.\n- Balance updates can arrive at any time; only the latest value at bill-generation time affects the constraint for that bill; updates do not retroactively change already-emitted bills.\n- If remaining balance is 0, the generated amount is 0 and is still emitted/logged once per processed request.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When BPM finishes at time t_complete = t_service_start + stage_delay_s, emit `{time: t_complete, model: \"BPM1\", event: \"bill\", data: {\"amount\": <int>}}` where amount is an int in [bill_min, bill_max] additionally constrained by current remaining balance (amount <= remaining)."
+            },
+            {
+              "target": "stderr",
+              "content": "WRITE. Optional diagnostics only."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "stage_delay_s",
+              "type": "float",
+              "structure": "Seconds of processing delay per request. Supplied by root IOBS_D1. Typical value: 10.0."
+            },
+            {
+              "name": "bill_min",
+              "type": "int",
+              "structure": "Minimum bill amount inclusive. Supplied by root IOBS_D1. Typical value: 0."
+            },
+            {
+              "name": "bill_max",
+              "type": "int",
+              "structure": "Maximum bill amount inclusive (before constraining by remaining). Supplied by root IOBS_D1. Typical value: 40."
+            },
+            {
+              "name": "initial_remaining_balance",
+              "type": "int",
+              "structure": "Initial remaining balance to use until TPM1 feedback is received. Supplied by root IOBS_D1 from tpm_initial_balance. Typical value: 3000."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "request_in",
+              "type": "dict",
+              "structure": "Request message from PV1. Format: {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int, 'pv_success': int, 'pv_attempts': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive one message per request that passed PV; after delay, generate bill amount constrained by the latest known remaining balance."
+              }
+            },
+            {
+              "name": "balance_update_in",
+              "type": "dict",
+              "structure": "Balance feedback from TPM1. Format: {'remaining': int, 'count': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive asynchronous updates after TPM1 completes a transaction. BPM1 uses the most recent remaining value to constrain subsequent bill generation."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "bill_out",
+              "type": "dict",
+              "structure": "Bill message to TPM1. Format: {'amount': int}. Constraint: bill_min <= amount <= bill_max and amount <= current remaining balance.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Emit exactly once per processed request, at the moment the BPM delay completes."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "fifo_buffered_timed_service"
+        }
+      },
+      {
+        "class_name": "TPM1",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/TPM1.py",
+        "logic_path": "IOBS_D1.TPM1",
+        "specification": {
+          "function": "Atomic TransactionProcessManager (TPM1) that provides fixed-delay, sequential transaction processing with balance tracking.\n\nResponsibilities and state\n- Maintain two persistent state variables:\n  - balance (int): initialized to initial_balance at model start.\n  - transaction_count (int): initialized to 0 at model start.\n- Maintain a FIFO waiting buffer of incoming bills (each bill is a dict {'amount': int}).\n- Maintain at most one in-service bill at a time (the “current” bill being processed).\n- Maintain the scheduled completion time for the in-service bill (or no timer when idle).\n\nSimulation time and delay semantics\n- The DEVS simulation clock unit is seconds (float).\n- Each accepted bill requires exactly stage_delay_s seconds of processing time.\n- If a bill arrives while TPM1 is idle, it begins service immediately at the current simulation time t, and completes at t + stage_delay_s.\n- If a bill arrives while TPM1 is busy, it is enqueued and will begin service only after all earlier bills complete.\n- For multiple bills arriving at the same simulation time, TPM1 must enqueue them in arrival order and process them sequentially; completion times must be nondecreasing.\n\nInput handling (bill_in)\n- On receiving one or more messages on bill_in at simulation time t:\n  - For each message, validate minimally that it is a dict containing key 'amount' with an int value.\n  - Enqueue each bill for processing.\n  - If TPM1 is idle after enqueuing, immediately start service for the head-of-line bill (service_start = t) and schedule its completion at service_start + stage_delay_s.\n- Edge cases:\n  - amount may be 0; this is a valid transaction that still consumes stage_delay_s and increments transaction_count.\n  - If amount exceeds current balance, TPM1 still applies the deduction as specified by its contract (remaining may become negative). (Normally prevented by BPM1’s constraint, but TPM1 does not rely on it.)\n\nInternal completion behavior (end of service)\n- When the in-service bill completes at time t_complete:\n  - Compute new_balance = balance - amount_of_in_service_bill.\n  - Update balance := new_balance.\n  - Update transaction_count := transaction_count + 1.\n  - Emit exactly one stdout JSONL record at time t_complete with:\n    - model == \"TPM1\"\n    - event == \"transaction\"\n    - data == {\"remaining\": balance, \"count\": transaction_count}\n  - Emit exactly one DEVS output message on balance_update_out at the same simulation time t_complete with payload:\n    - {'remaining': balance, 'count': transaction_count}\n  - Clear the in-service bill.\n  - If the waiting buffer is non-empty, immediately start service for the next bill at service_start = t_complete and schedule the next completion at t_complete + stage_delay_s.\n\nOutput timing and ordering constraints\n- The JSONL record and the balance_update_out message for a given transaction occur at the same simulation time (the service completion time).\n- TPM1 must not write anything else to stdout besides the required JSONL transaction records.\n- Produced stdout records are inherently in nondecreasing simulation-time order because TPM1 processes bills sequentially and logs only at completion times.\n\nStartup and termination\n- Startup: no autonomous outputs; TPM1 is passive until the first bill arrives.\n- Termination: no special finalization output; TPM1 may end with queued/in-flight work if the overall simulator stops early (no partial transaction record is emitted unless its completion time is reached).",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When TPM finishes at time t_complete = t_service_start + stage_delay_s, emit `{time: t_complete, model: \"TPM1\", event: \"transaction\", data: {\"remaining\": <int>, \"count\": <positive int>}}` where remaining is updated balance after subtracting amount and count is total completed transactions so far."
+            },
+            {
+              "target": "stderr",
+              "content": "WRITE. Optional diagnostics only."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "stage_delay_s",
+              "type": "float",
+              "structure": "Seconds of processing delay per transaction. Supplied by root IOBS_D1. Typical value: 10.0."
+            },
+            {
+              "name": "initial_balance",
+              "type": "int",
+              "structure": "Initial account balance. Supplied by root IOBS_D1. Typical value: 3000."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "bill_in",
+              "type": "dict",
+              "structure": "Bill message from BPM1. Format: {'amount': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive one bill per successful end-to-end request. If multiple bills arrive close together, buffer and process sequentially; after delay, apply deduction and update internal balance and transaction count."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "balance_update_out",
+              "type": "dict",
+              "structure": "Balance feedback to BPM1. Format: {'remaining': int, 'count': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Emit after each completed transaction so BPM1 can constrain future bill generation by remaining balance."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "fifo_buffered_timed_service"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect InputReader1.request_out to AAM1.request_in.",
+      "Connect AAM1.to_anv to ANV1.request_in.",
+      "Connect ANV1.to_pv to PV1.request_in.",
+      "Connect PV1.to_bpm to BPM1.request_in.",
+      "Connect BPM1.bill_out to TPM1.bill_in.",
+      "Connect TPM1.balance_update_out to BPM1.balance_update_in."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "InputReader1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "InputReader1",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/InputReader1.py",
+          "logic_path": "IOBS_D1.InputReader1",
+          "specification": {
+            "function": "InputReader1 is a leaf atomic DEVS source model and the only model allowed to consume dynamic external input from sys.stdin. It reads stdin line-by-line until EOF, interprets each non-empty line as one login request with whitespace-separated fields `HH:MM:SS:mmm valid invalid`, converts the timestamp to an absolute simulation time in seconds (float), and schedules exactly one DEVS output message on port `request_out` at that absolute time. It also produces required JSONL observations on stdout: one `start` record at absolute simulation time 0.0, and one `input` record for each successfully parsed request at that request’s absolute time.\n\nSimulation time basis and conversion:\n- The DEVS simulation clock unit is seconds (float).\n- For each parsed timestamp token `HH:MM:SS:mmm`, compute `request_time = HH*3600 + MM*60 + SS + (mmm/1000.0)`.\n- The computed `request_time` is treated as an absolute simulation time (not relative to model start).\n\nStartup behavior (t = 0):\n- At the beginning of the simulation (absolute time 0.0), emit exactly one stdout JSONL record:\n  `{ \"time\": 0.0, \"model\": \"input_reader1\", \"event\": \"start\", \"data\": {} }`.\n- The model MUST NOT emit any login request at t=0 unless stdin contains a line whose parsed timestamp equals 0.0.\n- After emitting `start`, the model may preload/parse stdin immediately (during initialization) or incrementally; however, it must preserve the externally observable timing semantics: each request is emitted and logged at its parsed absolute time.\n\nInput handling (stdin consumption and parsing):\n- Read stdin until EOF. Ignore lines that are empty or contain only whitespace.\n- For a non-empty line, split on whitespace and expect exactly 3 tokens: timestamp, valid, invalid.\n- Parse `valid` as int and require it to be 1 for a request to be considered well-formed (compatibility field). Parse `invalid` as int and require it to be either 0 or 1.\n- If a line is malformed (wrong token count, timestamp not parseable, non-integer fields, valid!=1, invalid not in {0,1}), the model must not emit any DEVS message and must not emit an `input` JSONL record for that line. It may write a diagnostic warning to stderr.\n\nScheduling and output timing:\n- For each successfully parsed request, the model creates an internal scheduled emission at absolute time `request_time`.\n- At absolute time `request_time`, the model performs both of the following (same simulation time):\n  1) Emit exactly one DEVS message on `request_out` with payload:\n     `{'request_time': request_time, 'valid': 1, 'invalid': invalid}`.\n  2) Emit exactly one stdout JSONL record:\n     `{ \"time\": request_time, \"model\": \"input_reader1\", \"event\": \"input\", \"data\": {\"valid\": 1, \"invalid\": invalid} }`.\n- If multiple requests share the same `request_time` or have very close timestamps, the model must handle them correctly by emitting one message+record per request, all at their respective absolute times. For equal timestamps, it may emit them in the same internal event or in multiple zero-time-separated internal events, but the resulting stdout stream must remain in nondecreasing `time` order.\n\nState to remember:\n- A schedule of pending parsed requests not yet emitted, each containing at least: `request_time` (float) and `invalid` (int). `valid` is always 1 for emitted requests.\n- A flag indicating whether the `start` record has been emitted.\n- Optional: bookkeeping to ensure stable ordering among requests with identical timestamps (e.g., preserve stdin order).\n\nOrdering and stdout/stderr rules:\n- Stdout must contain only JSONL objects with schema `{time, model, event, data}` and nothing else.\n- Records produced by this model must be emitted in nondecreasing absolute simulation-time order. (This model can guarantee this by sorting scheduled requests by `request_time` and emitting accordingly.)\n- Any non-JSONL diagnostics (malformed line warnings, counts, etc.) must go to stderr only.\n\nTermination / passivity:\n- After EOF is reached and all scheduled requests have been emitted (or if there were no valid requests), the model becomes passive and produces no further outputs.\n- The model does not depend on any DEVS input ports and never receives DEVS messages.\n\nEdge cases:\n- If stdin is empty or contains only malformed/blank lines: emit only the `start` record at t=0.0 and then remain passive.\n- If a parsed `request_time` is earlier than 0.0 (should not occur with the specified timestamp format): treat as malformed, emit nothing for that line, and optionally warn to stderr.\n- If input timestamps are not in chronological order: the model must still emit outputs at the correct absolute times and keep stdout in nondecreasing time order (i.e., schedule by timestamp, not by read order).",
+            "external_io": [
+              {
+                "target": "stdin",
+                "content": "READ. Source: sys.stdin. Read line-by-line until EOF. Each non-empty line format: `HH:MM:SS:mmm valid invalid` (whitespace-separated). Parse timestamp into absolute simulation time in seconds as float: HH*3600 + MM*60 + SS + mmm/1000. valid is expected to be int 1 (kept for compatibility); invalid is int 0 or 1."
+              },
+              {
+                "target": "stdout",
+                "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. Records produced by this model only: (1) At absolute t=0.0 emit `{time: 0.0, model: \"input_reader1\", event: \"start\", data: {}}`. (2) For each parsed request, at the request's parsed absolute simulation time emit `{time: <parsed_time_s>, model: \"input_reader1\", event: \"input\", data: {\"valid\": 1, \"invalid\": <0|1>}}`. Do not print any non-JSONL content to stdout."
+              },
+              {
+                "target": "stderr",
+                "content": "WRITE. Optional diagnostics only (e.g., malformed line warnings, progress). Must not write JSONL event records here."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "request_out",
+                "type": "dict",
+                "structure": "Login request message. Format: {'request_time': float, 'valid': int, 'invalid': int}. Constraints: valid==1; invalid in {0,1}. request_time is absolute simulation time in seconds parsed from input timestamp.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "For each stdin line parsed into a request, schedule emission at absolute time == request_time and send exactly one message to AAM1."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "stdin_plaintext_timestamped_event_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "AAM1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "AAM1",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/AAM1.py",
+          "logic_path": "IOBS_D1.AAM1",
+          "specification": {
+            "function": "AAM1 is an atomic, leaf DEVS processing stage (AccountAccessManager) that accepts timestamped login requests on port `request_in`, processes them one-at-a-time with a fixed service time `stage_delay_s`, and upon service completion (a) writes exactly one required JSONL event record to stdout and (b) conditionally forwards the request to the next DEVS stage via port `to_anv`.\n\nSimulation time and units:\n- The DEVS simulation clock is in seconds (float). All timing decisions and emitted record `time` fields use this simulation time directly (no real-time delays).\n\nStartup behavior:\n- On initialization, AAM1 is idle, has an empty FIFO buffer, and schedules no internal event until it receives input.\n- It emits no startup messages on `to_anv` and produces no stdout records at t=0.\n\nInput handling and buffering:\n- Each message received on `request_in` must be a dict of the form `{'request_time': float, 'valid': int, 'invalid': int}`.\n- AAM1 must handle multiple requests arriving at the same simulation time or in rapid succession. It does so by enqueuing all arrivals in an unbounded FIFO queue in the order they are received by the simulator.\n- If AAM1 is idle when at least one request is available (either newly arrived or already queued), it immediately begins service on the oldest queued request at the current simulation time `t_start`.\n\nService discipline and timing:\n- AAM1 processes requests sequentially (single server). Only one request may be in service at a time.\n- Once a request begins service at time `t_start`, it completes at `t_complete = t_start + stage_delay_s`.\n- While busy, additional arrivals are only queued; they do not preempt or alter the completion time of the in-service request.\n- If `stage_delay_s == 0.0`, completion occurs at the same simulation time as service start; the model must still preserve the sequential semantics (i.e., complete one request per internal event and then, if more are queued, schedule another immediate completion).\n\nOutputs at service completion (the only time AAM1 produces outputs):\nFor the request that completes service at time `t_complete`:\n1) Stdout JSONL record (always exactly one per completed request):\n- If `invalid == 0`: emit to stdout one line JSON object exactly\n  `{ \"time\": t_complete, \"model\": \"AAM1\", \"event\": \"account_generated\", \"data\": {} }`.\n- If `invalid == 1`: emit to stdout one line JSON object exactly\n  `{ \"time\": t_complete, \"model\": \"AAM1\", \"event\": \"logout\", \"data\": {} }`.\n- The `data` object must be empty `{}`.\n\n2) DEVS port output (conditional):\n- If `invalid == 0`, emit exactly one DEVS message on output port `to_anv` at time `t_complete`. Payload is the forwarded request dict; at minimum it must preserve `{'request_time': float, 'valid': int, 'invalid': int}` unchanged.\n- If `invalid == 1`, emit no DEVS output (logout is terminal and stdout-only).\n\nOrdering and stdout constraints:\n- AAM1 prints only the records defined above to stdout.\n- Because completions occur at nondecreasing times under FIFO single-server timing, AAM1’s own stdout emissions are nondecreasing in `time`. (Global ordering across models is handled by the simulator/run harness, not by AAM1.)\n\nState that must be remembered:\n- `stage_delay_s` constant.\n- A FIFO queue of waiting request dicts.\n- Busy/idle status.\n- The currently in-service request (or equivalent) and its scheduled completion time.\n\nTermination/passivity:\n- When the queue is empty and no request is in service, AAM1 is passive (no scheduled internal event) and waits for the next `request_in`.\n\nEdge cases and validation expectations:\n- Requests are expected to have `valid == 1` and `invalid` in `{0,1}` per scenario. If malformed values are received, AAM1 should not write additional stdout records; it may optionally write a diagnostic to stderr and treat the request as invalid (i.e., produce `logout` and no DEVS output) to avoid breaking the pipeline.\n- The model must not read stdin or write any non-JSONL content to stdout.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When AAM finishes processing a request at time t_complete = t_arrival + stage_delay_s: if invalid==0 emit `{time: t_complete, model: \"AAM1\", event: \"account_generated\", data: {}}`; if invalid==1 emit `{time: t_complete, model: \"AAM1\", event: \"logout\", data: {}}`."
+              },
+              {
+                "target": "stderr",
+                "content": "WRITE. Optional diagnostics only (e.g., internal queue/busy warnings)."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "stage_delay_s",
+                "type": "float",
+                "structure": "Seconds of processing delay per request. Supplied by root IOBS_D1. Typical value: 10.0."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "request_in",
+                "type": "dict",
+                "structure": "Login request message. Format: {'request_time': float, 'valid': int, 'invalid': int}.",
+                "protocol": {
+                  "initial_signal": "expects first message from InputReader1 when stdin provides one (not necessarily at t=0)",
+                  "description": "Receive one message per parsed stdin request. If multiple requests arrive with close timestamps, the model must buffer and process them sequentially; each request completion occurs stage_delay_s after that request begins service."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "to_anv",
+                "type": "dict",
+                "structure": "Forwarded request for downstream verification. Format: {'request_time': float, 'valid': int, 'invalid': int}. Sent only for valid login (invalid==0).",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Emit exactly once per request that is not logged out, at the moment the AAM delay completes for that request."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "fifo_buffered_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "ANV1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "ANV1",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/ANV1.py",
+          "logic_path": "IOBS_D1.ANV1",
+          "specification": {
+            "function": "ANV1 is a leaf atomic DEVS processing stage that verifies account numbers for login requests forwarded by AAM1.\n\nResponsibilities and observable behavior\n- For each accepted request, ANV1 performs exactly one verification decision after a fixed processing delay stage_delay_s.\n- At the completion instant of that delay, ANV1 MUST write exactly one JSONL stdout record of event type \"verification\" with schema `{ \"time\": <float>, \"model\": \"ANV1\", \"event\": \"verification\", \"data\": {\"pass\": <0|1>, \"fail\": <0|1>} }`, where exactly one of pass/fail equals 1.\n- If the decision is pass, ANV1 MUST also emit exactly one DEVS message on output port to_pv at that same completion time. If the decision is fail, ANV1 MUST emit no DEVS output for that request (the request terminates here).\n\nSimulation time and timing rules\n- The model’s time base is simulation seconds (float), consistent with upstream request_time values.\n- Each request experiences a service time of exactly stage_delay_s.\n- If ANV1 is idle when a request arrives at simulation time t_arrival, service for that request starts at t_arrival and completes at t_arrival + stage_delay_s.\n- If ANV1 is busy when a request arrives, the request is buffered (FIFO). Service for the next request begins immediately when the prior one completes (no extra gap), so its completion time is `t_service_start + stage_delay_s`, where `t_service_start` is the previous completion time.\n- This sequential service rule ensures correct handling of multiple requests with close timestamps and preserves nondecreasing stdout event times.\n\nInput handling\n- Input port: request_in receives dicts of the form `{'request_time': float, 'valid': int, 'invalid': int}`.\n- ANV1 assumes it only receives requests that AAM1 accepted (invalid==0). If a malformed or unexpected request arrives (e.g., missing keys or invalid!=0), ANV1 should not crash; it may optionally write diagnostics to stderr and treat it as a failed verification (i.e., still consume it, wait stage_delay_s, emit the required verification JSONL with fail=1, and emit no DEVS output). This preserves the timing contract and stdout schema.\n\nRandom decision semantics\n- For each request, at the moment the request’s service completes, ANV1 draws one Bernoulli outcome using pass_probability:\n  - pass with probability pass_probability\n  - fail with probability 1 - pass_probability\n- The draw is independent per request.\n- The model relies on the program-level RNG seeding policy (set externally by the overall simulator) and does not reseed per request.\n\nState that must be remembered\n- A FIFO queue of pending request payloads.\n- Whether the server is busy/idle.\n- The payload currently in service (the request being processed).\n- The scheduled completion time for the in-service request (or equivalently, the remaining time until completion).\n- The verification outcome for the in-service request once decided (or decide it at completion time just before emitting outputs).\n\nOutputs\n- Stdout (required): At each request completion time t_complete, emit exactly one JSONL record:\n  - `time` = t_complete\n  - `model` = \"ANV1\"\n  - `event` = \"verification\"\n  - `data` = {\"pass\": 1, \"fail\": 0} on pass, else {\"pass\": 0, \"fail\": 1}\n- DEVS output port to_pv (conditional): On pass only, at the same t_complete, emit:\n  - `{'request_time': <original request_time>, 'valid': <original valid>, 'invalid': <original invalid>, 'anv_pass': 1}`\n  - No message is emitted on fail.\n\nStartup and termination\n- Startup: ANV1 is passive (idle) with an empty queue and no scheduled internal event until it receives its first request.\n- Termination: ANV1 has no special terminal action; it simply becomes passive when its queue is empty and no request is in service. Any finalization is handled by the simulation runner.\n\nEdge cases\n- stage_delay_s == 0.0: completion occurs at the same simulation time as service start; ANV1 must still preserve FIFO ordering for multiple simultaneous arrivals by processing them sequentially with zero-time internal steps while keeping stdout times nondecreasing.\n- Multiple arrivals at the same timestamp: all are enqueued in arrival order; completions occur in FIFO order separated by stage_delay_s (or same time if stage_delay_s==0, still FIFO).",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When ANV finishes at time t_complete = t_service_start + stage_delay_s, emit `{time: t_complete, model: \"ANV1\", event: \"verification\", data: {\"pass\": <0|1>, \"fail\": <0|1>}}` with exactly one of pass/fail set to 1."
+              },
+              {
+                "target": "stderr",
+                "content": "WRITE. Optional diagnostics only."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "stage_delay_s",
+                "type": "float",
+                "structure": "Seconds of processing delay per request. Supplied by root IOBS_D1. Typical value: 10.0."
+              },
+              {
+                "name": "pass_probability",
+                "type": "float",
+                "structure": "Probability of pass outcome. Supplied by root IOBS_D1. Typical value: 0.5."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "request_in",
+                "type": "dict",
+                "structure": "Request message from AAM1. Format: {'request_time': float, 'valid': int, 'invalid': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive only requests that AAM1 accepted (invalid==0). If multiple requests arrive close together, buffer and process sequentially; after the stage delay, decide pass/fail randomly using pass_probability."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "to_pv",
+                "type": "dict",
+                "structure": "Forwarded request on pass. Format: {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int}. anv_pass is 1 for forwarded messages.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Emit only when verification passes, at the moment the ANV delay completes."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "fifo_buffered_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "PV1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "PV1",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/PV1.py",
+          "logic_path": "IOBS_D1.PV1",
+          "specification": {
+            "function": "PV1 is an atomic, leaf DEVS model that implements the PasswordVerifier stage in the IOBS pipeline.\n\nResponsibility\n- Accept requests that have already passed ANV1 via input port request_in.\n- For each accepted request, simulate password verification as repeated independent Bernoulli trials with per-trial success probability success_probability, continuing until the first success occurs (therefore the verification outcome is always success=1).\n- Impose a fixed processing delay stage_delay_s per request, and only when that delay completes:\n  1) write exactly one required JSONL stdout record for PV verification, and\n  2) emit exactly one DEVS message on output port to_bpm carrying the original request fields plus pv_success and pv_attempts.\n\nSimulation time and timing semantics\n- The DEVS simulation clock unit is seconds (float), matching the stdout JSONL `time` field.\n- Each request experiences a PV service time of exactly stage_delay_s seconds, measured from the moment PV1 begins service for that request (not from the request’s original request_time field).\n- If multiple requests arrive while PV1 is busy, PV1 must buffer them and process sequentially (FIFO). The service start time for the next request is the completion time of the previous one. This ensures correct handling of close timestamps and preserves nondecreasing event-time emission.\n- The completion time for a request is t_complete = t_service_start + stage_delay_s.\n\nStartup behavior\n- At initialization, PV1 is idle with an empty FIFO queue and no scheduled internal completion.\n- PV1 does not emit any startup DEVS messages and does not write anything to stdout at time 0.\n\nInput handling\n- On receiving one or more messages on request_in at the current simulation time t_now:\n  - Each message must be treated as one independent request instance.\n  - PV1 enqueues each request payload as received (dict) without modifying it at arrival time.\n  - If PV1 is idle before processing these arrivals, it immediately begins service on the oldest queued request at t_service_start = t_now and schedules its completion at t_now + stage_delay_s.\n  - If PV1 is already busy, arrivals are only enqueued; they do not change the already-scheduled completion time of the in-service request.\n\nPassword verification attempt count\n- For each request when it begins service, PV1 determines pv_attempts as the number of Bernoulli trials required to obtain the first success with probability success_probability per trial:\n  - pv_attempts is a positive integer (>= 1).\n  - Trials are independent and identically distributed.\n  - The model must conceptually “repeat until success”; it must not emit failures externally and must not terminate a request due to failure.\n  - Edge case handling: if success_probability <= 0.0, the required “eventually succeeds” behavior would be impossible; implementations should treat this as a configuration error (diagnostic to stderr) and may clamp to a minimal positive probability for continuation, but the intended/valid configuration is success_probability in (0, 1]. If success_probability >= 1.0, pv_attempts is deterministically 1.\n\nOutput behavior (on service completion)\n- When the active request completes at time t_complete:\n  1) Stdout JSONL: PV1 must print exactly one line to sys.stdout with schema\n     {\"time\": <float>, \"model\": \"PV1\", \"event\": \"verification\", \"data\": {\"success\": 1, \"attempts\": <positive int>}}\n     where time == t_complete and attempts == pv_attempts for that request.\n  2) DEVS output: PV1 must emit exactly one dict on to_bpm at the same simulation time t_complete with format:\n     {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int, 'pv_success': int, 'pv_attempts': int}\n     where pv_success == 1 and pv_attempts == pv_attempts.\n- After emitting outputs for the completed request, PV1 removes it from service and:\n  - if the FIFO queue is non-empty, immediately begins service on the next queued request at t_service_start = t_complete, scheduling its completion at t_complete + stage_delay_s;\n  - otherwise becomes idle with no scheduled internal event.\n\nOrdering and stdout constraints\n- PV1 must never write non-JSONL content to stdout.\n- Because PV1 only emits records at completion times that are monotonically increasing for sequential service, PV1’s own stdout records are naturally in nondecreasing time order.\n\nState that must be remembered\n- stage_delay_s (configuration constant).\n- success_probability (configuration constant).\n- FIFO queue of pending request dicts.\n- Busy/idle status and the currently in-service request’s computed pv_attempts.\n\nTermination\n- PV1 is passive when idle (no internal events scheduled).\n- PV1 does not define an explicit terminal action; it simply stops producing outputs when no further inputs arrive and its queue drains.\n\nValid edge cases\n- Multiple arrivals at the same simulation time: all are enqueued in arrival order and processed sequentially.\n- stage_delay_s == 0.0: completion occurs at the same simulation time as service start; PV1 must still emit exactly once per request and preserve FIFO ordering (potentially via immediate successive internal events at the same timestamp, depending on framework semantics).\n- success_probability == 1.0: attempts is always 1.\n- success_probability very small but > 0: attempts may be large; PV1 must still compute it and proceed (no external retries/events).",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When PV finishes at time t_complete = t_service_start + stage_delay_s, emit `{time: t_complete, model: \"PV1\", event: \"verification\", data: {\"success\": 1, \"attempts\": <positive int>}}` where attempts is the number of Bernoulli trials needed to get first success with probability success_probability."
+              },
+              {
+                "target": "stderr",
+                "content": "WRITE. Optional diagnostics only."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "stage_delay_s",
+                "type": "float",
+                "structure": "Seconds of processing delay per request. Supplied by root IOBS_D1. Typical value: 10.0."
+              },
+              {
+                "name": "success_probability",
+                "type": "float",
+                "structure": "Per-attempt success probability. Supplied by root IOBS_D1. Typical value: 0.5."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "request_in",
+                "type": "dict",
+                "structure": "Request message from ANV1. Format: {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive only requests that passed ANV. Determine attempts count via repeated Bernoulli trials until success; success is always 1 in the emitted stdout record."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "to_bpm",
+                "type": "dict",
+                "structure": "Forwarded request after password verification success. Format: {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int, 'pv_success': int, 'pv_attempts': int}. pv_success is 1; pv_attempts is positive int.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Emit exactly once per received request, at the moment the PV delay completes."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "fifo_buffered_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "BPM1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "BPM1",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/BPM1.py",
+          "logic_path": "IOBS_D1.BPM1",
+          "specification": {
+            "function": "Atomic BillPaymentManager (BPM1) that provides fixed-delay bill generation and forwards the bill to TPM1 while logging the required JSONL `bill` event.\n\nResponsibilities and observable behavior\n- Accepts successful password-verification requests from PV1 on `request_in`.\n- Buffers and processes requests sequentially (FIFO) to correctly handle multiple arrivals with close timestamps.\n- For each accepted request, starts service at the later of (a) the request’s arrival simulation time to BPM1 and (b) the time BPM1 becomes idle.\n- Completes service exactly `stage_delay_s` seconds after service start. At completion time `t_complete`, BPM1:\n  1) Chooses an integer bill amount subject to constraints (see “Bill amount generation and constraints”).\n  2) Writes exactly one stdout JSONL record: `{ \"time\": t_complete, \"model\": \"BPM1\", \"event\": \"bill\", \"data\": {\"amount\": amount} }`.\n  3) Emits exactly one DEVS output on `bill_out` with payload `{'amount': amount}` at the same simulation time `t_complete`.\n\nSimulation time and ordering\n- All timing is in simulation seconds (float).\n- The `bill` JSONL record time equals the DEVS output emission time for `bill_out`.\n- When multiple requests are processed, completion times are nondecreasing because BPM1 is single-server FIFO with fixed service time.\n\nState to remember\n- `remaining_balance` (int): the latest known remaining balance used to constrain bill generation.\n  - Initialized to `initial_remaining_balance` at model start.\n  - Updated whenever a message arrives on `balance_update_in`.\n- A FIFO queue of pending PV-success requests awaiting service.\n- Busy/idle status and (when busy) the scheduled completion time for the in-service request.\n\nInput handling\n- `request_in` (from PV1): each message represents a request that has already succeeded password verification.\n  - On receipt, enqueue the request.\n  - If BPM1 is idle, begin service immediately at the current simulation time; otherwise keep it queued.\n- `balance_update_in` (from TPM1): asynchronous feedback messages of format `{'remaining': int, 'count': int}`.\n  - On receipt, set `remaining_balance` to the provided `remaining`.\n  - These updates do not interrupt or modify an already in-service request’s scheduled completion time.\n  - The most recently received `remaining_balance` value at the moment a bill is generated (service completion) is the value used for constraining that bill.\n\nBill amount generation and constraints\n- At each service completion, generate `amount` as a random integer in `[bill_min, bill_max]` additionally constrained by the current `remaining_balance`:\n  - Let `cap = min(bill_max, remaining_balance)`.\n  - If `cap < bill_min` (e.g., remaining balance is below the minimum), then set `amount = cap` (which will be < bill_min) would violate the stated constraint; therefore BPM1 must instead clamp to a feasible nonnegative payment: set `amount = max(0, remaining_balance)` and also ensure `amount <= bill_max`. Concretely: `amount = max(0, min(bill_max, remaining_balance))`. This preserves the requirement that the amount must not exceed remaining balance and stays within the scenario’s nonnegative bill domain.\n  - Otherwise (normal case), sample uniformly from integers `[bill_min, cap]`.\n- The chosen `amount` is used both for stdout logging and for the `bill_out` message.\n\nTermination\n- BPM1 has no autonomous termination condition. It remains passive when idle with an empty queue.\n- Any optional diagnostics may be written to stderr, but stdout must contain only the required JSONL event records.\n\nEdge cases\n- Multiple close-timestamp requests: handled via FIFO buffering and single in-flight service; each request’s completion time is `service_start + stage_delay_s` where `service_start` accounts for prior queued work.\n- Balance updates can arrive at any time; only the latest value at bill-generation time affects the constraint for that bill; updates do not retroactively change already-emitted bills.\n- If remaining balance is 0, the generated amount is 0 and is still emitted/logged once per processed request.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When BPM finishes at time t_complete = t_service_start + stage_delay_s, emit `{time: t_complete, model: \"BPM1\", event: \"bill\", data: {\"amount\": <int>}}` where amount is an int in [bill_min, bill_max] additionally constrained by current remaining balance (amount <= remaining)."
+              },
+              {
+                "target": "stderr",
+                "content": "WRITE. Optional diagnostics only."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "stage_delay_s",
+                "type": "float",
+                "structure": "Seconds of processing delay per request. Supplied by root IOBS_D1. Typical value: 10.0."
+              },
+              {
+                "name": "bill_min",
+                "type": "int",
+                "structure": "Minimum bill amount inclusive. Supplied by root IOBS_D1. Typical value: 0."
+              },
+              {
+                "name": "bill_max",
+                "type": "int",
+                "structure": "Maximum bill amount inclusive (before constraining by remaining). Supplied by root IOBS_D1. Typical value: 40."
+              },
+              {
+                "name": "initial_remaining_balance",
+                "type": "int",
+                "structure": "Initial remaining balance to use until TPM1 feedback is received. Supplied by root IOBS_D1 from tpm_initial_balance. Typical value: 3000."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "request_in",
+                "type": "dict",
+                "structure": "Request message from PV1. Format: {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int, 'pv_success': int, 'pv_attempts': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive one message per request that passed PV; after delay, generate bill amount constrained by the latest known remaining balance."
+                }
+              },
+              {
+                "name": "balance_update_in",
+                "type": "dict",
+                "structure": "Balance feedback from TPM1. Format: {'remaining': int, 'count': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive asynchronous updates after TPM1 completes a transaction. BPM1 uses the most recent remaining value to constrain subsequent bill generation."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "bill_out",
+                "type": "dict",
+                "structure": "Bill message to TPM1. Format: {'amount': int}. Constraint: bill_min <= amount <= bill_max and amount <= current remaining balance.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Emit exactly once per processed request, at the moment the BPM delay completes."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "fifo_buffered_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "TPM1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "TPM1",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/TPM1.py",
+          "logic_path": "IOBS_D1.TPM1",
+          "specification": {
+            "function": "Atomic TransactionProcessManager (TPM1) that provides fixed-delay, sequential transaction processing with balance tracking.\n\nResponsibilities and state\n- Maintain two persistent state variables:\n  - balance (int): initialized to initial_balance at model start.\n  - transaction_count (int): initialized to 0 at model start.\n- Maintain a FIFO waiting buffer of incoming bills (each bill is a dict {'amount': int}).\n- Maintain at most one in-service bill at a time (the “current” bill being processed).\n- Maintain the scheduled completion time for the in-service bill (or no timer when idle).\n\nSimulation time and delay semantics\n- The DEVS simulation clock unit is seconds (float).\n- Each accepted bill requires exactly stage_delay_s seconds of processing time.\n- If a bill arrives while TPM1 is idle, it begins service immediately at the current simulation time t, and completes at t + stage_delay_s.\n- If a bill arrives while TPM1 is busy, it is enqueued and will begin service only after all earlier bills complete.\n- For multiple bills arriving at the same simulation time, TPM1 must enqueue them in arrival order and process them sequentially; completion times must be nondecreasing.\n\nInput handling (bill_in)\n- On receiving one or more messages on bill_in at simulation time t:\n  - For each message, validate minimally that it is a dict containing key 'amount' with an int value.\n  - Enqueue each bill for processing.\n  - If TPM1 is idle after enqueuing, immediately start service for the head-of-line bill (service_start = t) and schedule its completion at service_start + stage_delay_s.\n- Edge cases:\n  - amount may be 0; this is a valid transaction that still consumes stage_delay_s and increments transaction_count.\n  - If amount exceeds current balance, TPM1 still applies the deduction as specified by its contract (remaining may become negative). (Normally prevented by BPM1’s constraint, but TPM1 does not rely on it.)\n\nInternal completion behavior (end of service)\n- When the in-service bill completes at time t_complete:\n  - Compute new_balance = balance - amount_of_in_service_bill.\n  - Update balance := new_balance.\n  - Update transaction_count := transaction_count + 1.\n  - Emit exactly one stdout JSONL record at time t_complete with:\n    - model == \"TPM1\"\n    - event == \"transaction\"\n    - data == {\"remaining\": balance, \"count\": transaction_count}\n  - Emit exactly one DEVS output message on balance_update_out at the same simulation time t_complete with payload:\n    - {'remaining': balance, 'count': transaction_count}\n  - Clear the in-service bill.\n  - If the waiting buffer is non-empty, immediately start service for the next bill at service_start = t_complete and schedule the next completion at t_complete + stage_delay_s.\n\nOutput timing and ordering constraints\n- The JSONL record and the balance_update_out message for a given transaction occur at the same simulation time (the service completion time).\n- TPM1 must not write anything else to stdout besides the required JSONL transaction records.\n- Produced stdout records are inherently in nondecreasing simulation-time order because TPM1 processes bills sequentially and logs only at completion times.\n\nStartup and termination\n- Startup: no autonomous outputs; TPM1 is passive until the first bill arrives.\n- Termination: no special finalization output; TPM1 may end with queued/in-flight work if the overall simulator stops early (no partial transaction record is emitted unless its completion time is reached).",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When TPM finishes at time t_complete = t_service_start + stage_delay_s, emit `{time: t_complete, model: \"TPM1\", event: \"transaction\", data: {\"remaining\": <int>, \"count\": <positive int>}}` where remaining is updated balance after subtracting amount and count is total completed transactions so far."
+              },
+              {
+                "target": "stderr",
+                "content": "WRITE. Optional diagnostics only."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "stage_delay_s",
+                "type": "float",
+                "structure": "Seconds of processing delay per transaction. Supplied by root IOBS_D1. Typical value: 10.0."
+              },
+              {
+                "name": "initial_balance",
+                "type": "int",
+                "structure": "Initial account balance. Supplied by root IOBS_D1. Typical value: 3000."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "bill_in",
+                "type": "dict",
+                "structure": "Bill message from BPM1. Format: {'amount': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive one bill per successful end-to-end request. If multiple bills arrive close together, buffer and process sequentially; after delay, apply deduction and update internal balance and transaction count."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "balance_update_out",
+                "type": "dict",
+                "structure": "Balance feedback to BPM1. Format: {'remaining': int, 'count': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Emit after each completed transaction so BPM1 can constrain future bill generation by remaining balance."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "fifo_buffered_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

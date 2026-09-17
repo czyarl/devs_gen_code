@@ -1,0 +1,250 @@
+{
+  "class_name": "SEIRD_D1",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "SEIRD_D1",
+      "file_path": "seird_model/devs_project/SEIRD_D1.py",
+      "logic_path": "SEIRD_D1",
+      "specification": {
+        "function": "Top-level coupled container for a discrete-time SEIRD epidemic simulation in a closed, homogeneously mixing population. It instantiates the autonomous SEIRD process and provides configuration via constructor arguments; it performs no state-transition logic and no external IO itself.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "test_name",
+            "type": "str",
+            "structure": "CLI --test_name. Required label for the run; used only for identification/logging (not emitted to stdout unless explicitly required elsewhere)."
+          },
+          {
+            "name": "mortality",
+            "type": "float",
+            "structure": "CLI --mortality. Mortality percentage in [0,100] used in I->D and I->R split. Default 10.0."
+          },
+          {
+            "name": "infectivity_period",
+            "type": "float",
+            "structure": "CLI --infectivity_period. Positive days infectious; used in I->D and I->R rates. Default 14.0."
+          },
+          {
+            "name": "dt",
+            "type": "float",
+            "structure": "CLI --dt. Positive discrete update step in days. Default 0.1."
+          },
+          {
+            "name": "incubation_period",
+            "type": "float",
+            "structure": "CLI --incubation_period. Positive days from exposed to infective; used in E->I rate. Default 5.0."
+          },
+          {
+            "name": "total_population",
+            "type": "int",
+            "structure": "CLI --total_population. Integer N >= 0, closed population size. Default 1000."
+          },
+          {
+            "name": "initial_infective",
+            "type": "int",
+            "structure": "CLI --initial_infective. Integer I0 with 0 <= I0 <= N. Default 10."
+          },
+          {
+            "name": "transmission_rate",
+            "type": "float",
+            "structure": "CLI --transmission_rate. Beta (β) per day used in S->E rate β*S*I/N. Default 2.5."
+          },
+          {
+            "name": "simulation_time",
+            "type": "float",
+            "structure": "CLI --simulation_time. Final reporting horizon in days; state updates occur at k*dt strictly less than this value; final report uses time=simulation_time. Default 10.0."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "SeirdProcess",
+        "file_path": "seird_model/devs_project/SEIRD_D1_libs/SeirdProcess.py",
+        "logic_path": "SEIRD_D1.SeirdProcess",
+        "specification": {
+          "function": "Responsibility and scope:\n- Simulate a closed-population discrete-time SEIRD epidemic process with homogeneous mixing using the provided parameters.\n- Maintain internal continuous-valued compartment counts (floats) for Susceptible (S), Exposed (E), Infective (I), Recovered (R), Deceased (D).\n- Perform no DEVS port I/O (no input ports, no output ports). The only externally observable behavior is: (1) optional diagnostics to stderr, and (2) exactly one final JSONL state record to stdout at the end of the run.\n\nSimulation clock, units, and horizon:\n- The DEVS simulation time unit is days, with absolute time starting at 0.0.\n- The model starts immediately at time 0.0.\n- Let dt be the fixed discrete update step (days) and simulation_time be the final reporting horizon (days).\n- State updates occur at times t = k*dt for integers k >= 1 such that t < simulation_time (strictly less than the horizon). No update is performed at t == simulation_time.\n- The final report is emitted once with field time = simulation_time, reflecting the state after the last update time strictly less than simulation_time (or the initial state if no updates occur).\n\nStartup / initialization (time 0.0):\n- Validate required input constraints:\n  - 0 <= initial_infective <= total_population\n  - dt > 0\n  - incubation_period > 0\n  - infectivity_period > 0\n  - Additionally, handle total_population == 0 safely (see edge cases).\n- Initialize compartments exactly at time 0.0:\n  - N = float(total_population)\n  - I = float(initial_infective)\n  - S = N - I\n  - E = 0.0\n  - R = 0.0\n  - D = 0.0\n- Initialize an internal “next update time” to dt (the first positive multiple).\n- The model remains autonomous; it does not wait for any external messages.\n\nPer-step state transition (at each update time t where t < simulation_time):\n- Use the compartment values from the start of the step as “old” values: S_old, E_old, I_old, R_old, D_old.\n- Compute transitions using the specified discrete-time formulas:\n  1) S -> E:\n     - If N > 0: new_exposed = (transmission_rate * S_old * I_old / N) * dt\n       Else (N == 0): new_exposed = 0.0 (avoid division by zero).\n     - Cut: new_exposed = min(new_exposed, S_old)\n     - S_new = S_old - new_exposed\n  2) E -> I:\n     - new_infective = (E_old / incubation_period) * dt\n     - Cut: new_infective = min(new_infective, E_old)\n     - E_new = E_old + new_exposed - new_infective\n  3) I -> D and I -> R:\n     - mort_frac = mortality / 100.0\n     - new_deceased  = (I_old / infectivity_period) * mort_frac * dt\n     - new_recovered = (I_old / infectivity_period) * (1.0 - mort_frac) * dt\n     - I_new = I_old + new_infective - new_deceased - new_recovered\n  4) Accumulate outcomes:\n     - R_new = R_old + new_recovered\n     - D_new = D_old + new_deceased\n- Assign the new compartment values as the current internal state.\n\nNumerical safety, min-cuts, and invariants:\n- Apply only the min-cuts explicitly required for new_exposed and new_infective.\n- Maintain population conservation within floating-point precision:\n  - After each update, the model should ensure S+E+I+R+D remains equal to N up to small floating error.\n  - If a small drift occurs due to floating arithmetic, the model may apply a minimal correction to one compartment (preferably S) to restore the sum to N, provided this does not introduce a large negative value; any such correction and any detected anomalies should be logged to stderr.\n- If invalid parameters are detected at initialization (violating the required constraints), the model must not write non-JSON text to stdout; it should report the issue to stderr. (If the surrounding framework still runs the model, it should keep a well-defined state; a conservative behavior is to perform zero updates and still emit one final JSONL record based on the initialized/clamped state only if initialization can be completed without contradiction.)\n\nOutput behavior (stdout/stderr):\n- Stdout:\n  - Exactly once, at the end of the simulation (when the DEVS engine terminates at the configured horizon), emit one JSON Lines record (one line, one JSON object) with schema:\n    {\"time\": float, \"susceptible\": float, \"exposed\": float, \"infective\": float, \"recovered\": float, \"deceased\": float}\n  - The time field is the absolute simulation time equal to simulation_time and must be a float printed with at least 2 decimal places.\n  - Each compartment value is the final internal state value formatted to exactly 2 decimal places before JSON serialization (i.e., rounded to 2 decimals, then encoded as a JSON number).\n  - No other stdout output is permitted.\n- Stderr:\n  - Any debug/progress/warning/invariant-check messages are allowed and must go only to stderr.\n\nTermination:\n- The model terminates with the simulation run; it does not emit intermediate outputs.\n- The final JSONL record must reflect the state after all updates with times k*dt < simulation_time have been applied.\n\nEdge cases that must be handled:\n- simulation_time <= 0.0: no updates occur because there is no positive multiple of dt strictly less than the horizon; still emit the final record with time=simulation_time and the initialized state.\n- dt >= simulation_time (with simulation_time > 0): no updates occur; emit initialized state at time=simulation_time.\n- total_population == 0: initialize all compartments to 0.0 (since initial_infective must be 0 by validity rule); S->E transition uses new_exposed=0.0 to avoid division by zero.\n- mortality outside [0,100]: not specified as valid/invalid by the requirements; if encountered, treat as a parameter quality issue and log to stderr; proceed using mort_frac = mortality/100.0 as given unless the broader program enforces stricter validation upstream.\n",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "WRITE. Exactly once at the end of simulation, emit one JSONL record (one line, one JSON object) to sys.stdout with schema: {'time': float, 'susceptible': float, 'exposed': float, 'infective': float, 'recovered': float, 'deceased': float}. The 'time' is the absolute simulation time equal to simulation_time (float, printed with at least 2 decimal places). Each compartment value is the model's final internal state (floats) formatted to 2 decimal places before JSON serialization. No other stdout output is permitted."
+            },
+            {
+              "target": "stderr",
+              "content": "WRITE. Any debug/progress/warning messages (including input validation failures and invariant checks) are written to sys.stderr only; never write non-JSONL text to stdout."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name."
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None."
+            },
+            {
+              "name": "test_name",
+              "type": "str",
+              "structure": "From parent init arg. Used for identification/logging only."
+            },
+            {
+              "name": "mortality",
+              "type": "float",
+              "structure": "From parent init arg. Mortality percentage used in transition rates."
+            },
+            {
+              "name": "infectivity_period",
+              "type": "float",
+              "structure": "From parent init arg. Positive days infectious."
+            },
+            {
+              "name": "dt",
+              "type": "float",
+              "structure": "From parent init arg. Positive discrete update step in days."
+            },
+            {
+              "name": "incubation_period",
+              "type": "float",
+              "structure": "From parent init arg. Positive incubation period in days."
+            },
+            {
+              "name": "total_population",
+              "type": "int",
+              "structure": "From parent init arg. N >= 0 closed population size."
+            },
+            {
+              "name": "initial_infective",
+              "type": "int",
+              "structure": "From parent init arg. I0 with 0 <= I0 <= N."
+            },
+            {
+              "name": "transmission_rate",
+              "type": "float",
+              "structure": "From parent init arg. β per day."
+            },
+            {
+              "name": "simulation_time",
+              "type": "float",
+              "structure": "From parent init arg. Final reporting horizon; no update performed exactly at this endpoint; final report uses time=simulation_time."
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [],
+          "implementation_mechanisms": [],
+          "implementation_example": "final_periodic_state"
+        }
+      }
+    ],
+    "coupling_rules": []
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "SeirdProcess",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "SeirdProcess",
+          "file_path": "seird_model/devs_project/SEIRD_D1_libs/SeirdProcess.py",
+          "logic_path": "SEIRD_D1.SeirdProcess",
+          "specification": {
+            "function": "Responsibility and scope:\n- Simulate a closed-population discrete-time SEIRD epidemic process with homogeneous mixing using the provided parameters.\n- Maintain internal continuous-valued compartment counts (floats) for Susceptible (S), Exposed (E), Infective (I), Recovered (R), Deceased (D).\n- Perform no DEVS port I/O (no input ports, no output ports). The only externally observable behavior is: (1) optional diagnostics to stderr, and (2) exactly one final JSONL state record to stdout at the end of the run.\n\nSimulation clock, units, and horizon:\n- The DEVS simulation time unit is days, with absolute time starting at 0.0.\n- The model starts immediately at time 0.0.\n- Let dt be the fixed discrete update step (days) and simulation_time be the final reporting horizon (days).\n- State updates occur at times t = k*dt for integers k >= 1 such that t < simulation_time (strictly less than the horizon). No update is performed at t == simulation_time.\n- The final report is emitted once with field time = simulation_time, reflecting the state after the last update time strictly less than simulation_time (or the initial state if no updates occur).\n\nStartup / initialization (time 0.0):\n- Validate required input constraints:\n  - 0 <= initial_infective <= total_population\n  - dt > 0\n  - incubation_period > 0\n  - infectivity_period > 0\n  - Additionally, handle total_population == 0 safely (see edge cases).\n- Initialize compartments exactly at time 0.0:\n  - N = float(total_population)\n  - I = float(initial_infective)\n  - S = N - I\n  - E = 0.0\n  - R = 0.0\n  - D = 0.0\n- Initialize an internal “next update time” to dt (the first positive multiple).\n- The model remains autonomous; it does not wait for any external messages.\n\nPer-step state transition (at each update time t where t < simulation_time):\n- Use the compartment values from the start of the step as “old” values: S_old, E_old, I_old, R_old, D_old.\n- Compute transitions using the specified discrete-time formulas:\n  1) S -> E:\n     - If N > 0: new_exposed = (transmission_rate * S_old * I_old / N) * dt\n       Else (N == 0): new_exposed = 0.0 (avoid division by zero).\n     - Cut: new_exposed = min(new_exposed, S_old)\n     - S_new = S_old - new_exposed\n  2) E -> I:\n     - new_infective = (E_old / incubation_period) * dt\n     - Cut: new_infective = min(new_infective, E_old)\n     - E_new = E_old + new_exposed - new_infective\n  3) I -> D and I -> R:\n     - mort_frac = mortality / 100.0\n     - new_deceased  = (I_old / infectivity_period) * mort_frac * dt\n     - new_recovered = (I_old / infectivity_period) * (1.0 - mort_frac) * dt\n     - I_new = I_old + new_infective - new_deceased - new_recovered\n  4) Accumulate outcomes:\n     - R_new = R_old + new_recovered\n     - D_new = D_old + new_deceased\n- Assign the new compartment values as the current internal state.\n\nNumerical safety, min-cuts, and invariants:\n- Apply only the min-cuts explicitly required for new_exposed and new_infective.\n- Maintain population conservation within floating-point precision:\n  - After each update, the model should ensure S+E+I+R+D remains equal to N up to small floating error.\n  - If a small drift occurs due to floating arithmetic, the model may apply a minimal correction to one compartment (preferably S) to restore the sum to N, provided this does not introduce a large negative value; any such correction and any detected anomalies should be logged to stderr.\n- If invalid parameters are detected at initialization (violating the required constraints), the model must not write non-JSON text to stdout; it should report the issue to stderr. (If the surrounding framework still runs the model, it should keep a well-defined state; a conservative behavior is to perform zero updates and still emit one final JSONL record based on the initialized/clamped state only if initialization can be completed without contradiction.)\n\nOutput behavior (stdout/stderr):\n- Stdout:\n  - Exactly once, at the end of the simulation (when the DEVS engine terminates at the configured horizon), emit one JSON Lines record (one line, one JSON object) with schema:\n    {\"time\": float, \"susceptible\": float, \"exposed\": float, \"infective\": float, \"recovered\": float, \"deceased\": float}\n  - The time field is the absolute simulation time equal to simulation_time and must be a float printed with at least 2 decimal places.\n  - Each compartment value is the final internal state value formatted to exactly 2 decimal places before JSON serialization (i.e., rounded to 2 decimals, then encoded as a JSON number).\n  - No other stdout output is permitted.\n- Stderr:\n  - Any debug/progress/warning/invariant-check messages are allowed and must go only to stderr.\n\nTermination:\n- The model terminates with the simulation run; it does not emit intermediate outputs.\n- The final JSONL record must reflect the state after all updates with times k*dt < simulation_time have been applied.\n\nEdge cases that must be handled:\n- simulation_time <= 0.0: no updates occur because there is no positive multiple of dt strictly less than the horizon; still emit the final record with time=simulation_time and the initialized state.\n- dt >= simulation_time (with simulation_time > 0): no updates occur; emit initialized state at time=simulation_time.\n- total_population == 0: initialize all compartments to 0.0 (since initial_infective must be 0 by validity rule); S->E transition uses new_exposed=0.0 to avoid division by zero.\n- mortality outside [0,100]: not specified as valid/invalid by the requirements; if encountered, treat as a parameter quality issue and log to stderr; proceed using mort_frac = mortality/100.0 as given unless the broader program enforces stricter validation upstream.\n",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "WRITE. Exactly once at the end of simulation, emit one JSONL record (one line, one JSON object) to sys.stdout with schema: {'time': float, 'susceptible': float, 'exposed': float, 'infective': float, 'recovered': float, 'deceased': float}. The 'time' is the absolute simulation time equal to simulation_time (float, printed with at least 2 decimal places). Each compartment value is the model's final internal state (floats) formatted to 2 decimal places before JSON serialization. No other stdout output is permitted."
+              },
+              {
+                "target": "stderr",
+                "content": "WRITE. Any debug/progress/warning messages (including input validation failures and invariant checks) are written to sys.stderr only; never write non-JSONL text to stdout."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name."
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None."
+              },
+              {
+                "name": "test_name",
+                "type": "str",
+                "structure": "From parent init arg. Used for identification/logging only."
+              },
+              {
+                "name": "mortality",
+                "type": "float",
+                "structure": "From parent init arg. Mortality percentage used in transition rates."
+              },
+              {
+                "name": "infectivity_period",
+                "type": "float",
+                "structure": "From parent init arg. Positive days infectious."
+              },
+              {
+                "name": "dt",
+                "type": "float",
+                "structure": "From parent init arg. Positive discrete update step in days."
+              },
+              {
+                "name": "incubation_period",
+                "type": "float",
+                "structure": "From parent init arg. Positive incubation period in days."
+              },
+              {
+                "name": "total_population",
+                "type": "int",
+                "structure": "From parent init arg. N >= 0 closed population size."
+              },
+              {
+                "name": "initial_infective",
+                "type": "int",
+                "structure": "From parent init arg. I0 with 0 <= I0 <= N."
+              },
+              {
+                "name": "transmission_rate",
+                "type": "float",
+                "structure": "From parent init arg. β per day."
+              },
+              {
+                "name": "simulation_time",
+                "type": "float",
+                "structure": "From parent init arg. Final reporting horizon; no update performed exactly at this endpoint; final report uses time=simulation_time."
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [],
+            "implementation_mechanisms": [],
+            "implementation_example": "final_periodic_state"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

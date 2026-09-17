@@ -1,0 +1,342 @@
+{
+  "detailed": {
+    "class_name": "StrategicAirlift_D0",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Simulate an airfreight logistics system managing cargo transport via multiple aircraft.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "structure": "Total simulation time in time units"
+        },
+        {
+          "name": "num_aircraft",
+          "type": "int",
+          "structure": "Number of aircraft in the system"
+        },
+        {
+          "name": "pallet_interval",
+          "type": "float",
+          "structure": "Time interval between pallet generations in time units"
+        },
+        {
+          "name": "pallet_expiration_time",
+          "type": "float",
+          "structure": "Time window for pallet expiration (relative to generation)"
+        },
+        {
+          "name": "flight_time",
+          "type": "float",
+          "structure": "Flight duration for aircraft transport in time units"
+        },
+        {
+          "name": "unload_time",
+          "type": "float",
+          "structure": "Time required for unloading cargo at destination"
+        },
+        {
+          "name": "return_time",
+          "type": "float",
+          "structure": "Return flight duration for aircraft"
+        },
+        {
+          "name": "maintenance_time",
+          "type": "float",
+          "structure": "Duration of maintenance phase for aircraft"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect Facility.pallet_generated to LoadingQueue.pallet_arrival.",
+      "Connect LoadingQueue.pallet_queued to FleetCoordinator.pallet_queued.",
+      "Connect FleetCoordinator.assignment_created to AircraftCoordinator.assignment_created.",
+      "Connect AircraftCoordinator.depart to Destination.pallet_delivered."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "Facility",
+      "model_type": "atomic",
+      "function": "Continuously generates new cargo pallets at regular intervals.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "At each generation write one JSONL record. Format: {'time': float, 'event': 'pallet_generated', 'payload': {'pallet_id': int, 'expiration_time': float}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "pallet_interval",
+          "type": "float",
+          "structure": "Time interval between pallet generations in time units"
+        },
+        {
+          "name": "pallet_expiration_time",
+          "type": "float",
+          "structure": "Time window for pallet expiration (relative to generation)"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "pallet_generated",
+          "type": "dict",
+          "structure": "{\"pallet_id\": <int>, \"expiration_time\": <float>}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "New pallet created"
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R024",
+        "R025",
+        "R023",
+        "R037"
+      ]
+    },
+    {
+      "class_name": "LoadingQueue",
+      "model_type": "atomic",
+      "function": "Holds incoming pallets awaiting aircraft assignment.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "At each assignment write one JSONL record. Format: {'time': float, 'event': 'pallet_queued', 'payload': {'pallet_id': int, 'queue_size': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "pallet_expiration_time",
+          "type": "float",
+          "structure": "Time window for pallet expiration (relative to generation)"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "pallet_arrival",
+          "type": "dict",
+          "structure": "{\"pallet_id\": <int>, \"expiration_time\": <float>}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Pallet arrival"
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "pallet_queued",
+          "type": "dict",
+          "structure": "{\"pallet_id\": <int>, \"queue_size\": <int>}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Pallet queued"
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R026",
+        "R027",
+        "R037",
+        "R038",
+        "R039"
+      ]
+    },
+    {
+      "class_name": "FleetCoordinator",
+      "model_type": "atomic",
+      "function": "Monitors aircraft availability and cargo demand.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "At each assignment write one JSONL record. Format: {'time': float, 'event': 'assignment_created', 'payload': {'aircraft_id': int, 'pallet_id': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "aircraft_available",
+          "type": "dict",
+          "structure": "{\"aircraft_id\": <int>}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Aircraft available"
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "assignment_created",
+          "type": "dict",
+          "structure": "{\"aircraft_id\": <int>, \"pallet_id\": <int>}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Cargo assigned to aircraft"
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R028",
+        "R037",
+        "R038",
+        "R039",
+        "R040"
+      ]
+    },
+    {
+      "class_name": "AircraftCoordinator",
+      "model_type": "coupled",
+      "function": "Manages aircraft.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "num_aircraft",
+          "type": "int",
+          "structure": "Number of aircraft in the system"
+        },
+        {
+          "name": "flight_time",
+          "type": "float",
+          "structure": "Flight duration for aircraft transport in time units"
+        },
+        {
+          "name": "unload_time",
+          "type": "float",
+          "structure": "Time required for unloading cargo at destination"
+        },
+        {
+          "name": "return_time",
+          "type": "float",
+          "structure": "Return flight duration for aircraft"
+        },
+        {
+          "name": "maintenance_time",
+          "type": "float",
+          "structure": "Duration of maintenance phase for aircraft"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "related_requirement_ids": [
+        "R030",
+        "R033",
+        "R037",
+        "R038",
+        "R039",
+        "R040",
+        "R041",
+        "R042",
+        "R043",
+        "R044",
+        "R045"
+      ]
+    },
+    {
+      "class_name": "Destination",
+      "model_type": "atomic",
+      "function": "Receives delivered pallets.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "At each delivery write one JSONL record. Format: {'time': float, 'event': 'pallet_delivered', 'payload': {'pallet_id': int, 'aircraft_id': int, 'latency': float}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "pallet_delivered",
+          "type": "dict",
+          "structure": "{\"pallet_id\": <int>, \"aircraft_id\": <int>, \"latency\": <float>}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Pallet delivered"
+          }
+        }
+      ],
+      "output_ports": [],
+      "related_requirement_ids": [
+        "R031",
+        "R016",
+        "R023",
+        "R030",
+        "R037",
+        "R038",
+        "R039",
+        "R040",
+        "R041",
+        "R042",
+        "R043",
+        "R044",
+        "R045"
+      ]
+    }
+  ]
+}

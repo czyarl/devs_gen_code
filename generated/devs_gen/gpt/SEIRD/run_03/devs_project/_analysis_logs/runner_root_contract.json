@@ -1,0 +1,72 @@
+{
+  "SEIRD_D1": {
+    "class_name": "SEIRD_D1",
+    "file_path": "seird_model/devs_project/SEIRD_D1.py",
+    "logic_path": "SEIRD_D1",
+    "specification": {
+      "function": "Top-level coupled container for a discrete-time SEIRD epidemic simulation in a closed, homogeneously mixing population. It instantiates the autonomous SEIRD process and provides configuration via constructor arguments; it performs no state-transition logic and no external IO itself.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "CLI --test_name. Required label for the run; used only for identification/logging (not emitted to stdout unless explicitly required elsewhere)."
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "CLI --mortality. Mortality percentage in [0,100] used in I->D and I->R split. Default 10.0."
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "CLI --infectivity_period. Positive days infectious; used in I->D and I->R rates. Default 14.0."
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "CLI --dt. Positive discrete update step in days. Default 0.1."
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "CLI --incubation_period. Positive days from exposed to infective; used in E->I rate. Default 5.0."
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "CLI --total_population. Integer N >= 0, closed population size. Default 1000."
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "CLI --initial_infective. Integer I0 with 0 <= I0 <= N. Default 10."
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "CLI --transmission_rate. Beta (β) per day used in S->E rate β*S*I/N. Default 2.5."
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "CLI --simulation_time. Final reporting horizon in days; state updates occur at k*dt strictly less than this value; final report uses time=simulation_time. Default 10.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

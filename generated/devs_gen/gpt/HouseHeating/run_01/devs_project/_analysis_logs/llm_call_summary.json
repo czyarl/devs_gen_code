@@ -1,0 +1,271 @@
+{
+  "total_calls": 11,
+  "total_duration_sec": 144.916,
+  "total_input_chars": 292735,
+  "total_output_chars": 48986,
+  "total_input_tokens_est": 73183,
+  "total_output_tokens_est": 12246,
+  "phases": {
+    "phase1_requirement_ledger": {
+      "count": 1,
+      "duration": 16.723,
+      "input_chars": 6870,
+      "output_chars": 4950
+    },
+    "phase1a_global_plan": {
+      "count": 1,
+      "duration": 5.465,
+      "input_chars": 23610,
+      "output_chars": 1470
+    },
+    "phase1b_detailed_plan_coupled": {
+      "count": 1,
+      "duration": 29.084,
+      "input_chars": 30110,
+      "output_chars": 9126
+    },
+    "phase1b_root_plan_reconciliation": {
+      "count": 1,
+      "duration": 18.092,
+      "input_chars": 20706,
+      "output_chars": 7981
+    },
+    "phase1b_detailed_plan_atomic": {
+      "count": 2,
+      "duration": 31.988,
+      "input_chars": 69396,
+      "output_chars": 8625
+    },
+    "phase2_code_generation": {
+      "count": 3,
+      "duration": 27.264,
+      "input_chars": 104652,
+      "output_chars": 10785
+    },
+    "phase4_runner_generation": {
+      "count": 2,
+      "duration": 16.3,
+      "input_chars": 37391,
+      "output_chars": 6049
+    }
+  },
+  "models": {
+    "openai/gpt-5.2": {
+      "count": 11,
+      "duration": 144.91600000000003,
+      "input_chars": 292735,
+      "output_chars": 48986
+    }
+  },
+  "calls": [
+    {
+      "call_id": 1,
+      "timestamp": "2026-09-11T18:16:30.997385",
+      "phase": "phase1_requirement_ledger",
+      "model": "openai/gpt-5.2",
+      "target": "system",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 16.723,
+      "input_chars": 6870,
+      "output_chars": 4950,
+      "input_tokens_est": 1717,
+      "output_tokens_est": 1237,
+      "token_usage": {
+        "prompt_tokens": 1955,
+        "completion_tokens": 1137,
+        "total_tokens": 3092
+      }
+    },
+    {
+      "call_id": 2,
+      "timestamp": "2026-09-11T18:16:36.469017",
+      "phase": "phase1a_global_plan",
+      "model": "openai/gpt-5.2",
+      "target": "House_Heating_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 5.465,
+      "input_chars": 23610,
+      "output_chars": 1470,
+      "input_tokens_est": 5902,
+      "output_tokens_est": 367,
+      "token_usage": {
+        "prompt_tokens": 5623,
+        "completion_tokens": 369,
+        "total_tokens": 5992
+      }
+    },
+    {
+      "call_id": 3,
+      "timestamp": "2026-09-11T18:17:05.558995",
+      "phase": "phase1b_detailed_plan_coupled",
+      "model": "openai/gpt-5.2",
+      "target": "House_Heating_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 29.084,
+      "input_chars": 30110,
+      "output_chars": 9126,
+      "input_tokens_est": 7527,
+      "output_tokens_est": 2281,
+      "token_usage": {
+        "prompt_tokens": 8250,
+        "completion_tokens": 2126,
+        "total_tokens": 10376
+      }
+    },
+    {
+      "call_id": 4,
+      "timestamp": "2026-09-11T18:17:23.657085",
+      "phase": "phase1b_root_plan_reconciliation",
+      "model": "openai/gpt-5.2",
+      "target": "House_Heating_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 18.092,
+      "input_chars": 20706,
+      "output_chars": 7981,
+      "input_tokens_est": 5176,
+      "output_tokens_est": 1995,
+      "token_usage": {
+        "prompt_tokens": 6100,
+        "completion_tokens": 1825,
+        "total_tokens": 7925
+      }
+    },
+    {
+      "call_id": 5,
+      "timestamp": "2026-09-11T18:17:38.516242",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "OutdoorTempScheduleSource",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 14.853,
+      "input_chars": 32365,
+      "output_chars": 3616,
+      "input_tokens_est": 8091,
+      "output_tokens_est": 904,
+      "token_usage": {
+        "prompt_tokens": 7551,
+        "completion_tokens": 838,
+        "total_tokens": 8389
+      }
+    },
+    {
+      "call_id": 6,
+      "timestamp": "2026-09-11T18:17:55.654403",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "HeatingRoomProcess",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 17.135,
+      "input_chars": 37031,
+      "output_chars": 5009,
+      "input_tokens_est": 9257,
+      "output_tokens_est": 1252,
+      "token_usage": {
+        "prompt_tokens": 8745,
+        "completion_tokens": 1182,
+        "total_tokens": 9927
+      }
+    },
+    {
+      "call_id": 7,
+      "timestamp": "2026-09-11T18:18:07.063264",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "OutdoorTempScheduleSource",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 11.396,
+      "input_chars": 32660,
+      "output_chars": 4691,
+      "input_tokens_est": 8165,
+      "output_tokens_est": 1172,
+      "token_usage": {
+        "prompt_tokens": 7430,
+        "completion_tokens": 1082,
+        "total_tokens": 8512
+      }
+    },
+    {
+      "call_id": 8,
+      "timestamp": "2026-09-11T18:18:18.127368",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "HeatingRoomProcess",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 11.052,
+      "input_chars": 38348,
+      "output_chars": 4134,
+      "input_tokens_est": 9587,
+      "output_tokens_est": 1033,
+      "token_usage": {
+        "prompt_tokens": 8918,
+        "completion_tokens": 894,
+        "total_tokens": 9812
+      }
+    },
+    {
+      "call_id": 9,
+      "timestamp": "2026-09-11T18:18:22.961181",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "House_Heating_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 4.816,
+      "input_chars": 33644,
+      "output_chars": 1960,
+      "input_tokens_est": 8411,
+      "output_tokens_est": 490,
+      "token_usage": {
+        "prompt_tokens": 7765,
+        "completion_tokens": 404,
+        "total_tokens": 8169
+      }
+    },
+    {
+      "call_id": 10,
+      "timestamp": "2026-09-11T18:18:30.044937",
+      "phase": "phase4_runner_generation",
+      "model": "openai/gpt-5.2",
+      "target": "House_Heating_D1",
+      "attempt": 1,
+      "status": "success",
+      "duration_sec": 7.066,
+      "input_chars": 17081,
+      "output_chars": 2977,
+      "input_tokens_est": 4270,
+      "output_tokens_est": 744,
+      "token_usage": {
+        "prompt_tokens": 3831,
+        "completion_tokens": 626,
+        "total_tokens": 4457
+      }
+    },
+    {
+      "call_id": 11,
+      "timestamp": "2026-09-11T18:18:39.287143",
+      "phase": "phase4_runner_generation",
+      "model": "openai/gpt-5.2",
+      "target": "House_Heating_D1",
+      "attempt": 2,
+      "status": "success",
+      "duration_sec": 9.234,
+      "input_chars": 20310,
+      "output_chars": 3072,
+      "input_tokens_est": 5077,
+      "output_tokens_est": 768,
+      "token_usage": {
+        "prompt_tokens": 4508,
+        "completion_tokens": 669,
+        "total_tokens": 5177
+      }
+    }
+  ]
+}

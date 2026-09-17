@@ -1,0 +1,96 @@
+{
+  "detailed": {
+    "class_name": "House_Heating_D1",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Root coupled model for the house heating simulation. It contains the HouseHeatingProcess atomic model which manages the simulation logic, reading outdoor temperature schedules and emitting observation records. The root itself does not perform I/O or state transitions.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": []
+  },
+  "children": [
+    {
+      "class_name": "HouseHeatingProcess",
+      "model_type": "atomic",
+      "function": "Atomic model encapsulating the entire heating simulation logic. It acts as both the schedule source and the state process. At initialization, it reads the outdoor temperature schedule and initializes the room state (room_temp=25.0, control_signal=0). It owns the simulation clock and iterates through integer times 1 to int(simulate_time). At each step, it selects the effective outdoor temperature (capped at current room temp), calculates heat loss (10% of gap), applies heater gain (0.5C if previous control was 1), updates room temperature, determines the next control signal (1 if room < 24.9 else 0), and emits the observation record to stdout.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "At initialization, read all non-empty lines from stdin. Each line format: 'HH:MM:SS <numeric_temp>'. Parse into a map of seconds (since midnight) to temperature. If no reading exists for a time t, use 25.0."
+        },
+        {
+          "target": "stdout",
+          "content": "Write one JSONL record per integer second t from 1 to int(simulate_time). Schema: {'time_sec': int, 'room_temp_c': float, 'heat_loss_temp_c': float, 'control_signal': int, 'heater_output_c': float}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulate_time",
+          "type": "float",
+          "structure": "Total simulation duration in seconds, passed from command line arguments."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R004",
+        "R005",
+        "R006",
+        "R009",
+        "R011",
+        "R012",
+        "R013",
+        "R014",
+        "R015",
+        "R016",
+        "R017",
+        "R018",
+        "R019",
+        "R020",
+        "R021",
+        "R022",
+        "R023",
+        "R024",
+        "R025",
+        "R026",
+        "R027",
+        "R028",
+        "R029",
+        "R032",
+        "R033",
+        "R034",
+        "R035",
+        "R036",
+        "R037"
+      ]
+    }
+  ]
+}

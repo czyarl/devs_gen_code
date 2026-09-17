@@ -1,0 +1,103 @@
+[
+  {
+    "name": "IOBS_D1",
+    "description": "Top-level coupled model. Routes input through the processing pipeline.",
+    "children_names": [
+      "InputReader",
+      "AAM",
+      "ANV",
+      "PV",
+      "BPM",
+      "TPM"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018"
+    ]
+  },
+  {
+    "name": "InputReader",
+    "description": "The only atomic model that reads stdin. It sends parsed requests to AAM.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R008",
+      "R010",
+      "R011",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017"
+    ]
+  },
+  {
+    "name": "AAM",
+    "description": "Atomic model. Validates logins and forwards valid requests to ANV.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R012",
+      "R013"
+    ]
+  },
+  {
+    "name": "ANV",
+    "description": "Atomic model. Performs random verification and forwards to PV.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R014"
+    ]
+  },
+  {
+    "name": "PV",
+    "description": "Atomic model. Performs random password check and forwards to BPM.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R015"
+    ]
+  },
+  {
+    "name": "BPM",
+    "description": "Atomic model. Generates random bill amount and forwards to TPM.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R016"
+    ]
+  },
+  {
+    "name": "TPM",
+    "description": "Atomic model. Calculates remaining balance and tracks transaction count.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R017"
+    ]
+  }
+]

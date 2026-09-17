@@ -1,0 +1,167 @@
+[
+  {
+    "class_name": "OutdoorSource",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1_libs/OutdoorSource.py",
+    "logic_path": "House_Heating_D1.OutdoorSource",
+    "specification": {
+      "function": "During initialization, read all non-empty lines from stdin. Parse each valid line formatted as 'HH:MM:SS <numeric value>' into an integer timestamp (seconds from midnight) and a float temperature, skipping malformed lines. Store these as a sorted schedule. The simulation clock advances in integer steps. At each integer time $t$ from 1 through $int(simulate_time)$, query the schedule to find the temperature associated with the greatest timestamp $ts$ such that $ts \\\\\\le t$. If no such timestamp exists (i.e., the schedule is empty or all timestamps are in the future relative to $t$), use the `default_outdoor_temp` (25.0). Send the resulting float value through the `outdoor_temp_out` port. The model becomes passive after the final time step.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "At initialization read every non-empty 'HH:MM:SS <numeric value>' line from stdin; skip malformed lines. Parse HH:MM:SS to integer seconds."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulate_time",
+          "type": "float",
+          "structure": "Parent init arg controlling the last scheduled value"
+        },
+        {
+          "name": "default_outdoor_temp",
+          "type": "float",
+          "structure": "Explicit scenario constant: 25.0"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "outdoor_temp_out",
+          "type": "float",
+          "structure": "Selected scheduled outdoor temperature",
+          "protocol": {
+            "initial_signal": "at t=1",
+            "description": "Send one selected value at each integer time through int(simulate_time)."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "stdin_preloaded_schedule_periodic_lookup"
+    }
+  },
+  {
+    "class_name": "RoomModel",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1_libs/RoomModel.py",
+    "logic_path": "House_Heating_D1.RoomModel",
+    "specification": {
+      "function": "Maintain the room's thermal state and heater control logic. Initialize with `room_temp` set to `initial_room_temp` (25.0) and `control_signal` set to 0. On each external transition triggered by a float value received on `outdoor_temp_in` (the scheduled outdoor temperature), perform the following calculation sequence using the current state: 1) Determine `effective_outdoor_temp` as the minimum of the received value and the current `room_temp`. 2) Compute `heat_loss_temp_c` by reducing `room_temp` by 10% of the difference between `room_temp` and `effective_outdoor_temp`. 3) Compute `heater_output_c` as `heater_gain` (0.5) if the previous `control_signal` was 1, otherwise 0.0. 4) Compute the new `room_temp` as the sum of `heat_loss_temp_c` and `heater_output_c`. 5) Determine the new `control_signal` as 1 if the new `room_temp` is strictly less than `target_temp` (24.9), otherwise 0. Update internal state to these new values. Immediately write one JSONL record to `stdout` containing the current simulation time, the new `room_temp_c`, the computed `heat_loss_temp_c`, the new `control_signal`, and the `heater_output_c`.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "For each received value write exactly one JSONL observation derived from the new state at that simulation time. Schema: {'time_sec': int, 'room_temp_c': float, 'heat_loss_temp_c': float, 'control_signal': int, 'heater_output_c': float}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "initial_room_temp",
+          "type": "float",
+          "structure": "Explicit scenario constant: 25.0"
+        },
+        {
+          "name": "target_temp",
+          "type": "float",
+          "structure": "Explicit scenario constant: 24.9"
+        },
+        {
+          "name": "heater_gain",
+          "type": "float",
+          "structure": "Explicit scenario constant: 0.5"
+        },
+        {
+          "name": "loss_rate",
+          "type": "float",
+          "structure": "Explicit scenario constant: 0.1"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "outdoor_temp_in",
+          "type": "float",
+          "structure": "Selected scheduled outdoor temperature",
+          "protocol": {
+            "initial_signal": "at t=1",
+            "description": "Receive one value from OutdoorSource at every observation time."
+          }
+        }
+      ],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": "jsonl_stateful_input_processor"
+    }
+  },
+  {
+    "class_name": "House_Heating_D1",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1.py",
+    "logic_path": "House_Heating_D1",
+    "specification": {
+      "function": "Coordinate the simulation by managing the outdoor temperature source and the room physics model. It passes the simulation duration to the source and ensures the room model receives temperature updates.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulate_time",
+          "type": "float",
+          "structure": "Final whole-second observation time supplied by the runner"
+        },
+        {
+          "name": "default_outdoor_temp",
+          "type": "float",
+          "structure": "Explicit scenario constant: 25.0"
+        },
+        {
+          "name": "initial_room_temp",
+          "type": "float",
+          "structure": "Explicit scenario constant: 25.0"
+        },
+        {
+          "name": "target_temp",
+          "type": "float",
+          "structure": "Explicit scenario constant: 24.9"
+        },
+        {
+          "name": "heater_gain",
+          "type": "float",
+          "structure": "Explicit scenario constant: 0.5"
+        },
+        {
+          "name": "loss_rate",
+          "type": "float",
+          "structure": "Explicit scenario constant: 0.1"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

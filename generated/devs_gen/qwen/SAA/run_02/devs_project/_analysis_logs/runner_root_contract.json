@@ -1,0 +1,57 @@
+{
+  "SAA_System": {
+    "class_name": "SAA_System",
+    "file_path": "saa_model/devs_project/SAA_System.py",
+    "logic_path": "SAA_System",
+    "specification": {
+      "function": "Route input requests through the alarm system pipeline and collect all observable facts into one final report.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "Input request file path"
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Identifier copied into the final report"
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Delay for alarm admin processing in seconds"
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Delay for authentication in seconds"
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Delay for display update in seconds"
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Maximum simulation time allowed"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

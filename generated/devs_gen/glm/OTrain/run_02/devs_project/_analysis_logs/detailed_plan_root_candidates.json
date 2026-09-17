@@ -1,0 +1,156 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "OTrain",
+      "model_type": "coupled",
+      "function": "Root coupled model for the O-Train simulation. Instantiates one Train atomic model and five Station atomic models. Initializes random seeds using system time. Routes train arrival messages from Train to specific Station instances, routes passenger data from Station queues to Train for boarding, and ensures passenger generation and alighting processes are handled internally by the respective atomic models. No direct OS interaction occurs at this level; all stdout/stderr operations are delegated to leaf atomic models.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "Train",
+        "model_type": "atomic",
+        "function": "Manages the single train's movement along the fixed route sequence. At t=0.0, starts at Bayview (Station 1, Direction 0). Every 225 seconds, moves to the next station in the sequence and generates a train_arrival event. Upon arrival, triggers the internal alighting process for passengers destined for the current station (serial 0.025s delays). Writes 'train_arrival' and 'passenger_exiting' records to stdout. Accepts boarded passengers from Station instances via DEVS input.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "At each station arrival, write one JSONL record. Format: {'time': float, 'event': 'train_arrival', 'entity_type': 'train', 'station_id': int, 'station': str, 'payload': {'station': int, 'direction': int}}."
+          },
+          {
+            "target": "stdout",
+            "content": "For each passenger alighting, write one JSONL record. Format: {'time': float, 'event': 'passenger_exiting', 'entity_type': 'train_queue', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "boarding_in",
+            "type": "dict",
+            "structure": "Passenger data. Format: {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive passenger data from a Station queue when a passenger successfully boards."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "arrival_out",
+            "type": "dict",
+            "structure": "Arrival info. Format: {'time': float, 'station_id': int, 'direction': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Broadcast arrival info to all Stations; only the matching Station processes it."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R003",
+          "R004",
+          "R005",
+          "R007",
+          "R008",
+          "R009",
+          "R010"
+        ]
+      },
+      {
+        "class_name": "Station",
+        "model_type": "atomic",
+        "function": "Instantiated 5 times (IDs 1-5). Manages passenger generation and the station's FIFO boarding queue. Generates passengers stochastically (Normal dist mean=5m, std=5m, clamped [1,9]m) and writes 'passenger_generated' records to stdout. Upon receiving a 'train_arrival' message matching its ID, processes boarding: passengers board one by one with 0.025s serial delays. Writes 'passenger_boarding' records to stdout and sends boarded passenger data to the Train.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "For each generated passenger, write one JSONL record. Format: {'time': float, 'event': 'passenger_generated', 'entity_type': 'passenger_generator', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+          },
+          {
+            "target": "stdout",
+            "content": "For each boarding passenger, write one JSONL record. Format: {'time': float, 'event': 'passenger_boarding', 'entity_type': 'station_queue', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "station_id",
+            "type": "int",
+            "structure": "Unique station ID (1-5). Used to filter incoming train arrivals and validate passenger origins."
+          },
+          {
+            "name": "station_name",
+            "type": "str",
+            "structure": "Station name (e.g., 'Bayview'). Used for logging."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "train_arrival_in",
+            "type": "dict",
+            "structure": "Arrival info. Format: {'time': float, 'station_id': int, 'direction': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive train arrival broadcast. Process only if station_id matches own ID."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "boarding_out",
+            "type": "dict",
+            "structure": "Passenger data. Format: {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send passenger data to Train immediately upon successful boarding."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R003",
+          "R004",
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect Train.arrival_out to every Station.train_arrival_in.",
+      "Connect every Station.boarding_out to Train.boarding_in."
+    ]
+  }
+]

@@ -1,0 +1,170 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "SEIRD_D1",
+      "model_type": "coupled",
+      "function": "Root coupled wrapper that contains the autonomous discrete-time SEIRD simulation process for a closed, homogeneously-mixed population, configured via constructor arguments (from CLI) and producing the required final JSONL state record via its child.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Required CLI argument --test_name; used for run identification/logging only; does not change SEIRD equations unless explicitly coded downstream."
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "CLI --mortality (%), default 10.0. Used in I->D and I->R split: mortality/100."
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "CLI --infectivity_period (days), default 14.0. Must be > 0."
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "CLI --dt (days), default 0.1. Fixed discrete-time step; must be > 0."
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "CLI --incubation_period (days), default 5.0. Must be > 0."
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "CLI --total_population, integer >= 0, default 1000. N in equations; closed population."
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "CLI --initial_infective, default 10. Must satisfy 0 <= initial_infective <= total_population."
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "CLI --transmission_rate (beta per day), default 2.5. Used in S->E transition."
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "CLI --simulation_time (days), default 10.0. Used to stop updates at k*dt < simulation_time and to report final record with time=simulation_time (no update at exactly simulation_time)."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "SeirdProcess",
+        "model_type": "atomic",
+        "function": "Validate constructor parameters; initialize SEIRD state (S=N-I0,E=0,I=I0,R=0,D=0) at simulation time 0.0; autonomously advance the state at each positive multiple k*dt strictly less than simulation_time using the specified discrete-time transition equations with min-cuts; maintain population conservation within floating-point precision; and write exactly one final JSONL record to stdout with time=simulation_time and compartment values formatted to 2 decimal places (any non-required logs go to stderr).",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Write (direction=output) exactly one JSONL record at the end of the run. Schema: {'time': float, 'susceptible': float, 'exposed': float, 'infective': float, 'recovered': float, 'deceased': float}. Timing/derivation: after performing all updates at times t=k*dt where k is a positive integer and t < simulation_time (no update at t==simulation_time), output once with field time set to simulation_time (float, at least 2 decimal places) and compartment values taken from the last updated internal state, each formatted/rounded to 2 decimal places. Ordering: if any additional JSONL were ever emitted (not required here), it must be nondecreasing by absolute simulation time."
+          },
+          {
+            "target": "stderr",
+            "content": "Write (direction=output) any non-required information such as validation errors, warnings, debug/progress logs. Must not write non-JSONL content to stdout."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "test_name",
+            "type": "str",
+            "structure": "From parent init arg; used for optional stderr logging/trace context only."
+          },
+          {
+            "name": "mortality",
+            "type": "float",
+            "structure": "From parent init arg; mortality percent used in transitions."
+          },
+          {
+            "name": "infectivity_period",
+            "type": "float",
+            "structure": "From parent init arg; days; must be > 0."
+          },
+          {
+            "name": "dt",
+            "type": "float",
+            "structure": "From parent init arg; days; must be > 0; discrete update interval."
+          },
+          {
+            "name": "incubation_period",
+            "type": "float",
+            "structure": "From parent init arg; days; must be > 0."
+          },
+          {
+            "name": "total_population",
+            "type": "int",
+            "structure": "From parent init arg; N; integer >= 0."
+          },
+          {
+            "name": "initial_infective",
+            "type": "int",
+            "structure": "From parent init arg; I0; must satisfy 0 <= I0 <= N."
+          },
+          {
+            "name": "transmission_rate",
+            "type": "float",
+            "structure": "From parent init arg; beta per day."
+          },
+          {
+            "name": "simulation_time",
+            "type": "float",
+            "structure": "From parent init arg; days; used to bound updates and set final output time."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R001",
+          "R004",
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R019",
+          "R020",
+          "R021",
+          "R022",
+          "R023",
+          "R024",
+          "R025"
+        ]
+      }
+    ],
+    "coupling_rules": []
+  }
+]

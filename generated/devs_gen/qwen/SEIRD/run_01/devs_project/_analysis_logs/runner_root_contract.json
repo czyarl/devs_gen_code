@@ -1,0 +1,67 @@
+{
+  "SEIRD_D1": {
+    "class_name": "SEIRD_D1",
+    "file_path": "seird_model/devs_project/SEIRD_D1.py",
+    "logic_path": "SEIRD_D1",
+    "specification": {
+      "function": "Contain the complete SEIRD simulation process using a single atomic model.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "Mortality rate as percentage (0-100)"
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "Average days a person stays infectious"
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "Time step for numerical integration in days"
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "Average days from exposure to becoming infectious"
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "Total population size"
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "Initial number of infected individuals"
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "Transmission rate (β) per day"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in days"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

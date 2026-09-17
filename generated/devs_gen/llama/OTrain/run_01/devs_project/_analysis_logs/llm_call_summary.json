@@ -1,0 +1,574 @@
+{
+  "total_calls": 16,
+  "total_duration_sec": 233.192,
+  "total_input_chars": 492004,
+  "total_output_chars": 41498,
+  "total_input_tokens_est": 123001,
+  "total_output_tokens_est": 10374,
+  "phases": {
+    "phase1_requirement_ledger": {
+      "count": 1,
+      "duration": 68.778,
+      "input_chars": 9926,
+      "output_chars": 10687
+    },
+    "phase1a_global_plan": {
+      "count": 1,
+      "duration": 21.314,
+      "input_chars": 36732,
+      "output_chars": 2069
+    },
+    "phase1b_detailed_plan_coupled": {
+      "count": 1,
+      "duration": 26.021,
+      "input_chars": 51765,
+      "output_chars": 4856
+    },
+    "phase1b_root_plan_reconciliation": {
+      "count": 1,
+      "duration": 42.144,
+      "input_chars": 30567,
+      "output_chars": 6211
+    },
+    "phase1b_detailed_plan_atomic": {
+      "count": 5,
+      "duration": 17.075000000000003,
+      "input_chars": 162469,
+      "output_chars": 3063
+    },
+    "phase2_code_generation": {
+      "count": 6,
+      "duration": 53.49600000000001,
+      "input_chars": 183728,
+      "output_chars": 13231
+    },
+    "phase4_runner_generation": {
+      "count": 1,
+      "duration": 4.364,
+      "input_chars": 16817,
+      "output_chars": 1381
+    }
+  },
+  "models": {
+    "openrouter/meta-llama/llama-4-scout": {
+      "count": 16,
+      "duration": 233.19199999999998,
+      "input_chars": 492004,
+      "output_chars": 41498
+    }
+  },
+  "calls": [
+    {
+      "call_id": 1,
+      "timestamp": "2026-09-11T17:18:28.534963",
+      "phase": "phase1_requirement_ledger",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "system",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 68.778,
+      "input_chars": 9926,
+      "output_chars": 10687,
+      "input_tokens_est": 2481,
+      "output_tokens_est": 2671,
+      "token_usage": {
+        "prompt_tokens": 2571,
+        "completion_tokens": 2940,
+        "total_tokens": 5511
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118348-JDP5JQHO1c6Ks0BmZ7qh",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 2,
+      "timestamp": "2026-09-11T17:18:49.855791",
+      "phase": "phase1a_global_plan",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "OTrain",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 21.314,
+      "input_chars": 36732,
+      "output_chars": 2069,
+      "input_tokens_est": 9183,
+      "output_tokens_est": 517,
+      "token_usage": {
+        "prompt_tokens": 9092,
+        "completion_tokens": 746,
+        "total_tokens": 9838
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118416-aQaU9DrJUcnCSRIDKt3S",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 3,
+      "timestamp": "2026-09-11T17:19:15.887369",
+      "phase": "phase1b_detailed_plan_coupled",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "OTrain",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 26.021,
+      "input_chars": 51765,
+      "output_chars": 4856,
+      "input_tokens_est": 12941,
+      "output_tokens_est": 1214,
+      "token_usage": {
+        "prompt_tokens": 12691,
+        "completion_tokens": 1261,
+        "total_tokens": 13952
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118437-vTGSLgugGZtnjwYfByw8",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 4,
+      "timestamp": "2026-09-11T17:19:58.039869",
+      "phase": "phase1b_root_plan_reconciliation",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "OTrain",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 42.144,
+      "input_chars": 30567,
+      "output_chars": 6211,
+      "input_tokens_est": 7641,
+      "output_tokens_est": 1552,
+      "token_usage": {
+        "prompt_tokens": 7307,
+        "completion_tokens": 1571,
+        "total_tokens": 8878
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118463-XmI0ax9UdQp1vCcdyq3G",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 5,
+      "timestamp": "2026-09-11T17:20:00.040468",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "TrainScheduler",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 1.993,
+      "input_chars": 30697,
+      "output_chars": 375,
+      "input_tokens_est": 7674,
+      "output_tokens_est": 93,
+      "token_usage": {
+        "prompt_tokens": 7286,
+        "completion_tokens": 87,
+        "total_tokens": 7373
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118505-SHOhk3Ns7yRb8u6UIp1y",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 6,
+      "timestamp": "2026-09-11T17:20:02.362521",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "PassengerGenerator",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 2.319,
+      "input_chars": 31728,
+      "output_chars": 521,
+      "input_tokens_est": 7932,
+      "output_tokens_est": 130,
+      "token_usage": {
+        "prompt_tokens": 7514,
+        "completion_tokens": 130,
+        "total_tokens": 7644
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118507-hzlMrdCUazhPSP1pbtBB",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 7,
+      "timestamp": "2026-09-11T17:20:09.017421",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "StationQueue",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 6.652,
+      "input_chars": 31659,
+      "output_chars": 1211,
+      "input_tokens_est": 7914,
+      "output_tokens_est": 302,
+      "token_usage": {
+        "prompt_tokens": 7489,
+        "completion_tokens": 269,
+        "total_tokens": 7758
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118509-HyeuvEpYYDC0FMbnSqhU",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 8,
+      "timestamp": "2026-09-11T17:20:12.753631",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "TrainQueue",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 3.732,
+      "input_chars": 31149,
+      "output_chars": 622,
+      "input_tokens_est": 7787,
+      "output_tokens_est": 155,
+      "token_usage": {
+        "prompt_tokens": 7354,
+        "completion_tokens": 138,
+        "total_tokens": 7492
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118516-LHqhAsUt6m3zRzB1waer",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 9,
+      "timestamp": "2026-09-11T17:20:15.136385",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "ReportCollector",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 2.379,
+      "input_chars": 37236,
+      "output_chars": 334,
+      "input_tokens_est": 9309,
+      "output_tokens_est": 83,
+      "token_usage": {
+        "prompt_tokens": 9017,
+        "completion_tokens": 82,
+        "total_tokens": 9099
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118520-5LQVtnBg9rpiYOpw2ifk",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 10,
+      "timestamp": "2026-09-11T17:20:28.591521",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "TrainScheduler",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 13.44,
+      "input_chars": 25999,
+      "output_chars": 2372,
+      "input_tokens_est": 6499,
+      "output_tokens_est": 593,
+      "token_usage": {
+        "prompt_tokens": 6174,
+        "completion_tokens": 599,
+        "total_tokens": 6773
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118523-7ylQjvicxtzgb6JkwGx3",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 11,
+      "timestamp": "2026-09-11T17:20:40.468850",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "PassengerGenerator",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 11.864,
+      "input_chars": 27103,
+      "output_chars": 2373,
+      "input_tokens_est": 6775,
+      "output_tokens_est": 593,
+      "token_usage": {
+        "prompt_tokens": 6416,
+        "completion_tokens": 549,
+        "total_tokens": 6965
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118536-OH6hNpGOjSN6pGditQon",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 12,
+      "timestamp": "2026-09-11T17:20:49.751720",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "StationQueue",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 9.271,
+      "input_chars": 28597,
+      "output_chars": 3588,
+      "input_tokens_est": 7149,
+      "output_tokens_est": 897,
+      "token_usage": {
+        "prompt_tokens": 6707,
+        "completion_tokens": 784,
+        "total_tokens": 7491
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118548-l4S5EzXIfTSFD4sE55VO",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 13,
+      "timestamp": "2026-09-11T17:20:54.426744",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "TrainQueue",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 4.664,
+      "input_chars": 27387,
+      "output_chars": 869,
+      "input_tokens_est": 6846,
+      "output_tokens_est": 217,
+      "token_usage": {
+        "prompt_tokens": 6396,
+        "completion_tokens": 204,
+        "total_tokens": 6600
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118557-Yf7QhcGfKqY1M9usDcQB",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 14,
+      "timestamp": "2026-09-11T17:20:58.441418",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "ReportCollector",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 3.999,
+      "input_chars": 31608,
+      "output_chars": 1153,
+      "input_tokens_est": 7902,
+      "output_tokens_est": 288,
+      "token_usage": {
+        "prompt_tokens": 7670,
+        "completion_tokens": 248,
+        "total_tokens": 7918
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118562-82YP5prY0IqTrHXV5RhU",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 15,
+      "timestamp": "2026-09-11T17:21:08.714238",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "OTrain",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 10.258,
+      "input_chars": 43034,
+      "output_chars": 2876,
+      "input_tokens_est": 10758,
+      "output_tokens_est": 719,
+      "token_usage": {
+        "prompt_tokens": 10610,
+        "completion_tokens": 594,
+        "total_tokens": 11204
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118566-9dW5FYcU7aaPpWoqH8KU",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 16,
+      "timestamp": "2026-09-11T17:21:13.105925",
+      "phase": "phase4_runner_generation",
+      "model": "openrouter/meta-llama/llama-4-scout",
+      "target": "OTrain",
+      "attempt": 1,
+      "status": "success",
+      "duration_sec": 4.364,
+      "input_chars": 16817,
+      "output_chars": 1381,
+      "input_tokens_est": 4204,
+      "output_tokens_est": 345,
+      "token_usage": {
+        "prompt_tokens": 3987,
+        "completion_tokens": 315,
+        "total_tokens": 4302
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789118576-DwfnKdKg5lVBnPPgbzEM",
+          "provider": "DeepInfra",
+          "provider_source": "response",
+          "response_model": "meta-llama/llama-4-scout",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    }
+  ]
+}

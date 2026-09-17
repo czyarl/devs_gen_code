@@ -1,0 +1,102 @@
+[
+  {
+    "name": "ABP_D1",
+    "description": "Top-level coupled model. Routes messages through Sender, Subnet1, Receiver, and Subnet2.",
+    "children_names": [
+      "Sender",
+      "Subnet1",
+      "Receiver",
+      "Subnet2"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024"
+    ]
+  },
+  {
+    "name": "Sender",
+    "description": "Atomic model. Implements the Sender's behavior, including preparation delay, packet sending, timer management, and ACK handling.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R019",
+      "R020",
+      "R021",
+      "R017",
+      "R022",
+      "R023",
+      "R024"
+    ]
+  },
+  {
+    "name": "Subnet1",
+    "description": "Atomic model. Simulates the forward channel from Sender to Receiver, including latency and deterministic noise.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R016",
+      "R024",
+      "R012",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023"
+    ]
+  },
+  {
+    "name": "Receiver",
+    "description": "Atomic model. Implements the Receiver's behavior, including processing delay, packet reception, and ACK sending.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R014",
+      "R015",
+      "R022",
+      "R023",
+      "R017",
+      "R019",
+      "R020",
+      "R021",
+      "R024"
+    ]
+  },
+  {
+    "name": "Subnet2",
+    "description": "Atomic model. Simulates the backward channel from Receiver to Sender, including latency and deterministic noise.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R016",
+      "R024",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023"
+    ]
+  }
+]

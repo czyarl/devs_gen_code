@@ -1,0 +1,97 @@
+[
+  {
+    "name": "ABP_D1",
+    "description": "Top-level coupled model. Routes packets through Sender, Receiver, and Subnets.",
+    "children_names": [
+      "Sender",
+      "Receiver",
+      "Subnet1",
+      "Subnet2"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  },
+  {
+    "name": "Sender",
+    "description": "Atomic model. Prepares and sends packets through Subnet1, handles ACKs from Subnet2.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R020",
+      "R021",
+      "R022",
+      "R003",
+      "R017"
+    ]
+  },
+  {
+    "name": "Receiver",
+    "description": "Atomic model. Receives packets from Subnet1, processes them, and sends ACKs through Subnet2.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R010",
+      "R011",
+      "R023",
+      "R024",
+      "R003",
+      "R017"
+    ]
+  },
+  {
+    "name": "Subnet1",
+    "description": "Atomic model. Simulates forward channel from Sender to Receiver with delay and noise.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R025",
+      "R005"
+    ]
+  },
+  {
+    "name": "Subnet2",
+    "description": "Atomic model. Simulates backward channel from Receiver to Sender with delay and noise.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R025"
+    ]
+  }
+]

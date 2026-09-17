@@ -1,0 +1,67 @@
+{
+  "StrategicAirlift_D0": {
+    "class_name": "StrategicAirlift_D0",
+    "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0.py",
+    "logic_path": "StrategicAirlift_D0",
+    "specification": {
+      "function": "Root model for airfreight logistics simulation. Orchestrates the flow of cargo from generation through queuing, assignment to aircraft, transport, and final delivery. Manages the lifecycle of multiple aircraft instances and enforces global simulation time constraints via configuration passed to children. No direct external I/O; all stdout/stderr operations are delegated to leaf atomic models.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "structure": "Total simulation time. Source: CLI argument --duration."
+        },
+        {
+          "name": "num_aircraft",
+          "type": "int",
+          "structure": "Number of aircraft instances to create. Source: CLI argument --num_aircraft."
+        },
+        {
+          "name": "pallet_interval",
+          "type": "float",
+          "structure": "Time between pallet generations. Source: CLI argument --pallet_interval."
+        },
+        {
+          "name": "pallet_expiration_time",
+          "type": "float",
+          "structure": "Time window for pallet expiration relative to generation. Source: CLI argument --pallet_expiration_time."
+        },
+        {
+          "name": "flight_time",
+          "type": "float",
+          "structure": "Duration of flight to destination. Source: CLI argument --flight_time."
+        },
+        {
+          "name": "unload_time",
+          "type": "float",
+          "structure": "Duration of unloading at destination. Source: CLI argument --unload_time."
+        },
+        {
+          "name": "return_time",
+          "type": "float",
+          "structure": "Duration of return flight. Source: CLI argument --return_time."
+        },
+        {
+          "name": "maintenance_time",
+          "type": "float",
+          "structure": "Duration of maintenance. Source: CLI argument --maintenance_time."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

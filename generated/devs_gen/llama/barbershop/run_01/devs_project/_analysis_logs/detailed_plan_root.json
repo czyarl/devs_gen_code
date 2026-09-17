@@ -1,0 +1,227 @@
+{
+  "detailed": {
+    "class_name": "Barbershop_D1",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Top-level coupled model. Routes customers through the barbershop workflow.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in seconds"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect ReceptionDesk.cust to HairInspectionPhase.to_cut.",
+      "Connect HairInspectionPhase.to_cut to HairCuttingPhase.cut_in.",
+      "Connect HairCuttingPhase.out to HairInspectionPhase.cut_done.",
+      "Connect HairInspectionPhase.to_reception to ReceptionDesk.reception_output."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "ReceptionDesk",
+      "model_type": "atomic",
+      "function": "Manages the reception desk, processes customers, and sends them to the hair inspection phase.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Read initial customer schedule from stdin."
+        },
+        {
+          "target": "stdout",
+          "content": "Emit JSONL state and message records."
+        },
+        {
+          "target": "stderr",
+          "content": "Print debug and log information."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "cust_in",
+          "type": "dict",
+          "structure": "{\"cust_id\": int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive customer from input source."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "cust",
+          "type": "dict",
+          "structure": "{\"cust_id\": int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send customer to Hair Inspection Phase."
+          }
+        },
+        {
+          "name": "to_reception",
+          "type": "dict",
+          "structure": "{\"message\": str}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send message to Reception Desk."
+          }
+        },
+        {
+          "name": "reception_output",
+          "type": "dict",
+          "structure": "{\"message\": str}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send message to Reception Desk."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R008",
+        "R009",
+        "R010",
+        "R019",
+        "R020",
+        "R021"
+      ]
+    },
+    {
+      "class_name": "HairInspectionPhase",
+      "model_type": "atomic",
+      "function": "Coordinates with the reception desk and hair cutting phase to manage the inspection process.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "to_cut",
+          "type": "dict",
+          "structure": "{\"cust_id\": int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive customer from Reception Desk."
+          }
+        },
+        {
+          "name": "cut_done",
+          "type": "dict",
+          "structure": "{\"message\": str}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive message from Hair Cutting Phase."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "to_cut",
+          "type": "dict",
+          "structure": "{\"cust_id\": int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send customer to Hair Cutting Phase."
+          }
+        },
+        {
+          "name": "to_reception",
+          "type": "dict",
+          "structure": "{\"message\": str}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send message to Reception Desk."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R008",
+        "R011",
+        "R020",
+        "R021"
+      ]
+    },
+    {
+      "class_name": "HairCuttingPhase",
+      "model_type": "atomic",
+      "function": "Manages the hair cutting process and sends completion signals to the hair inspection phase.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "cut_in",
+          "type": "dict",
+          "structure": "{\"cust_id\": int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive customer from Hair Inspection Phase."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "out",
+          "type": "dict",
+          "structure": "{\"message\": str}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send completion signal to Hair Inspection Phase."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R008",
+        "R012",
+        "R021"
+      ]
+    }
+  ]
+}

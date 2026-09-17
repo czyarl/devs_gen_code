@@ -1,0 +1,475 @@
+{
+  "detailed": {
+    "class_name": "IOBS_D1",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Orchestrate the Internet Online Banking System simulation pipeline. This root model initializes and connects the InputReader, AAM, ANV, PV, BPM, and TPM components to process login requests through authentication, verification, billing, and transaction stages. It does not directly handle IO or business logic but ensures the correct flow of data between components.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect InputReader.request_out to AAM.request_in.",
+      "Connect AAM.account_out to ANV.account_in.",
+      "Connect ANV.verification_out to PV.verification_in.",
+      "Connect PV.success_out to BPM.success_in.",
+      "Connect TPM.balance_out to BPM.balance_in.",
+      "Connect BPM.bill_out to TPM.bill_in."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "InputReader",
+      "model_type": "atomic",
+      "function": "Reads timestamped login requests from stdin line-by-line. Emits a 'start' event at t=0. For each line parsed, emits an 'input' event and schedules an internal request to be sent to AAM at the specified timestamp.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Reads lines from stdin until EOF. Each line format: 'HH:MM:SS:mmm valid invalid'."
+        },
+        {
+          "target": "stdout",
+          "content": "Writes 'start' event at t=0. Writes 'input' event for each parsed line. Format: {'time': float, 'model': 'input_reader1', 'event': 'start' | 'input', 'data': {}} or {'valid': int, 'invalid': int}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "request_out",
+          "type": "dict",
+          "structure": "{'timestamp': float, 'valid': int, 'invalid': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends parsed request data to AAM at the simulation time specified in the input timestamp."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R004",
+        "R005",
+        "R006",
+        "R007",
+        "R011",
+        "R015",
+        "R016",
+        "R043",
+        "R044",
+        "R045",
+        "R046",
+        "R047",
+        "R048",
+        "R049",
+        "R050",
+        "R051",
+        "R052",
+        "R053",
+        "R054",
+        "R055",
+        "R041"
+      ]
+    },
+    {
+      "class_name": "AAM",
+      "model_type": "atomic",
+      "function": "Processes login requests with a 10-second delay. If 'invalid' is 0, emits 'account_generated' event and forwards the account to ANV. If 'invalid' is 1, emits 'logout' event and terminates processing for that request.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes 'account_generated' event for valid logins or 'logout' event for invalid logins. Format: {'time': float, 'model': 'AAM1', 'event': 'account_generated' | 'logout', 'data': {}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "processing_delay",
+          "type": "float",
+          "structure": "Fixed delay of 10.0 seconds per request."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "{'timestamp': float, 'valid': int, 'invalid': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives login requests from InputReader."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "account_out",
+          "type": "dict",
+          "structure": "{'timestamp': float}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends account information to ANV only if the login is valid (invalid=0)."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R005",
+        "R006",
+        "R007",
+        "R011",
+        "R017",
+        "R018",
+        "R019",
+        "R020",
+        "R021",
+        "R037",
+        "R038",
+        "R047",
+        "R048",
+        "R049",
+        "R050",
+        "R051",
+        "R052",
+        "R053",
+        "R056",
+        "R057"
+      ]
+    },
+    {
+      "class_name": "ANV",
+      "model_type": "atomic",
+      "function": "Performs account verification with a 10-second delay. Randomly determines pass (50%) or fail (50%). If pass, emits 'verification' event and forwards to PV. If fail, emits 'verification' event (with fail=1) and terminates processing.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes 'verification' event. Format: {'time': float, 'model': 'ANV1', 'event': 'verification', 'data': {'pass': int, 'fail': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "processing_delay",
+          "type": "float",
+          "structure": "Fixed delay of 10.0 seconds per request."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "account_in",
+          "type": "dict",
+          "structure": "{'timestamp': float}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives account info from AAM."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "verification_out",
+          "type": "dict",
+          "structure": "{'timestamp': float, 'pass': int, 'fail': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends verification result to PV only if verification passed (pass=1)."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R005",
+        "R006",
+        "R007",
+        "R011",
+        "R022",
+        "R023",
+        "R024",
+        "R025",
+        "R037",
+        "R038",
+        "R047",
+        "R048",
+        "R049",
+        "R050",
+        "R051",
+        "R052",
+        "R053",
+        "R058"
+      ]
+    },
+    {
+      "class_name": "PV",
+      "model_type": "atomic",
+      "function": "Performs password verification with a 10-second delay per attempt. Retries until success (50% chance per attempt). Emits 'verification' event upon success and forwards to BPM.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes 'verification' event upon success. Format: {'time': float, 'model': 'PV1', 'event': 'verification', 'data': {'success': int, 'attempts': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "processing_delay",
+          "type": "float",
+          "structure": "Fixed delay of 10.0 seconds per attempt."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "verification_in",
+          "type": "dict",
+          "structure": "{'timestamp': float, 'pass': int, 'fail': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives verification result from ANV."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "success_out",
+          "type": "dict",
+          "structure": "{'timestamp': float, 'attempts': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends success notification to BPM after password verification succeeds."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R005",
+        "R006",
+        "R007",
+        "R011",
+        "R026",
+        "R027",
+        "R028",
+        "R029",
+        "R037",
+        "R038",
+        "R047",
+        "R048",
+        "R049",
+        "R050",
+        "R051",
+        "R052",
+        "R053",
+        "R059"
+      ]
+    },
+    {
+      "class_name": "BPM",
+      "model_type": "atomic",
+      "function": "Generates a random bill amount between 0 and 40, constrained by the remaining balance (received from TPM). Stores the latest balance received from TPM. Emits 'bill' event and forwards the amount to TPM.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes 'bill' event. Format: {'time': float, 'model': 'BPM1', 'event': 'bill', 'data': {'amount': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "processing_delay",
+          "type": "float",
+          "structure": "Fixed delay of 10.0 seconds per request."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "success_in",
+          "type": "dict",
+          "structure": "{'timestamp': float, 'attempts': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives success notification from PV."
+          }
+        },
+        {
+          "name": "balance_in",
+          "type": "dict",
+          "structure": "{'remaining': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives current balance from TPM to constrain bill amount."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "bill_out",
+          "type": "dict",
+          "structure": "{'timestamp': float, 'amount': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends bill amount to TPM."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R005",
+        "R006",
+        "R007",
+        "R011",
+        "R030",
+        "R031",
+        "R032",
+        "R037",
+        "R038",
+        "R047",
+        "R048",
+        "R049",
+        "R050",
+        "R051",
+        "R052",
+        "R053",
+        "R060"
+      ]
+    },
+    {
+      "class_name": "TPM",
+      "model_type": "atomic",
+      "function": "Maintains account balance (initial 3000) and transaction count. Processes bill payments with a 10-second delay. Emits initial balance upon initialization and updated balance after each transaction. Deducts amount from balance, increments count, and emits 'transaction' event.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes 'transaction' event. Format: {'time': float, 'model': 'TPM1', 'event': 'transaction', 'data': {'remaining': int, 'count': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "initial_balance",
+          "type": "int",
+          "structure": "Initial account balance of 3000."
+        },
+        {
+          "name": "processing_delay",
+          "type": "float",
+          "structure": "Fixed delay of 10.0 seconds per transaction."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "bill_in",
+          "type": "dict",
+          "structure": "{'timestamp': float, 'amount': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives bill amount from BPM."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "balance_out",
+          "type": "dict",
+          "structure": "{'remaining': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends updated balance to BPM after each transaction and initial balance upon initialization."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R005",
+        "R006",
+        "R007",
+        "R011",
+        "R033",
+        "R034",
+        "R035",
+        "R036",
+        "R037",
+        "R038",
+        "R047",
+        "R048",
+        "R049",
+        "R050",
+        "R051",
+        "R052",
+        "R053",
+        "R061"
+      ]
+    }
+  ]
+}

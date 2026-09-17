@@ -1,0 +1,237 @@
+[
+  {
+    "name": "Offline_File_Transfer",
+    "description": "Top-level coupled DEVS model for the whole offline file transfer simulation. Routes scheduled stdin commands and network messages among Sender, Server (coupled), Receiver, and the four delayed FIFO subnets.",
+    "children_names": [
+      "StdinScheduleSource",
+      "Sender",
+      "Server",
+      "Receiver",
+      "SubnetA1",
+      "SubnetA2",
+      "SubnetB1",
+      "SubnetB2"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031"
+    ]
+  },
+  {
+    "name": "StdinScheduleSource",
+    "description": "Atomic source and the only module that reads sys.stdin line-by-line, parses timestamped `control`/`request` commands, and at the scheduled simulation times sends control messages to Sender and request messages to Server (boundary input).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R003",
+      "R004",
+      "R005",
+      "R011",
+      "R022",
+      "R031"
+    ]
+  },
+  {
+    "name": "Sender",
+    "description": "Atomic uploader implementing ABP with 10s preparation and 20s timeout; consumes control commands from StdinScheduleSource and ACKs from SubnetA2, sends data packets to SubnetA1, and writes its required JSONL records (control_cmd, preparation_started, packet_sent, ack_received, timeout) to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R006",
+      "R007",
+      "R009",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R030",
+      "R031",
+      "R005",
+      "R010",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027"
+    ]
+  },
+  {
+    "name": "Server",
+    "description": "Coupled buffer/relay server exposing only boundary ports to the top level; routes uploaded data from SubnetA1 to ServerReceiver, routes Sender ACKs from ServerReceiver to SubnetA2, routes request commands to ServerSender, routes Receiver ACKs from SubnetB2 to ServerSender, and routes forwarded data from ServerSender to SubnetB1.",
+    "children_names": [
+      "ServerReceiver",
+      "ServerSender"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R009",
+      "R010",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R030",
+      "R031",
+      "R005",
+      "R028",
+      "R006"
+    ]
+  },
+  {
+    "name": "ServerReceiver",
+    "description": "Atomic ingress ABP checker with 3s processing delay; receives uploaded packets from Server (internal routing), writes JSONL records (packet_received, ack_sent_to_sender) to stdout, sends ACK decisions back to Server for delivery to Sender, and pushes accepted packets into the shared storage queue for ServerSender.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R006",
+      "R009",
+      "R010",
+      "R019",
+      "R020",
+      "R021",
+      "R031",
+      "R022",
+      "R024",
+      "R028",
+      "R030"
+    ]
+  },
+  {
+    "name": "ServerSender",
+    "description": "Atomic egress ABP forwarder; receives request toggles and Receiver ACKs via Server routing, pulls packets from the shared storage queue, enforces download_allowed and graceful-stop semantics, sends data to Server for delivery to SubnetB1, and writes JSONL records (download_valve_change, packet_forwarded, ack_received_from_receiver) to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R006",
+      "R009",
+      "R010",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R031",
+      "R011",
+      "R015",
+      "R019",
+      "R030"
+    ]
+  },
+  {
+    "name": "Receiver",
+    "description": "Atomic downloader; receives data from SubnetB1, writes JSONL record processing_started when its 10s processing delay begins, then sends ACKs to SubnetB2 and writes ack_sent to stdout at processing completion.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R006",
+      "R009",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R010",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R024",
+      "R026",
+      "R027"
+    ]
+  },
+  {
+    "name": "SubnetA1",
+    "description": "Atomic reliable FIFO link with fixed 3s delay carrying Sender->Server data packets; receives from Sender and delivers to Server boundary.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R009",
+      "R015",
+      "R019",
+      "R030",
+      "R031"
+    ]
+  },
+  {
+    "name": "SubnetA2",
+    "description": "Atomic reliable FIFO link with fixed 3s delay carrying Server->Sender ACKs; receives from Server boundary and delivers to Sender.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R009",
+      "R015",
+      "R019",
+      "R030",
+      "R031"
+    ]
+  },
+  {
+    "name": "SubnetB1",
+    "description": "Atomic reliable FIFO link with fixed 3s delay carrying Server->Receiver data packets; receives from Server boundary and delivers to Receiver.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R009",
+      "R024",
+      "R028",
+      "R030",
+      "R031"
+    ]
+  },
+  {
+    "name": "SubnetB2",
+    "description": "Atomic reliable FIFO link with fixed 3s delay carrying Receiver->Server ACKs; receives from Receiver and delivers to Server boundary.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R009",
+      "R024",
+      "R028",
+      "R030",
+      "R031"
+    ]
+  }
+]

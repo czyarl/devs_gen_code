@@ -1,0 +1,117 @@
+[
+  {
+    "class_name": "OutdoorTemperatureSource",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1_libs/OutdoorTemperatureSource.py",
+    "logic_path": "House_Heating_D1.OutdoorTemperatureSource",
+    "specification": {
+      "function": "Read the outdoor temperature schedule from stdin and send it to the HeatingProcess. The outdoor temperature schedule is provided as timestamped readings. For any simulation time t, use the reading with the greatest timestamp less than or equal to t. If there is no such reading, use 25.0.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Read the outdoor temperature schedule from stdin"
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Parent init arg controlling the last scheduled value"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "outdoor_temperature",
+          "type": "float",
+          "structure": "Outdoor temperature",
+          "protocol": {
+            "initial_signal": "at t=1",
+            "description": "Send one selected value at each integer time through int(simulation_time)."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "stdin_preloaded_schedule_periodic_lookup"
+    }
+  },
+  {
+    "class_name": "HeatingProcess",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1_libs/HeatingProcess.py",
+    "logic_path": "House_Heating_D1.HeatingProcess",
+    "specification": {
+      "function": "Updates the room temperature based on the outdoor temperature and control signal, and write the observation record to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write the observation record to stdout"
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "outdoor_temperature",
+          "type": "float",
+          "structure": "Outdoor temperature",
+          "protocol": {
+            "initial_signal": "at t=1",
+            "description": "Receive one value from OutdoorTemperatureSource at every observation time."
+          }
+        }
+      ],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": "jsonl_stateful_input_processor"
+    }
+  },
+  {
+    "class_name": "House_Heating_D1",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1.py",
+    "logic_path": "House_Heating_D1",
+    "specification": {
+      "function": "This coupled model represents the house heating system. It contains two children: OutdoorTemperatureSource and HeatingProcess. The OutdoorTemperatureSource reads the outdoor temperature schedule from stdin and sends it to the HeatingProcess. The HeatingProcess updates the room temperature based on the outdoor temperature and control signal, and writes the observation record to stdout.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Final whole-second observation time supplied by the runner"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

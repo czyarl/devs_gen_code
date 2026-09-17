@@ -1,0 +1,132 @@
+{
+  "detailed": {
+    "class_name": "StoreCashier",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Root container for the cashier simulation. It holds the CashierProcess atomic model which manages client generation, queuing, and employee service logic. This model passes CLI configuration parameters to its child and does not perform any external IO or active state transitions itself.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "client_mean",
+          "type": "float",
+          "structure": "Mean inter-arrival time for clients; explicit scenario configuration."
+        },
+        {
+          "name": "client_stddev",
+          "type": "float",
+          "structure": "Standard deviation for client inter-arrival time; explicit scenario configuration."
+        },
+        {
+          "name": "employee_1_mean",
+          "type": "float",
+          "structure": "Mean service duration for Employee 1; explicit scenario configuration."
+        },
+        {
+          "name": "employee_1_stddev",
+          "type": "float",
+          "structure": "Standard deviation for Employee 1 service duration; explicit scenario configuration."
+        },
+        {
+          "name": "employee_2_mean",
+          "type": "float",
+          "structure": "Mean service duration for Employee 2; explicit scenario configuration."
+        },
+        {
+          "name": "employee_2_stddev",
+          "type": "float",
+          "structure": "Standard deviation for Employee 2 service duration; explicit scenario configuration."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Optional random seed for reproducibility; explicit scenario configuration."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": []
+  },
+  "children": [
+    {
+      "class_name": "CashierProcess",
+      "model_type": "atomic",
+      "function": "Orchestrates the entire cashier workflow. It generates clients with randomized inter-arrival times, manages a FIFO queue of unpaired clients, tracks the availability of two employees, pairs clients with available employees respecting FIFO order, and simulates service durations. It writes all required JSONL events to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write JSONL events to stdout. Each line is a JSON object with fields: time (float), time_str (str 'HH:MM:SS:mmm'), event (str), entity_type (str), entity (str), payload (dict). Specific events: 'client_generated' (entity: 'ClientGenerator'), 'employee_available' (entity: 'Employee_1' or 'Employee_2'), 'client_paired' (entity: 'Queue'), 'client_served' (entity: 'Employee_1' or 'Employee_2'). Events must be in non-decreasing simulation time order."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "client_mean",
+          "type": "float",
+          "structure": "Mean inter-arrival time for clients; explicit scenario configuration."
+        },
+        {
+          "name": "client_stddev",
+          "type": "float",
+          "structure": "Standard deviation for client inter-arrival time; explicit scenario configuration."
+        },
+        {
+          "name": "employee_1_mean",
+          "type": "float",
+          "structure": "Mean service duration for Employee 1; explicit scenario configuration."
+        },
+        {
+          "name": "employee_1_stddev",
+          "type": "float",
+          "structure": "Standard deviation for Employee 1 service duration; explicit scenario configuration."
+        },
+        {
+          "name": "employee_2_mean",
+          "type": "float",
+          "structure": "Mean service duration for Employee 2; explicit scenario configuration."
+        },
+        {
+          "name": "employee_2_stddev",
+          "type": "float",
+          "structure": "Standard deviation for Employee 2 service duration; explicit scenario configuration."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Optional random seed for reproducibility; explicit scenario configuration."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R003",
+        "R004",
+        "R005",
+        "R006"
+      ]
+    }
+  ]
+}

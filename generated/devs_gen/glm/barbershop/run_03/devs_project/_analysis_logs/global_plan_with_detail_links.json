@@ -1,0 +1,133 @@
+[
+  {
+    "name": "Barbershop_D1",
+    "description": "Coupled root. Contains the complete barbershop workflow including input reading, reception, inspection, and cutting, and routes messages between them.",
+    "children_names": [
+      "InputSource",
+      "Reception",
+      "CheckHair",
+      "CutHair"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R038",
+      "R039",
+      "R040",
+      "R041",
+      "R042",
+      "R043"
+    ]
+  },
+  {
+    "name": "InputSource",
+    "description": "The only atomic model that reads stdin. It parses the timestamped schedule and sends 'newcust' messages to Reception at the correct simulation times.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R004",
+      "R035",
+      "R014"
+    ]
+  },
+  {
+    "name": "Reception",
+    "description": "Atomic model. Manages the waiting area queue (capacity 8), processes check-in (5s), sends 'newcust' to CheckHair when available, and writes its state and sent-message records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R032",
+      "R033",
+      "R037",
+      "R038",
+      "R041",
+      "R042",
+      "R010",
+      "R017",
+      "R020",
+      "R024"
+    ]
+  },
+  {
+    "name": "CheckHair",
+    "description": "Atomic model. Coordinates the barber service: accepts customers from Reception, processes inspection (7s), sends to CutHair, waits for 'done' from CutHair, notifies Reception, and writes its state and sent-message records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R032",
+      "R037",
+      "R039",
+      "R041",
+      "R042",
+      "R016",
+      "R029"
+    ]
+  },
+  {
+    "name": "CutHair",
+    "description": "Atomic model. Performs the haircut: accepts customers from CheckHair, processes cutting (20s), sends 'done' back to CheckHair, and writes its state and sent-message records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R032",
+      "R037",
+      "R040",
+      "R041",
+      "R042",
+      "R022",
+      "R039"
+    ]
+  }
+]

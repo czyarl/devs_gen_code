@@ -1,0 +1,275 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "Barbershop_D1",
+      "model_type": "coupled",
+      "function": "Encapsulates the barbershop simulation, coordinating the flow of customers from the source through reception, inspection, and cutting phases according to the specified business logic and timing.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "CustomerSource",
+        "model_type": "atomic",
+        "function": "Reads the initial event schedule from stdin, parses timestamps, and injects 'newcust' events into the system at the correct simulation times.",
+        "external_io": [
+          {
+            "target": "stdin",
+            "content": "Reads lines from sys.stdin until EOF. Each line format: 'HH:MM:SS:mm EventName'. Parses timestamp to simulation seconds. EventName must be 'newcust'."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "cust",
+            "type": "str",
+            "structure": "str",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Sends 'newcust' event to ReceptionDesk at the scheduled time."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R002"
+        ]
+      },
+      {
+        "class_name": "ReceptionDesk",
+        "model_type": "atomic",
+        "function": "Manages the customer queue (capacity 8) and processing (5s). Accepts arrivals from CustomerSource and 'done' signals from HairInspector. Sends 'newcust' to HairInspector when available.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Writes state change JSONL records for 'total customers num' and message JSONL records for 'cust' sends to sys.stdout."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "queue_capacity",
+            "type": "int",
+            "structure": "Maximum number of customers allowed in queue."
+          },
+          {
+            "name": "process_time",
+            "type": "float",
+            "structure": "Duration in seconds to hold/process a customer."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "cust",
+            "type": "str",
+            "structure": "str",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receives 'newcust' arrival from CustomerSource."
+            }
+          },
+          {
+            "name": "to_reception",
+            "type": "str",
+            "structure": "str",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receives 'done' signal from HairInspector indicating the barber is available again."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "cust",
+            "type": "str",
+            "structure": "str",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Sends 'newcust' to HairInspector when a customer is processed and inspector is available."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R003",
+          "R004",
+          "R005",
+          "R006",
+          "R009",
+          "R007"
+        ]
+      },
+      {
+        "class_name": "HairInspector",
+        "model_type": "atomic",
+        "function": "Manages the hair inspection phase (7s). Receives 'newcust' from Reception, forwards to HairCutter, waits for 'done' from HairCutter, then notifies Reception.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Writes state change JSONL records for 'customer' and message JSONL records for 'to_cut' and 'to_reception' sends to sys.stdout."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "process_time",
+            "type": "float",
+            "structure": "Duration in seconds for inspection."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "cust",
+            "type": "str",
+            "structure": "str",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receives 'newcust' from ReceptionDesk."
+            }
+          },
+          {
+            "name": "out",
+            "type": "str",
+            "structure": "str",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receives 'done' signal from HairCutter."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "to_cut",
+            "type": "str",
+            "structure": "str",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Sends 'newcust' to HairCutter after inspection hold."
+            }
+          },
+          {
+            "name": "to_reception",
+            "type": "str",
+            "structure": "str",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Sends 'done' to ReceptionDesk after receiving 'done' from HairCutter."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R003",
+          "R004",
+          "R005",
+          "R007",
+          "R009"
+        ]
+      },
+      {
+        "class_name": "HairCutter",
+        "model_type": "atomic",
+        "function": "Manages the hair cutting phase (20s). Receives 'newcust' from HairInspector, holds for duration, then signals 'done' back to HairInspector.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Writes state change JSONL records for 'total customer done' and message JSONL records for 'out' sends to sys.stdout."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "process_time",
+            "type": "float",
+            "structure": "Duration in seconds for cutting."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "to_cut",
+            "type": "str",
+            "structure": "str",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receives 'newcust' from HairInspector."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "out",
+            "type": "str",
+            "structure": "str",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Sends 'done' to HairInspector after cutting hold."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R003",
+          "R004",
+          "R005",
+          "R008",
+          "R009"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect CustomerSource.cust to ReceptionDesk.cust.",
+      "Connect ReceptionDesk.cust to HairInspector.cust.",
+      "Connect HairInspector.to_cut to HairCutter.to_cut.",
+      "Connect HairCutter.out to HairInspector.out.",
+      "Connect HairInspector.to_reception to ReceptionDesk.to_reception."
+    ]
+  }
+]

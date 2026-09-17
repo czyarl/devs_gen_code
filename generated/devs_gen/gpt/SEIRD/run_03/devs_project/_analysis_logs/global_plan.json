@@ -1,0 +1,72 @@
+[
+  {
+    "name": "SEIRD_D1",
+    "description": "Top-level coupled DEVS model for the SEIRD_D1 simulation. It contains the complete epidemic process and routes no external IO itself; CLI parsing and engine setup occur in run.py and parameters are passed into the child constructor.",
+    "children_names": [
+      "SeirdProcess"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028"
+    ]
+  },
+  {
+    "name": "SeirdProcess",
+    "description": "Atomic model that performs discrete-time SEIRD updates at times k*dt strictly less than simulation_time, starting from time 0.0; it computes S/E/I/R/D transitions per the specified formulas and writes exactly the final JSONL state record to stdout at time=simulation_time (all other logs go to stderr).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028"
+    ]
+  }
+]

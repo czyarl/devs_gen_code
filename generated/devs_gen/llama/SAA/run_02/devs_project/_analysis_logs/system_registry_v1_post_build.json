@@ -1,0 +1,329 @@
+[
+  {
+    "class_name": "InputReader",
+    "file_path": "saa_model/devs_project/SAA_System_libs/InputReader.py",
+    "logic_path": "SAA_System.InputReader",
+    "specification": {
+      "function": "Read the request file once, schedule each parsed request at its timestamp, send the business request to AlarmAdmin, and send the corresponding input observation to ReportCollector.",
+      "external_io": [
+        {
+          "target": "file",
+          "content": "At initialization read every non-empty timestamped request line from input_path."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "input_path",
+          "type": "str",
+          "structure": "Parent init arg"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "request_out",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "at each input timestamp",
+            "description": "Send every request to AlarmAdmin without replacing its business fields by the public event-record fields."
+          }
+        },
+        {
+          "name": "input_fact_out",
+          "type": "dict",
+          "structure": "Public input event. Format: {'time': float, 'component': str, 'message': str}.",
+          "protocol": {
+            "initial_signal": "at each input timestamp",
+            "description": "Send the separately constructed input observation to ReportCollector."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "stdin_preloaded_schedule_periodic_lookup"
+    }
+  },
+  {
+    "class_name": "AlarmAdmin",
+    "file_path": "saa_model/devs_project/SAA_System_libs/AlarmAdmin.py",
+    "logic_path": "SAA_System.AlarmAdmin",
+    "specification": {
+      "function": "Apply the alarm admin delay, send each resulting event and operation fact to Authentication and ReportCollector.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive every scheduled request with exactly the same fields as InputReader.request_out."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "event_fact_out",
+          "type": "dict",
+          "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send each produced stage event to ReportCollector."
+          }
+        },
+        {
+          "name": "operation_fact_out",
+          "type": "dict",
+          "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send one operation result for every input request, including ignored requests."
+          }
+        },
+        {
+          "name": "request_to_auth",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send the request to Authentication."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "single_inflight_timed_service"
+    }
+  },
+  {
+    "class_name": "Authentication",
+    "file_path": "saa_model/devs_project/SAA_System_libs/Authentication.py",
+    "logic_path": "SAA_System.Authentication",
+    "specification": {
+      "function": "Apply the authentication delay, send each resulting event and operation fact to Display and ReportCollector.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive every request with exactly the same fields as AlarmAdmin.request_to_auth."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "event_fact_out",
+          "type": "dict",
+          "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send each produced stage event to ReportCollector."
+          }
+        },
+        {
+          "name": "operation_fact_out",
+          "type": "dict",
+          "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send one result for every request."
+          }
+        },
+        {
+          "name": "request_to_display",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send the request to Display."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "multi_stage_timed_processor"
+    }
+  },
+  {
+    "class_name": "Display",
+    "file_path": "saa_model/devs_project/SAA_System_libs/Display.py",
+    "logic_path": "SAA_System.Display",
+    "specification": {
+      "function": "Apply the display delay, send each resulting event and operation fact to ReportCollector.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive every request with exactly the same fields as Authentication.request_to_display."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "event_fact_out",
+          "type": "dict",
+          "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send each produced stage event to ReportCollector."
+          }
+        },
+        {
+          "name": "operation_fact_out",
+          "type": "dict",
+          "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send one result for every request."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "multi_stage_timed_processor"
+    }
+  },
+  {
+    "class_name": "ReportCollector",
+    "file_path": "saa_model/devs_project/SAA_System_libs/ReportCollector.py",
+    "logic_path": "SAA_System.ReportCollector",
+    "specification": {
+      "function": "Collect input and pipeline event facts plus one operation fact per request, sort them as required, derive the final state and simulation time, and write exactly one combined JSON object when the simulation exits.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "In exit() write exactly one JSON object and no JSONL. Preserve every required top-level field and every nested event/operation field exactly as stated in the current requirements."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Parent init arg copied into the final document"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "input_fact_in",
+          "type": "dict",
+          "structure": "Public input event. Format: {'time': float, 'component': str, 'message': str}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive every input observation from InputReader."
+          }
+        },
+        {
+          "name": "event_fact_in",
+          "type": "dict",
+          "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive all later events from AlarmAdmin."
+          }
+        },
+        {
+          "name": "operation_fact_in",
+          "type": "dict",
+          "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive one result for every request."
+          }
+        }
+      ],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": "final_aggregate_sink"
+    }
+  },
+  {
+    "class_name": "SAA_System",
+    "file_path": "saa_model/devs_project/SAA_System.py",
+    "logic_path": "SAA_System",
+    "specification": {
+      "function": "Route requests through the processing pipeline and collect all observable facts into one final report.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Identifier copied into the final report"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

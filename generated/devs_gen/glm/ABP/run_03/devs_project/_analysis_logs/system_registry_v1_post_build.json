@@ -1,0 +1,297 @@
+[
+  {
+    "class_name": "Sender",
+    "file_path": "abp_model/devs_project/ABP_D1_libs/Sender.py",
+    "logic_path": "ABP_D1.Sender",
+    "specification": {
+      "function": "Autonomously generate packets with alternating bits, manage preparation delays, and handle ACK validation with timeouts. Retransmit on timeout or advance on valid ACK. Write event records (delay_start, packet_sent, ack_received) to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write JSONL records for 'delay_start', 'packet_sent', and 'ack_received' events as defined in the requirements. Records are emitted immediately when the corresponding internal event occurs."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "total_packets",
+          "type": "int",
+          "structure": "Parent init arg"
+        },
+        {
+          "name": "preparation_delay",
+          "type": "float",
+          "structure": "Parent init arg (sender_delay)"
+        },
+        {
+          "name": "timeout",
+          "type": "float",
+          "structure": "Parent init arg"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive ACK packet from Subnet2."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "packet_out",
+          "type": "dict",
+          "structure": "{'seq_num': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send data packet to Subnet1 after preparation delay."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_timeout_feedback_protocol"
+    }
+  },
+  {
+    "class_name": "Receiver",
+    "file_path": "abp_model/devs_project/ABP_D1_libs/Receiver.py",
+    "logic_path": "ABP_D1.Receiver",
+    "specification": {
+      "function": "Process incoming packets with a delay, manage a single-slot waiting buffer, and send ACKs. Write event records (delay_start, packet_received) to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write JSONL records for 'delay_start' and 'packet_received' events as defined in the requirements. 'delay_start' is emitted immediately upon receiving a packet into the buffer or processor; 'packet_received' is emitted after processing delay."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "processing_delay",
+          "type": "float",
+          "structure": "Parent init arg (receiver_delay)"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "packet_in",
+          "type": "dict",
+          "structure": "{'seq_num': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive data packet from Subnet1."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send ACK packet to Subnet2 after processing delay."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_buffered_server"
+    }
+  },
+  {
+    "class_name": "Subnet1",
+    "file_path": "abp_model/devs_project/ABP_D1_libs/Subnet1.py",
+    "logic_path": "ABP_D1.Subnet1",
+    "specification": {
+      "function": "Simulate the forward channel (Sender to Receiver) with deterministic noise and fixed latency. Maintain an internal noise level `x`, initialized to the provided `seed`. Upon receiving a packet via `packet_in`, immediately calculate a new noise value using the LCG formula: `x_new = (17 * x + 11) % 100`. Determine the packet's fate: if `x_new < 10`, the packet is dropped; otherwise, it is passed. Update the internal state `x` to `x_new`. Immediately write a `packet_get` JSONL record to stdout containing the calculated fate ('drop' or 'pass'), the channel identifier ('forward'), and the noise value. If the packet is passed, schedule an internal event to forward the packet payload unchanged via `packet_out` after the configured `channel_delay`. If the packet is dropped, no output is generated.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write JSONL record for 'packet_get' event immediately upon packet arrival, indicating 'drop' or 'pass' and the noise value."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "channel_delay",
+          "type": "float",
+          "structure": "Parent init arg"
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Parent init arg (initial noise value)"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "packet_in",
+          "type": "dict",
+          "structure": "{'seq_num': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive data packet from Sender."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "packet_out",
+          "type": "dict",
+          "structure": "{'seq_num': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Forward data packet to Receiver after channel_delay if not dropped."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_delayed_channel"
+    }
+  },
+  {
+    "class_name": "Subnet2",
+    "file_path": "abp_model/devs_project/ABP_D1_libs/Subnet2.py",
+    "logic_path": "ABP_D1.Subnet2",
+    "specification": {
+      "function": "Simulate the backward channel (Receiver to Sender) with deterministic noise and fixed latency. The model maintains an internal noise level 'x' initialized to the provided seed. Upon receiving an ACK packet on 'ack_in', it immediately calculates a new noise value using the formula x_new = (17 * x + 11) % 100. It determines the packet fate: if x_new < 10, the packet is dropped; otherwise, it passes. The model writes a 'packet_get' JSONL record to stdout immediately upon arrival, containing the fate ('drop' or 'pass'), the channel identifier ('backward'), and the calculated noise value. The internal noise state is updated to x_new. If the fate is 'pass', the packet is retained and scheduled for output on 'ack_out' after 'channel_delay' time units. If 'drop', the packet is discarded and no output is scheduled.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write JSONL record for 'packet_get' event immediately upon packet arrival, indicating 'drop' or 'pass' and the noise value."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "channel_delay",
+          "type": "float",
+          "structure": "Parent init arg"
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Parent init arg (initial noise value)"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive ACK packet from Receiver."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Forward ACK packet to Sender after channel_delay if not dropped."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_delayed_channel"
+    }
+  },
+  {
+    "class_name": "ABP_D1",
+    "file_path": "abp_model/devs_project/ABP_D1.py",
+    "logic_path": "ABP_D1",
+    "specification": {
+      "function": "Contain and route the Alternating Bit Protocol communication system. This root model instantiates Sender, Receiver, Subnet1, and Subnet2, and connects them to form the forward and backward channels. It propagates configuration constants from the simulation runner to the leaf components.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "total_packets",
+          "type": "int",
+          "structure": "Total number of packets to send (from --total_packets)"
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Initial noise seed for subnets (from --seed)"
+        },
+        {
+          "name": "timeout",
+          "type": "float",
+          "structure": "Sender timeout duration in ms (from --timeout)"
+        },
+        {
+          "name": "sender_delay",
+          "type": "float",
+          "structure": "Sender preparation delay in ms (from --sender_delay)"
+        },
+        {
+          "name": "receiver_delay",
+          "type": "float",
+          "structure": "Receiver processing delay in ms (from --receiver_delay)"
+        },
+        {
+          "name": "channel_delay",
+          "type": "float",
+          "structure": "Subnet transmission delay in ms (from --channel_delay)"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

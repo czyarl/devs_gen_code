@@ -1,0 +1,882 @@
+{
+  "class_name": "Offline_File_Transfer",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "Offline_File_Transfer",
+      "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer.py",
+      "logic_path": "Offline_File_Transfer",
+      "specification": {
+        "function": "Simulate a 'Dropbox-like' synchronization flow using two independent Alternating Bit Protocol (ABP) loops.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "simulation_time",
+            "type": "float",
+            "structure": "Simulation duration in milliseconds"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "Sender",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Sender.py",
+        "logic_path": "Offline_File_Transfer.Sender",
+        "specification": {
+          "function": "The Sender uploads packets to the Server via Subnet_A. It receives control commands, sends packets, and logs events.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Print JSONL records of sent packets and internal events."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "control_cmd",
+              "type": "dict",
+              "structure": "{'added': int, 'total_remaining': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive control commands."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "packet_out",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': 0|1, 'is_retry': bool}",
+              "protocol": {
+                "initial_signal": "after preparation",
+                "description": "Send packets to Subnet_A."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_timeout_feedback_protocol"
+        }
+      },
+      {
+        "class_name": "Server",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server.py",
+        "logic_path": "Offline_File_Transfer.Server",
+        "specification": {
+          "function": "Routes packets between Subnet_A and Subnet_B. Contains ServerReceiver and ServerSender.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [],
+          "implementation_mechanisms": [],
+          "implementation_example": null
+        }
+      },
+      {
+        "class_name": "Receiver",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Receiver.py",
+        "logic_path": "Offline_File_Transfer.Receiver",
+        "specification": {
+          "function": "Receives packets from Server via Subnet_B. Sends ACK.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Print JSONL records of received packets and sent ACKs."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "packet_in",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': 0|1}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive packets from Subnet_B."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "ack_out",
+              "type": "dict",
+              "structure": "{'bit': 0|1}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send ACK to Server."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "jsonl_event_sink"
+        }
+      },
+      {
+        "class_name": "Subnet_A",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Subnet_A.py",
+        "logic_path": "Offline_File_Transfer.Subnet_A",
+        "specification": {
+          "function": "Reliable, FIFO, 3s delay. Connects Sender to Server.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "packet_in",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': 0|1, 'is_retry': bool}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive packets from Sender."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "packet_out",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': 0|1}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send packets to Server."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "fifo_buffered_timed_service"
+        }
+      },
+      {
+        "class_name": "Subnet_B",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Subnet_B.py",
+        "logic_path": "Offline_File_Transfer.Subnet_B",
+        "specification": {
+          "function": "Reliable, FIFO, 3s delay. Connects Server to Receiver.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "packet_in",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': 0|1}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive packets from Server."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "packet_out",
+              "type": "dict",
+              "structure": "{'seq': int, 'bit': 0|1}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send packets to Receiver."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "fifo_buffered_timed_service"
+        }
+      },
+      {
+        "class_name": "InputHandler",
+        "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/InputHandler.py",
+        "logic_path": "Offline_File_Transfer.InputHandler",
+        "specification": {
+          "function": "Reads stdin line-by-line, parsing timestamped JSONL records, and sends control commands to Sender and Server.",
+          "external_io": [
+            {
+              "target": "stdin",
+              "content": "Read control commands from stdin."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "control_cmd",
+              "type": "dict",
+              "structure": "{'added': int, 'total_remaining': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send control commands to Sender."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "stdin_jsonl_timestamped_event_source"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect Sender.packet_out to Subnet_A.packet_in.",
+      "Connect Subnet_A.packet_out to Server.packet_in.",
+      "Connect Server.packet_out to Subnet_B.packet_in.",
+      "Connect Subnet_B.packet_out to Receiver.packet_in.",
+      "Connect InputHandler.control_cmd to Sender.control_cmd.",
+      "Connect InputHandler.download_valve_change to Server.download_valve_change."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "Sender",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Sender",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Sender.py",
+          "logic_path": "Offline_File_Transfer.Sender",
+          "specification": {
+            "function": "The Sender uploads packets to the Server via Subnet_A. It receives control commands, sends packets, and logs events.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Print JSONL records of sent packets and internal events."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "control_cmd",
+                "type": "dict",
+                "structure": "{'added': int, 'total_remaining': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive control commands."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "packet_out",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': 0|1, 'is_retry': bool}",
+                "protocol": {
+                  "initial_signal": "after preparation",
+                  "description": "Send packets to Subnet_A."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_timeout_feedback_protocol"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Server",
+      "plan_phase": {
+        "type": "coupled",
+        "model_info": {
+          "class_name": "Server",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server.py",
+          "logic_path": "Offline_File_Transfer.Server",
+          "specification": {
+            "function": "Routes packets between Subnet_A and Subnet_B. Contains ServerReceiver and ServerSender.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [],
+            "implementation_mechanisms": [],
+            "implementation_example": null
+          }
+        },
+        "children_plan": [
+          {
+            "class_name": "ServerReceiver",
+            "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerReceiver.py",
+            "logic_path": "Offline_File_Transfer.Server.ServerReceiver",
+            "specification": {
+              "function": "Receives packets from Sender via Subnet_A. Forwards to storage and sends ACK.",
+              "external_io": [],
+              "model_init_args": [
+                {
+                  "name": "name",
+                  "type": "str",
+                  "structure": "Model instance name"
+                },
+                {
+                  "name": "parent",
+                  "type": "object",
+                  "structure": "Framework parent reference or None"
+                }
+              ],
+              "input_ports": [
+                {
+                  "name": "packet_in",
+                  "type": "dict",
+                  "structure": "{'seq': int, 'bit': 0|1}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Receive packets from Subnet_A."
+                  }
+                }
+              ],
+              "output_ports": [
+                {
+                  "name": "ack_out",
+                  "type": "dict",
+                  "structure": "{'bit': 0|1}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Send ACK to Sender."
+                  }
+                },
+                {
+                  "name": "storage_queue",
+                  "type": "list",
+                  "structure": "[{'seq': int, 'bit': 0|1}]",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Push Data into the Storage Queue."
+                  }
+                }
+              ],
+              "implementation_mechanisms": [],
+              "implementation_example": "logged_buffered_server"
+            }
+          },
+          {
+            "class_name": "ServerSender",
+            "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerSender.py",
+            "logic_path": "Offline_File_Transfer.Server.ServerSender",
+            "specification": {
+              "function": "Sends packets to Receiver via Subnet_B. Waits for ACK.",
+              "external_io": [],
+              "model_init_args": [
+                {
+                  "name": "name",
+                  "type": "str",
+                  "structure": "Model instance name"
+                },
+                {
+                  "name": "parent",
+                  "type": "object",
+                  "structure": "Framework parent reference or None"
+                }
+              ],
+              "input_ports": [
+                {
+                  "name": "download_valve",
+                  "type": "bool",
+                  "structure": "True=Start/Resume Download, False=Pause/Stop",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Permission to download."
+                  }
+                },
+                {
+                  "name": "storage_queue",
+                  "type": "list",
+                  "structure": "[{'seq': int, 'bit': 0|1}]",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Input Storage Queue."
+                  }
+                }
+              ],
+              "output_ports": [
+                {
+                  "name": "packet_out",
+                  "type": "dict",
+                  "structure": "{'seq': int, 'bit': 0|1}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Send packets to Subnet_B."
+                  }
+                },
+                {
+                  "name": "ack_in",
+                  "type": "dict",
+                  "structure": "{'bit': 0|1}",
+                  "protocol": {
+                    "initial_signal": "None",
+                    "description": "Receive ACK from Receiver."
+                  }
+                }
+              ],
+              "implementation_mechanisms": [],
+              "implementation_example": "logged_timeout_feedback_protocol"
+            }
+          }
+        ],
+        "coupling_rules": [
+          "Forward parent.packet_in to ServerReceiver.packet_in.",
+          "Forward ServerReceiver.storage_queue to ServerSender.storage_queue.",
+          "Forward parent.download_valve_change to ServerSender.download_valve.",
+          "Forward ServerReceiver.ack_out to parent.packet_out.",
+          "Forward ServerSender.packet_out to parent.packet_out.",
+          "Forward parent.packet_out to ServerSender.ack_in."
+        ]
+      },
+      "code_phase": null,
+      "children": [
+        {
+          "class_name": "ServerReceiver",
+          "plan_phase": {
+            "type": "atomic",
+            "model_info": {
+              "class_name": "ServerReceiver",
+              "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerReceiver.py",
+              "logic_path": "Offline_File_Transfer.Server.ServerReceiver",
+              "specification": {
+                "function": "Receives packets from Sender via Subnet_A. Forwards to storage and sends ACK.",
+                "external_io": [],
+                "model_init_args": [
+                  {
+                    "name": "name",
+                    "type": "str",
+                    "structure": "Model instance name"
+                  },
+                  {
+                    "name": "parent",
+                    "type": "object",
+                    "structure": "Framework parent reference or None"
+                  }
+                ],
+                "input_ports": [
+                  {
+                    "name": "packet_in",
+                    "type": "dict",
+                    "structure": "{'seq': int, 'bit': 0|1}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Receive packets from Subnet_A."
+                    }
+                  }
+                ],
+                "output_ports": [
+                  {
+                    "name": "ack_out",
+                    "type": "dict",
+                    "structure": "{'bit': 0|1}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Send ACK to Sender."
+                    }
+                  },
+                  {
+                    "name": "storage_queue",
+                    "type": "list",
+                    "structure": "[{'seq': int, 'bit': 0|1}]",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Push Data into the Storage Queue."
+                    }
+                  }
+                ],
+                "implementation_mechanisms": [],
+                "implementation_example": "logged_buffered_server"
+              }
+            },
+            "children_plan": [],
+            "coupling_rules": []
+          },
+          "code_phase": null,
+          "children": []
+        },
+        {
+          "class_name": "ServerSender",
+          "plan_phase": {
+            "type": "atomic",
+            "model_info": {
+              "class_name": "ServerSender",
+              "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Server_libs/ServerSender.py",
+              "logic_path": "Offline_File_Transfer.Server.ServerSender",
+              "specification": {
+                "function": "Sends packets to Receiver via Subnet_B. Waits for ACK.",
+                "external_io": [],
+                "model_init_args": [
+                  {
+                    "name": "name",
+                    "type": "str",
+                    "structure": "Model instance name"
+                  },
+                  {
+                    "name": "parent",
+                    "type": "object",
+                    "structure": "Framework parent reference or None"
+                  }
+                ],
+                "input_ports": [
+                  {
+                    "name": "download_valve",
+                    "type": "bool",
+                    "structure": "True=Start/Resume Download, False=Pause/Stop",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Permission to download."
+                    }
+                  },
+                  {
+                    "name": "storage_queue",
+                    "type": "list",
+                    "structure": "[{'seq': int, 'bit': 0|1}]",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Input Storage Queue."
+                    }
+                  }
+                ],
+                "output_ports": [
+                  {
+                    "name": "packet_out",
+                    "type": "dict",
+                    "structure": "{'seq': int, 'bit': 0|1}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Send packets to Subnet_B."
+                    }
+                  },
+                  {
+                    "name": "ack_in",
+                    "type": "dict",
+                    "structure": "{'bit': 0|1}",
+                    "protocol": {
+                      "initial_signal": "None",
+                      "description": "Receive ACK from Receiver."
+                    }
+                  }
+                ],
+                "implementation_mechanisms": [],
+                "implementation_example": "logged_timeout_feedback_protocol"
+              }
+            },
+            "children_plan": [],
+            "coupling_rules": []
+          },
+          "code_phase": null,
+          "children": []
+        }
+      ]
+    },
+    {
+      "class_name": "Receiver",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Receiver",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Receiver.py",
+          "logic_path": "Offline_File_Transfer.Receiver",
+          "specification": {
+            "function": "Receives packets from Server via Subnet_B. Sends ACK.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Print JSONL records of received packets and sent ACKs."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "packet_in",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': 0|1}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive packets from Subnet_B."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "ack_out",
+                "type": "dict",
+                "structure": "{'bit': 0|1}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send ACK to Server."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "jsonl_event_sink"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Subnet_A",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Subnet_A",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Subnet_A.py",
+          "logic_path": "Offline_File_Transfer.Subnet_A",
+          "specification": {
+            "function": "Reliable, FIFO, 3s delay. Connects Sender to Server.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "packet_in",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': 0|1, 'is_retry': bool}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive packets from Sender."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "packet_out",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': 0|1}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send packets to Server."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "fifo_buffered_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Subnet_B",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Subnet_B",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/Subnet_B.py",
+          "logic_path": "Offline_File_Transfer.Subnet_B",
+          "specification": {
+            "function": "Reliable, FIFO, 3s delay. Connects Server to Receiver.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "packet_in",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': 0|1}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive packets from Server."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "packet_out",
+                "type": "dict",
+                "structure": "{'seq': int, 'bit': 0|1}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send packets to Receiver."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "fifo_buffered_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "InputHandler",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "InputHandler",
+          "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer_libs/InputHandler.py",
+          "logic_path": "Offline_File_Transfer.InputHandler",
+          "specification": {
+            "function": "Reads stdin line-by-line, parsing timestamped JSONL records, and sends control commands to Sender and Server.",
+            "external_io": [
+              {
+                "target": "stdin",
+                "content": "Read control commands from stdin."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "control_cmd",
+                "type": "dict",
+                "structure": "{'added': int, 'total_remaining': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send control commands to Sender."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "stdin_jsonl_timestamped_event_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "OTrain": {
+    "class_name": "OTrain",
+    "file_path": "otrain_model/devs_project/OTrain.py",
+    "logic_path": "OTrain",
+    "specification": {
+      "function": "Coordinates the train movement, passenger generation, station queues, and in-train queue behaviors to simulate an O-Train light rail system.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulate_time",
+          "type": "str",
+          "structure": "Simulation duration in 'HH:MM:SS:mmm' format."
+        },
+        {
+          "name": "initial_time",
+          "type": "float",
+          "structure": "Initial simulation time when the train arrives at Bayview (Station 1, Direction 0)."
+        },
+        {
+          "name": "travel_interval",
+          "type": "float",
+          "structure": "Seconds between consecutive stations. Fixed value: 225.0"
+        },
+        {
+          "name": "route_sequence",
+          "type": "list",
+          "structure": "List of (station_id, direction) tuples defining the train's route."
+        },
+        {
+          "name": "initial_passenger_time",
+          "type": "float",
+          "structure": "Time when the initial passengers are generated at t=0.5"
+        },
+        {
+          "name": "mean_interval_minutes",
+          "type": "float",
+          "structure": "Mean interval for passenger generation (Normal Distribution)."
+        },
+        {
+          "name": "std_interval_minutes",
+          "type": "float",
+          "structure": "Standard deviation for passenger generation (Normal Distribution)."
+        },
+        {
+          "name": "min_interval_minutes",
+          "type": "float",
+          "structure": "Minimum allowed interval for passenger generation."
+        },
+        {
+          "name": "max_interval_minutes",
+          "type": "float",
+          "structure": "Maximum allowed interval for passenger generation."
+        },
+        {
+          "name": "boarding_delay",
+          "type": "float",
+          "structure": "Delay between passenger boardings (0.025s)."
+        },
+        {
+          "name": "alighting_delay",
+          "type": "float",
+          "structure": "Delay between passenger alightings (0.025s)."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

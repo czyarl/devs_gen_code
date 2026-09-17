@@ -1,0 +1,91 @@
+[
+  {
+    "name": "House_Heating_D1",
+    "description": "Coupled root. Coordinates the simulation of the house heating system by routing outdoor temperature data to the room model.",
+    "children_names": [
+      "OutdoorTempSource",
+      "RoomModel"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R038"
+    ]
+  },
+  {
+    "name": "OutdoorTempSource",
+    "description": "The only atomic model that reads the timestamped outdoor temperature schedule from stdin. It sends the current outdoor temperature to RoomModel at each integer simulation second.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R004",
+      "R018",
+      "R019",
+      "R020",
+      "R033"
+    ]
+  },
+  {
+    "name": "RoomModel",
+    "description": "Atomic model. Maintains room temperature, control signal, and heater state. It updates the room physics based on received outdoor temperature and writes the observation record to stdout at each integer second.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R038"
+    ]
+  }
+]

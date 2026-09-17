@@ -1,0 +1,322 @@
+{
+  "sources": [
+    {
+      "id": "S01",
+      "title": "General",
+      "text": "general:\n### General Implementation Requirements\n- Target language: Python 3.10+.\n- The entry point must be executable as `python run.py`.\n- Use deterministic simulation time. Do not use wall-clock sleeps.\n- No stdin input is required.\n- Use `argparse` for command line arguments.\n- Any internal model structure is acceptable if the observable behavior\n  and JSONL event log satisfy this specification."
+    },
+    {
+      "id": "S02",
+      "title": "Scenario",
+      "text": "scenario:\n### Scenario: Two-Employee Store Cashier\n\nSimulate a store cashier system with one client generator, one FIFO\nqueue, and two employees. Customers arrive over time, wait in FIFO\norder if both employees are busy, and are paired immediately when both\na waiting customer and an available employee exist.\n\n#### Time and Random Values\nSimulation time is measured in seconds. The first client is generated\nat `t = 0.0`. Later inter-arrival times are sampled from or otherwise\nchosen within the allowed normal-distribution range:\n`0 <= interval <= client_mean + 5 * client_stddev`.\n\nEmployee service durations are sampled from or otherwise chosen within:\n`employee_mean - 3 * employee_stddev <= duration <= employee_mean + 3 * employee_stddev`.\nIf an employee stddev is `0`, the service duration must equal that\nemployee's mean, within normal floating-point tolerance.\n\nDefault parameters:\n- client inter-arrival mean `10.0`, stddev `5.0`.\n- employee 1 service mean `20.0`, stddev `0.0`.\n- employee 2 service mean `30.0`, stddev `4.0`.\n\n#### Queue and Employee Rules\n- Employees 1 and 2 are initially available at `t = 0.0`.\n- `client_generated` creates a new sequential client id starting at 1.\n- `client_paired` assigns a generated, unpaired client to an available\n  employee. Pairing is instantaneous at the current simulation time.\n- FIFO order is required: an earlier-arriving unpaired client must not\n  be bypassed by a later-arriving client.\n- A client's generation time must remain associated with that client\n  while queued and assigned, so the serving employee can emit the\n  required `arrived` and `delay` values at completion.\n- Each employee serves at most one client at a time.\n- `client_served` completes that employee's current client.\n- `employee_available` is emitted when an employee is idle and ready to\n  accept another client, including the initial availability at `t = 0.0`\n  and after service completion.\n\n#### Served Client Fields\nFor every `client_served` event:\n- `arrived` is the client's generation time.\n- `dispatched` is the service completion time and equals the event time.\n- `delay = dispatched - arrived`.\n- The checker derives the service duration as\n  `dispatched - paired_time`, where `paired_time` comes from the\n  corresponding `client_paired` event. It is not an additional output\n  field."
+    },
+    {
+      "id": "S03",
+      "title": "Args Input Output",
+      "text": "args_input_output:\n### Command Line Arguments\n\nRequired/accepted argument:\n- `--simulation_time` (str, optional): total simulation horizon in\n  `HH:MM:SS:mmm` format. Default `\"00:05:00:000\"`.\n\nThe following parameter defaults define the benchmark scenario:\n- `--client_mean` default `10.0`\n- `--client_stddev` default `5.0`\n- `--employee_1_mean` default `20.0`\n- `--employee_1_stddev` default `0.0`\n- `--employee_2_mean` default `30.0`\n- `--employee_2_stddev` default `4.0`\n- `--seed` may be accepted for reproducibility, but is not required.\n\n### Output JSONL Schema\n\nPrint JSONL to stdout, one event object per line. Each object must\ncontain numeric `time`, formatted `time_str`, string `event`, string\n`entity_type`, string `entity`, and object `payload`.\n\nValid event types and payloads:\n- `employee_available`\n  - `entity_type`: `\"employee\"`\n  - `entity`: `\"Employee_1\"` or `\"Employee_2\"`\n  - payload: `{\"employee_id\": 1}` or `{\"employee_id\": 2}`\n- `client_generated`\n  - `entity_type`: `\"client_generator\"`\n  - `entity`: `\"ClientGenerator\"`\n  - payload: `{\"client_id\": <int>, \"arrival_time\": <float>}`\n- `client_paired`\n  - `entity_type`: `\"queue\"`\n  - `entity`: `\"Queue\"`\n  - payload: `{\"client_id\": <int>, \"employee_id\": 1|2, \"paired_time\": <float>}`\n- `client_served`\n  - `entity_type`: `\"employee\"`\n  - `entity`: `\"Employee_1\"` or `\"Employee_2\"`\n  - payload: `{\"client_id\": <int>, \"employee_id\": 1|2, \"arrived\": <float>, \"dispatched\": <float>, \"delay\": <float>}`\n\n`time_str` must match `time` in `HH:MM:SS:mmm` format. Events must be\nemitted in nondecreasing simulation-time order. Events after the\nsimulation horizon should not be emitted."
+    }
+  ],
+  "items": [
+    {
+      "id": "R001",
+      "detail": "Implement the simulation in Python 3.10+ with an entry point executable as `python run.py`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R002",
+      "detail": "Use deterministic simulation time and do not use wall-clock sleeps.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R003",
+      "detail": "No stdin input is required.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R004",
+      "detail": "Use `argparse` for command line arguments.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R005",
+      "detail": "Any internal model structure is acceptable if the observable behavior and JSONL event log satisfy this specification.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R006",
+      "detail": "Simulate a store cashier system with one client generator, one FIFO queue, and two employees, where customers arrive over time, wait in FIFO order if both employees are busy, and are paired immediately when both a waiting customer and an available employee exist.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R007",
+      "detail": "Simulation time is measured in seconds. The first client is generated at `t = 0.0`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R008",
+      "detail": "For clients after the first, inter-arrival times must be sampled from or otherwise chosen within the allowed normal-distribution range: `0 <= interval <= client_mean + 5 * client_stddev`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R009",
+      "detail": "Employee service durations must be sampled from or otherwise chosen within: `employee_mean - 3 * employee_stddev <= duration <= employee_mean + 3 * employee_stddev`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R010",
+      "detail": "If an employee stddev is `0`, the service duration must equal that employee's mean, within normal floating-point tolerance.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R011",
+      "detail": "Default parameters are: client inter-arrival mean `10.0`, stddev `5.0`; employee 1 service mean `20.0`, stddev `0.0`; employee 2 service mean `30.0`, stddev `4.0`.",
+      "source_section_ids": [
+        "S02",
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R012",
+      "detail": "Employees 1 and 2 are initially available at `t = 0.0`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R013",
+      "detail": "`client_generated` creates a new sequential client id starting at 1.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R014",
+      "detail": "`client_paired` assigns a generated, unpaired client to an available employee; pairing is instantaneous at the current simulation time.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R015",
+      "detail": "FIFO order is required: an earlier-arriving unpaired client must not be bypassed by a later-arriving client.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R016",
+      "detail": "A client's generation time must remain associated with that client while queued and assigned, so the serving employee can emit the required `arrived` and `delay` values at completion.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R017",
+      "detail": "Each employee serves at most one client at a time.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R018",
+      "detail": "`client_served` completes that employee's current client.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R019",
+      "detail": "`employee_available` is emitted when an employee is idle and ready to accept another client, including the initial availability at `t = 0.0` and after service completion.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R020",
+      "detail": "For every `client_served` event: `arrived` is the client's generation time; `dispatched` is the service completion time and equals the event time; `delay = dispatched - arrived`.",
+      "source_section_ids": [
+        "S02",
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R021",
+      "detail": "The checker derives the service duration as `dispatched - paired_time`, where `paired_time` comes from the corresponding `client_paired` event; service duration is not an additional output field.",
+      "source_section_ids": [
+        "S02",
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R022",
+      "detail": "Accept command line argument `--simulation_time` (str, optional) as total simulation horizon in `HH:MM:SS:mmm` format with default `\"00:05:00:000\"`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R023",
+      "detail": "Accept command line arguments with defaults: `--client_mean` default `10.0`, `--client_stddev` default `5.0`, `--employee_1_mean` default `20.0`, `--employee_1_stddev` default `0.0`, `--employee_2_mean` default `30.0`, `--employee_2_stddev` default `4.0`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R024",
+      "detail": "`--seed` may be accepted for reproducibility, but is not required.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R025",
+      "detail": "Print JSONL to stdout, one event object per line. Each object must contain numeric `time`, formatted `time_str`, string `event`, string `entity_type`, string `entity`, and object `payload`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R026",
+      "detail": "For event type `employee_available`: `entity_type` must be `\"employee\"`; `entity` must be `\"Employee_1\"` or `\"Employee_2\"`; payload must be `{\"employee_id\": 1}` or `{\"employee_id\": 2}`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R027",
+      "detail": "For event type `client_generated`: `entity_type` must be `\"client_generator\"`; `entity` must be `\"ClientGenerator\"`; payload must be `{\"client_id\": <int>, \"arrival_time\": <float>}`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R028",
+      "detail": "For event type `client_paired`: `entity_type` must be `\"queue\"`; `entity` must be `\"Queue\"`; payload must be `{\"client_id\": <int>, \"employee_id\": 1|2, \"paired_time\": <float>}`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R029",
+      "detail": "For event type `client_served`: `entity_type` must be `\"employee\"`; `entity` must be `\"Employee_1\"` or `\"Employee_2\"`; payload must be `{\"client_id\": <int>, \"employee_id\": 1|2, \"arrived\": <float>, \"dispatched\": <float>, \"delay\": <float>}`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R030",
+      "detail": "`time_str` must match `time` in `HH:MM:SS:mmm` format.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R031",
+      "detail": "Events must be emitted in nondecreasing simulation-time order.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R032",
+      "detail": "Events after the simulation horizon should not be emitted.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R033",
+      "detail": "Cross-entity event semantics must be consistent: a `client_generated` event produces a generated client (with `client_id` and `arrival_time`) that is later eligible for FIFO queueing and for `client_paired`; a `client_paired` event associates that `client_id` with an available employee (`employee_id`) at `paired_time`; and a `client_served` event for that employee must reference the same `client_id` and use the client's generation time as `arrived` and the completion time as `dispatched` (event time).",
+      "source_section_ids": [
+        "S02",
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "client_generator",
+          "consumer": "queue",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "Generated client with `client_id` and `arrival_time` (generation time) as represented by `client_generated`.",
+          "trigger": "When `client_generated` creates a new sequential client id starting at 1; first at t=0.0."
+        },
+        {
+          "producer": "queue",
+          "consumer": "employee",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "Pairing assignment `{client_id, employee_id, paired_time}` as represented by `client_paired`.",
+          "trigger": "When both a waiting customer and an available employee exist; pairing is instantaneous at the current simulation time; FIFO order must be respected."
+        },
+        {
+          "producer": "employee",
+          "consumer": "queue",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "Service completion for the employee's current client as represented by `client_served` (includes `client_id`, `employee_id`, `arrived`, `dispatched`, `delay`).",
+          "trigger": "When `client_served` completes that employee's current client at service completion time (event time)."
+        },
+        {
+          "producer": "employee",
+          "consumer": "queue",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "Employee readiness as represented by `employee_available` (payload includes `employee_id`).",
+          "trigger": "When an employee is idle and ready to accept another client, including initial availability at t=0.0 and after service completion."
+        }
+      ]
+    }
+  ]
+}

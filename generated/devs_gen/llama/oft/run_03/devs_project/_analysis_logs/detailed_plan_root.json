@@ -1,0 +1,281 @@
+{
+  "detailed": {
+    "class_name": "Offline_File_Transfer",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Simulate a 'Dropbox-like' synchronization flow using two independent Alternating Bit Protocol (ABP) loops.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Simulation duration in milliseconds"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect Sender.packet_out to Subnet_A.packet_in.",
+      "Connect Subnet_A.packet_out to Server.packet_in.",
+      "Connect Server.packet_out to Subnet_B.packet_in.",
+      "Connect Subnet_B.packet_out to Receiver.packet_in.",
+      "Connect InputHandler.control_cmd to Sender.control_cmd.",
+      "Connect InputHandler.download_valve_change to Server.download_valve_change."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "Sender",
+      "model_type": "atomic",
+      "function": "Uploads packets to Server via Subnet_A. Receives control commands and sends packets.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Print JSONL records of sent packets and internal events."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "control_cmd",
+          "type": "dict",
+          "structure": "{'added': int, 'total_remaining': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive control commands."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "packet_out",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1, 'is_retry': bool}",
+          "protocol": {
+            "initial_signal": "after preparation",
+            "description": "Send packets to Subnet_A."
+          }
+        }
+      ],
+      "related_requirement_ids": []
+    },
+    {
+      "class_name": "Server",
+      "model_type": "coupled",
+      "function": "Routes packets between Subnet_A and Subnet_B. Contains ServerReceiver and ServerSender.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Print JSONL records of received packets and sent ACKs."
+        },
+        {
+          "target": "stdout",
+          "content": "Print JSONL records of sent packets and internal events."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "related_requirement_ids": []
+    },
+    {
+      "class_name": "Receiver",
+      "model_type": "atomic",
+      "function": "Receives packets from Server via Subnet_B. Sends ACK.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Print JSONL records of received packets and sent ACKs."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "packet_in",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive packets from Subnet_B."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "{'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send ACK to Server."
+          }
+        }
+      ],
+      "related_requirement_ids": []
+    },
+    {
+      "class_name": "Subnet_A",
+      "model_type": "atomic",
+      "function": "Reliable, FIFO, 3s delay. Connects Sender to Server.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "packet_in",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1, 'is_retry': bool}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive packets from Sender."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "packet_out",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send packets to Server."
+          }
+        }
+      ],
+      "related_requirement_ids": []
+    },
+    {
+      "class_name": "Subnet_B",
+      "model_type": "atomic",
+      "function": "Reliable, FIFO, 3s delay. Connects Server to Receiver.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "packet_in",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive packets from Server."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "packet_out",
+          "type": "dict",
+          "structure": "{'seq': int, 'bit': 0|1}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send packets to Receiver."
+          }
+        }
+      ],
+      "related_requirement_ids": []
+    },
+    {
+      "class_name": "InputHandler",
+      "model_type": "atomic",
+      "function": "Reads stdin and sends control commands to Sender and Server.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Read control commands from stdin."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "control_cmd",
+          "type": "dict",
+          "structure": "{'added': int, 'total_remaining': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send control commands to Sender."
+          }
+        }
+      ],
+      "related_requirement_ids": []
+    }
+  ]
+}

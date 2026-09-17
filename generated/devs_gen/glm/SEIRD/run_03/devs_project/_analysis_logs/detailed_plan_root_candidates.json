@@ -1,0 +1,145 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "SEIRD_D1",
+      "model_type": "coupled",
+      "function": "Root container for the SEIRD epidemic simulation. It passes CLI configuration parameters to the child model and delegates the simulation execution and final state reporting.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "Mortality rate as percentage (0-100). Source: CLI argument."
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "Average days a person stays infectious. Source: CLI argument."
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "Time step for numerical integration in days. Source: CLI argument."
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "Average days from exposure to becoming infectious. Source: CLI argument."
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "Total population size. Source: CLI argument."
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "Initial number of infected individuals. Source: CLI argument."
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "Transmission rate (β) per day. Source: CLI argument."
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in days. Source: CLI argument."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "SeirdEpidemicModel",
+        "model_type": "atomic",
+        "function": "Simulates the SEIRD epidemic dynamics using discrete-time integration. It initializes the state based on constructor parameters, performs state updates at fixed time intervals (dt) strictly before simulation_time, and writes the final state record to stdout at time = simulation_time.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "At the end of simulation (time = simulation_time), write exactly one JSON object. Format: {'time': float, 'susceptible': float, 'exposed': float, 'infective': float, 'recovered': float, 'deceased': float}. All float values must have 2 decimal places."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "mortality",
+            "type": "float",
+            "structure": "Parent init arg"
+          },
+          {
+            "name": "infectivity_period",
+            "type": "float",
+            "structure": "Parent init arg"
+          },
+          {
+            "name": "dt",
+            "type": "float",
+            "structure": "Parent init arg"
+          },
+          {
+            "name": "incubation_period",
+            "type": "float",
+            "structure": "Parent init arg"
+          },
+          {
+            "name": "total_population",
+            "type": "int",
+            "structure": "Parent init arg"
+          },
+          {
+            "name": "initial_infective",
+            "type": "int",
+            "structure": "Parent init arg"
+          },
+          {
+            "name": "transmission_rate",
+            "type": "float",
+            "structure": "Parent init arg"
+          },
+          {
+            "name": "simulation_time",
+            "type": "float",
+            "structure": "Parent init arg"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R001",
+          "R002",
+          "R004",
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R013"
+        ]
+      }
+    ],
+    "coupling_rules": []
+  }
+]

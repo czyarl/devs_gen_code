@@ -1,0 +1,57 @@
+{
+  "SAA_System": {
+    "class_name": "SAA_System",
+    "file_path": "saa_model/devs_project/SAA_System.py",
+    "logic_path": "SAA_System",
+    "specification": {
+      "function": "Top-level coupled DEVS model for the Secure Area Access Control scenario. It instantiates the request source, the access-processing pipeline, and the final report collector, and wires them so that parsed input requests drive the pipeline while all required observable facts (events and per-request operation results) are collected into exactly one final JSON report written after simulation end. The coupled wrapper itself contains no active state-transition logic and performs no external I/O.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "From CLI --test_name (required). Copied into the final output JSON field 'test_name'."
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "From CLI --input_file (optional). Path to the request text file. If omitted, the source behaves as having zero requests."
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "From CLI --alarm_admin_delay (optional), default 10.0 seconds. Used by AccessPipeline timing."
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "From CLI --authentication_delay (optional), default 2.0 seconds. Used by AccessPipeline timing."
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "From CLI --display_delay (optional), default 3.0 seconds. Used by AccessPipeline timing."
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "From CLI --max_simulation_time (optional), default 1000.0 seconds. Used by the runner to stop the simulation and by ReportCollector to cap reported simulation_time if the runner stops early before all accepted display events are produced."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

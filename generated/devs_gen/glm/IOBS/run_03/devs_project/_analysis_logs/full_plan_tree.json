@@ -1,0 +1,770 @@
+{
+  "class_name": "IOBS_D1",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "IOBS_D1",
+      "file_path": "iobs_model/devs_project/IOBS_D1.py",
+      "logic_path": "IOBS_D1",
+      "specification": {
+        "function": "Orchestrate the Internet Online Banking System simulation pipeline. This root model initializes and connects the InputReader, AAM, ANV, PV, BPM, and TPM components to process login requests through authentication, verification, billing, and transaction stages. It does not directly handle IO or business logic but ensures the correct flow of data between components.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "InputReader",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/InputReader.py",
+        "logic_path": "IOBS_D1.InputReader",
+        "specification": {
+          "function": "Upon initialization, the model reads all lines from standard input until EOF. It parses each line using the format 'HH:MM:SS:mmm valid invalid', converting the timestamp to a float representing seconds. The parsed requests are stored in an internal queue sorted by timestamp. At simulation time t=0, the model writes a 'start' event record to stdout. The model schedules its first internal transition at the timestamp of the earliest parsed request. At each internal transition (occurring at a request's timestamp), the model writes an 'input' event record to stdout containing the valid and invalid flags, and sends a payload containing the timestamp, valid, and invalid fields via the `request_out` port. The model then advances to the next request's timestamp. Once all requests are processed, the model transitions to a passive state.",
+          "external_io": [
+            {
+              "target": "stdin",
+              "content": "Reads lines from stdin until EOF. Each line format: 'HH:MM:SS:mmm valid invalid'."
+            },
+            {
+              "target": "stdout",
+              "content": "Writes 'start' event at t=0. Writes 'input' event for each parsed line. Format: {'time': float, 'model': 'input_reader1', 'event': 'start' | 'input', 'data': {}} or {'valid': int, 'invalid': int}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "request_out",
+              "type": "dict",
+              "structure": "{'timestamp': float, 'valid': int, 'invalid': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends parsed request data to AAM at the simulation time specified in the input timestamp."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "stdin_plaintext_timestamped_event_source"
+        }
+      },
+      {
+        "class_name": "AAM",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/AAM.py",
+        "logic_path": "IOBS_D1.AAM",
+        "specification": {
+          "function": "Maintains an internal FIFO queue to handle multiple potentially concurrent login requests. Upon receiving a request via `request_in`, the model appends it to the queue. If the model is idle, it immediately transitions to a busy state, setting the time advance to `processing_delay` (10.0 seconds). When the processing time elapses, the model retrieves the head request from the queue. It checks the `invalid` field of the request. If `invalid` is 0, the model emits an `account_generated` event to stdout and forwards the request timestamp to ANV via `account_out`. If `invalid` is 1, the model emits a `logout` event to stdout and terminates processing for that request (no port output). If the queue is not empty after processing, the model schedules the next item with the same `processing_delay`; otherwise, it returns to a passive state.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes 'account_generated' event for valid logins or 'logout' event for invalid logins. Format: {'time': float, 'model': 'AAM1', 'event': 'account_generated' | 'logout', 'data': {}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "processing_delay",
+              "type": "float",
+              "structure": "Fixed delay of 10.0 seconds per request."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "request_in",
+              "type": "dict",
+              "structure": "{'timestamp': float, 'valid': int, 'invalid': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives login requests from InputReader."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "account_out",
+              "type": "dict",
+              "structure": "{'timestamp': float}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends account information to ANV only if the login is valid (invalid=0)."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      },
+      {
+        "class_name": "ANV",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/ANV.py",
+        "logic_path": "IOBS_D1.ANV",
+        "specification": {
+          "function": "Receives account information via the `account_in` port. Buffers incoming requests in an internal FIFO queue if the model is currently busy. Processes one request at a time with a fixed `processing_delay` (10.0 seconds). Upon completion of the delay, determines the verification outcome using a random 50/50 distribution. Emits a 'verification' event to stdout containing the current simulation time, model name, and a data payload with 'pass' (1 if passed, 0 otherwise) and 'fail' (1 if failed, 0 otherwise). If the verification passed, the model forwards the result dictionary via the `verification_out` port. If the verification failed, the model terminates processing for that request without emitting a DEVS output message.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes 'verification' event. Format: {'time': float, 'model': 'ANV1', 'event': 'verification', 'data': {'pass': int, 'fail': int}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "processing_delay",
+              "type": "float",
+              "structure": "Fixed delay of 10.0 seconds per request."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "account_in",
+              "type": "dict",
+              "structure": "{'timestamp': float}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives account info from AAM."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "verification_out",
+              "type": "dict",
+              "structure": "{'timestamp': float, 'pass': int, 'fail': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends verification result to PV only if verification passed (pass=1)."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      },
+      {
+        "class_name": "PV",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/PV.py",
+        "logic_path": "IOBS_D1.PV",
+        "specification": {
+          "function": "Performs password verification with a 10-second delay per attempt. Retries until success (50% chance per attempt). Emits 'verification' event upon success and forwards to BPM.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes 'verification' event upon success. Format: {'time': float, 'model': 'PV1', 'event': 'verification', 'data': {'success': int, 'attempts': int}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "processing_delay",
+              "type": "float",
+              "structure": "Fixed delay of 10.0 seconds per attempt."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "verification_in",
+              "type": "dict",
+              "structure": "{'timestamp': float, 'pass': int, 'fail': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives verification result from ANV."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "success_out",
+              "type": "dict",
+              "structure": "{'timestamp': float, 'attempts': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends success notification to BPM after password verification succeeds."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      },
+      {
+        "class_name": "BPM",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/BPM.py",
+        "logic_path": "IOBS_D1.BPM",
+        "specification": {
+          "function": "Receives 'success_in' notification from PV indicating successful password verification. Receives 'balance_in' from TPM containing the current account balance. Stores the latest balance received from TPM. Upon receiving 'success_in', initiates a processing delay of 10.0 seconds. When the delay completes, generates a random bill amount between 0 and 40, ensuring the amount does not exceed the stored remaining balance. Emits a 'bill' event to stdout with the generated amount and forwards the amount to TPM via 'bill_out'.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes 'bill' event. Format: {'time': float, 'model': 'BPM1', 'event': 'bill', 'data': {'amount': int}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "processing_delay",
+              "type": "float",
+              "structure": "Fixed delay of 10.0 seconds per request."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "success_in",
+              "type": "dict",
+              "structure": "{'timestamp': float, 'attempts': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives success notification from PV."
+              }
+            },
+            {
+              "name": "balance_in",
+              "type": "dict",
+              "structure": "{'remaining': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives current balance from TPM to constrain bill amount."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "bill_out",
+              "type": "dict",
+              "structure": "{'timestamp': float, 'amount': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends bill amount to TPM."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "single_inflight_timed_service"
+        }
+      },
+      {
+        "class_name": "TPM",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/TPM.py",
+        "logic_path": "IOBS_D1.TPM",
+        "specification": {
+          "function": "The TPM model maintains an internal account balance (initialized to `initial_balance`) and a transaction count (initialized to 0). It processes incoming bill payments sequentially with a fixed `processing_delay` (10.0 seconds). Upon initialization, the model immediately emits the initial balance via the `balance_out` port. When a bill arrives at `bill_in`, if the model is idle, it begins processing the bill; if busy, the bill is placed in an internal FIFO queue. When the processing delay for a bill expires, the model deducts the bill amount from the balance, increments the transaction count, writes a 'transaction' event record to stdout containing the updated balance and count, and emits the updated balance via `balance_out`. If the queue is not empty, the model immediately begins processing the next bill; otherwise, it becomes idle.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes 'transaction' event. Format: {'time': float, 'model': 'TPM1', 'event': 'transaction', 'data': {'remaining': int, 'count': int}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "initial_balance",
+              "type": "int",
+              "structure": "Initial account balance of 3000."
+            },
+            {
+              "name": "processing_delay",
+              "type": "float",
+              "structure": "Fixed delay of 10.0 seconds per transaction."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "bill_in",
+              "type": "dict",
+              "structure": "{'timestamp': float, 'amount': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives bill amount from BPM."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "balance_out",
+              "type": "dict",
+              "structure": "{'remaining': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends updated balance to BPM after each transaction and initial balance upon initialization."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect InputReader.request_out to AAM.request_in.",
+      "Connect AAM.account_out to ANV.account_in.",
+      "Connect ANV.verification_out to PV.verification_in.",
+      "Connect PV.success_out to BPM.success_in.",
+      "Connect TPM.balance_out to BPM.balance_in.",
+      "Connect BPM.bill_out to TPM.bill_in."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "InputReader",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "InputReader",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/InputReader.py",
+          "logic_path": "IOBS_D1.InputReader",
+          "specification": {
+            "function": "Upon initialization, the model reads all lines from standard input until EOF. It parses each line using the format 'HH:MM:SS:mmm valid invalid', converting the timestamp to a float representing seconds. The parsed requests are stored in an internal queue sorted by timestamp. At simulation time t=0, the model writes a 'start' event record to stdout. The model schedules its first internal transition at the timestamp of the earliest parsed request. At each internal transition (occurring at a request's timestamp), the model writes an 'input' event record to stdout containing the valid and invalid flags, and sends a payload containing the timestamp, valid, and invalid fields via the `request_out` port. The model then advances to the next request's timestamp. Once all requests are processed, the model transitions to a passive state.",
+            "external_io": [
+              {
+                "target": "stdin",
+                "content": "Reads lines from stdin until EOF. Each line format: 'HH:MM:SS:mmm valid invalid'."
+              },
+              {
+                "target": "stdout",
+                "content": "Writes 'start' event at t=0. Writes 'input' event for each parsed line. Format: {'time': float, 'model': 'input_reader1', 'event': 'start' | 'input', 'data': {}} or {'valid': int, 'invalid': int}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "request_out",
+                "type": "dict",
+                "structure": "{'timestamp': float, 'valid': int, 'invalid': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends parsed request data to AAM at the simulation time specified in the input timestamp."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "stdin_plaintext_timestamped_event_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "AAM",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "AAM",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/AAM.py",
+          "logic_path": "IOBS_D1.AAM",
+          "specification": {
+            "function": "Maintains an internal FIFO queue to handle multiple potentially concurrent login requests. Upon receiving a request via `request_in`, the model appends it to the queue. If the model is idle, it immediately transitions to a busy state, setting the time advance to `processing_delay` (10.0 seconds). When the processing time elapses, the model retrieves the head request from the queue. It checks the `invalid` field of the request. If `invalid` is 0, the model emits an `account_generated` event to stdout and forwards the request timestamp to ANV via `account_out`. If `invalid` is 1, the model emits a `logout` event to stdout and terminates processing for that request (no port output). If the queue is not empty after processing, the model schedules the next item with the same `processing_delay`; otherwise, it returns to a passive state.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes 'account_generated' event for valid logins or 'logout' event for invalid logins. Format: {'time': float, 'model': 'AAM1', 'event': 'account_generated' | 'logout', 'data': {}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "processing_delay",
+                "type": "float",
+                "structure": "Fixed delay of 10.0 seconds per request."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "request_in",
+                "type": "dict",
+                "structure": "{'timestamp': float, 'valid': int, 'invalid': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives login requests from InputReader."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "account_out",
+                "type": "dict",
+                "structure": "{'timestamp': float}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends account information to ANV only if the login is valid (invalid=0)."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "ANV",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "ANV",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/ANV.py",
+          "logic_path": "IOBS_D1.ANV",
+          "specification": {
+            "function": "Receives account information via the `account_in` port. Buffers incoming requests in an internal FIFO queue if the model is currently busy. Processes one request at a time with a fixed `processing_delay` (10.0 seconds). Upon completion of the delay, determines the verification outcome using a random 50/50 distribution. Emits a 'verification' event to stdout containing the current simulation time, model name, and a data payload with 'pass' (1 if passed, 0 otherwise) and 'fail' (1 if failed, 0 otherwise). If the verification passed, the model forwards the result dictionary via the `verification_out` port. If the verification failed, the model terminates processing for that request without emitting a DEVS output message.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes 'verification' event. Format: {'time': float, 'model': 'ANV1', 'event': 'verification', 'data': {'pass': int, 'fail': int}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "processing_delay",
+                "type": "float",
+                "structure": "Fixed delay of 10.0 seconds per request."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "account_in",
+                "type": "dict",
+                "structure": "{'timestamp': float}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives account info from AAM."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "verification_out",
+                "type": "dict",
+                "structure": "{'timestamp': float, 'pass': int, 'fail': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends verification result to PV only if verification passed (pass=1)."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "PV",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "PV",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/PV.py",
+          "logic_path": "IOBS_D1.PV",
+          "specification": {
+            "function": "Performs password verification with a 10-second delay per attempt. Retries until success (50% chance per attempt). Emits 'verification' event upon success and forwards to BPM.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes 'verification' event upon success. Format: {'time': float, 'model': 'PV1', 'event': 'verification', 'data': {'success': int, 'attempts': int}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "processing_delay",
+                "type": "float",
+                "structure": "Fixed delay of 10.0 seconds per attempt."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "verification_in",
+                "type": "dict",
+                "structure": "{'timestamp': float, 'pass': int, 'fail': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives verification result from ANV."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "success_out",
+                "type": "dict",
+                "structure": "{'timestamp': float, 'attempts': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends success notification to BPM after password verification succeeds."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "BPM",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "BPM",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/BPM.py",
+          "logic_path": "IOBS_D1.BPM",
+          "specification": {
+            "function": "Receives 'success_in' notification from PV indicating successful password verification. Receives 'balance_in' from TPM containing the current account balance. Stores the latest balance received from TPM. Upon receiving 'success_in', initiates a processing delay of 10.0 seconds. When the delay completes, generates a random bill amount between 0 and 40, ensuring the amount does not exceed the stored remaining balance. Emits a 'bill' event to stdout with the generated amount and forwards the amount to TPM via 'bill_out'.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes 'bill' event. Format: {'time': float, 'model': 'BPM1', 'event': 'bill', 'data': {'amount': int}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "processing_delay",
+                "type": "float",
+                "structure": "Fixed delay of 10.0 seconds per request."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "success_in",
+                "type": "dict",
+                "structure": "{'timestamp': float, 'attempts': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives success notification from PV."
+                }
+              },
+              {
+                "name": "balance_in",
+                "type": "dict",
+                "structure": "{'remaining': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives current balance from TPM to constrain bill amount."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "bill_out",
+                "type": "dict",
+                "structure": "{'timestamp': float, 'amount': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends bill amount to TPM."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "single_inflight_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "TPM",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "TPM",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/TPM.py",
+          "logic_path": "IOBS_D1.TPM",
+          "specification": {
+            "function": "The TPM model maintains an internal account balance (initialized to `initial_balance`) and a transaction count (initialized to 0). It processes incoming bill payments sequentially with a fixed `processing_delay` (10.0 seconds). Upon initialization, the model immediately emits the initial balance via the `balance_out` port. When a bill arrives at `bill_in`, if the model is idle, it begins processing the bill; if busy, the bill is placed in an internal FIFO queue. When the processing delay for a bill expires, the model deducts the bill amount from the balance, increments the transaction count, writes a 'transaction' event record to stdout containing the updated balance and count, and emits the updated balance via `balance_out`. If the queue is not empty, the model immediately begins processing the next bill; otherwise, it becomes idle.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes 'transaction' event. Format: {'time': float, 'model': 'TPM1', 'event': 'transaction', 'data': {'remaining': int, 'count': int}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "initial_balance",
+                "type": "int",
+                "structure": "Initial account balance of 3000."
+              },
+              {
+                "name": "processing_delay",
+                "type": "float",
+                "structure": "Fixed delay of 10.0 seconds per transaction."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "bill_in",
+                "type": "dict",
+                "structure": "{'timestamp': float, 'amount': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives bill amount from BPM."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "balance_out",
+                "type": "dict",
+                "structure": "{'remaining': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends updated balance to BPM after each transaction and initial balance upon initialization."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

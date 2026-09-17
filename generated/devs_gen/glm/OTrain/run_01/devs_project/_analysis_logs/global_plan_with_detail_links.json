@@ -1,0 +1,49 @@
+[
+  {
+    "name": "OTrain",
+    "description": "Coupled root. Instantiates the 5 Station instances and the Train, routes passenger handoffs between them, and enforces the simulation time limit.",
+    "children_names": [
+      "Station",
+      "Train"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008"
+    ]
+  },
+  {
+    "name": "Station",
+    "description": "Atomic blueprint instantiated 5 times (one per station). Generates passengers according to the stochastic schedule, manages the FIFO boarding queue, sends passengers to the Train upon arrival, and writes passenger_generated and passenger_boarding records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R006",
+      "R008",
+      "R005",
+      "R007"
+    ]
+  },
+  {
+    "name": "Train",
+    "description": "Atomic model. Follows the fixed route schedule, notifies stations of arrivals, manages on-board passengers grouped by destination, processes alighting, and writes train_arrival and passenger_exiting records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R005",
+      "R006",
+      "R007",
+      "R008"
+    ]
+  }
+]

@@ -1,0 +1,66 @@
+[
+  {
+    "name": "SEIRD_D1",
+    "description": "Top-level coupled DEVS model wrapping the SEIRD discrete-time simulation and routing any boundary connections to its single atomic child.",
+    "children_names": [
+      "SeirdProcess"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  },
+  {
+    "name": "SeirdProcess",
+    "description": "Atomic model that validates parameters, initializes S/E/I/R/D, advances the SEIRD state at each k*dt strictly before simulation_time, and writes the final JSONL state record to stdout at time=simulation_time (any debug goes to stderr).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  }
+]

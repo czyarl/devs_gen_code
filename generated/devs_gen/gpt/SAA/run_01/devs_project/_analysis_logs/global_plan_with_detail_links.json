@@ -1,0 +1,98 @@
+[
+  {
+    "name": "SAA_System",
+    "description": "Top-level coupled DEVS model for the secure-area access control scenario. Routes scheduled input requests through the AlarmAdmin/Authentication/Display pipeline and routes all event/operation facts to the final report collector.",
+    "children_names": [
+      "InputRequestSource",
+      "AccessPipeline",
+      "ReportCollector"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027"
+    ]
+  },
+  {
+    "name": "InputRequestSource",
+    "description": "Atomic source that directly reads the --input_file text file, parses HH:MM:SS timestamps into seconds, and at each scheduled time sends the request (port,value) to AccessPipeline; it also sends the corresponding input_reader fact (time, component, message) to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R012",
+      "R022",
+      "R023",
+      "R025",
+      "R027"
+    ]
+  },
+  {
+    "name": "AccessPipeline",
+    "description": "Atomic model that implements the busy/ignore rule and the ordered delays: on each accepted request it schedules internal transitions to send alarmAdmin/authentication/display facts to ReportCollector and updates the system Armed/Disarmed state; ignored requests only generate an operation record marked incomplete.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R010",
+      "R011",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027"
+    ]
+  },
+  {
+    "name": "ReportCollector",
+    "description": "Atomic collector that receives structured event and operation facts from InputRequestSource and AccessPipeline, sorts events/operations as required, computes final_state and simulation_time, and writes exactly one combined JSON object to stdout at the end (debug only to stderr if used).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027"
+    ]
+  }
+]

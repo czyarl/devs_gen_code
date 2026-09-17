@@ -1,0 +1,51 @@
+[
+  {
+    "name": "OTrain",
+    "description": "Root coupled model. Instantiates one Train and five Station instances, initializes random seeds using system time, and routes train arrival and passenger handoff messages between components.",
+    "children_names": [
+      "Train",
+      "Station"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010"
+    ]
+  },
+  {
+    "name": "Train",
+    "description": "Atomic model. Manages route scheduling and on-board passenger storage. Sends `train_arrival` messages to specific Station instances, processes passenger alighting with serial delays, accepts boarding passengers, and writes `train_arrival` and `passenger_exiting` JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R003",
+      "R004",
+      "R005",
+      "R008",
+      "R009",
+      "R010",
+      "R007"
+    ]
+  },
+  {
+    "name": "Station",
+    "description": "Atomic model instantiated 5 times with unique IDs. Generates passengers stochastically, manages the FIFO boarding queue, processes boarding with serial delays upon receiving arrival messages, sends boarded passengers to the Train, and writes `passenger_generated` and `passenger_boarding` JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R003",
+      "R004",
+      "R006",
+      "R007",
+      "R009",
+      "R010",
+      "R005",
+      "R008"
+    ]
+  }
+]

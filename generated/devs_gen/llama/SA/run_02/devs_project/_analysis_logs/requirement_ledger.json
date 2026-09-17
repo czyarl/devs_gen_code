@@ -1,0 +1,606 @@
+{
+  "sources": [
+    {
+      "id": "S01",
+      "title": "General",
+      "text": "general:\n### General Implementation Requirements\n1. Language & Environment:\n- Target Language: Python 3.10+\n- Standard Libraries: `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `xdevs`.\n\n2. Input Interface (Arguments):\n- **CLI Arguments:** You MUST use the `argparse` library to handle configuration parameters.\n- No stdin input is required. All parameters are passed via command line arguments.\n\n3. Output Interface:\n- Stream 1: Final State (sys.stdout)\n    - You MUST print ONLY JSONL objects containing the required events.\n    - Emit records in nondecreasing absolute simulation-time order.\n    - Schema: The objects MUST follow the structure described later. \n    - Example: `print(json.dumps({...}))`\n- Stream 2: Debug/Log data (sys.stderr)\n    - Print any other information (debug, progress, warnings) to Standard Error.\n\n4. Entry point: executable via `python run.py`\n\nDo not use real time, use simulation time, and guarantee the simulation ends in 10 seconds in real time."
+    },
+    {
+      "id": "S02",
+      "title": "Scenario",
+      "text": "scenario:\n### Scenario: Airfreight Logistics Operations\n\n1. **System Objective**: \n   Simulate an airfreight logistics system managing cargo transport via multiple aircraft. The system continuously receives cargo (pallets) at a loading facility, queues them for transport, and delivers them via scheduled aircraft to a destination. Each pallet has a deadline; pallets not delivered by deadline are discarded.\n\n2. **System Entities and Behaviors**:\n\n   a) **Facility (Cargo Source)**:\n      - Continuously generates new cargo pallets at regular intervals.\n      - Each pallet receives a unique ID and a deadline (expiration time, wich is considered ONLY while the pallet is in the Loading Queue. Once assigned to an aircraft, the pallet is considered safe and will be delivered regardless of time.).\n      - Newly generated pallets are immediately sent to the Loading Queue.\n\n   b) **Loading Queue**:\n      - Holds incoming pallets awaiting aircraft assignment.\n      - **Active Expiration**: Monitors pallet deadlines. If a pallet remains in the queue and its deadline is reached, it is IMMEDIATELY discarded, triggers a `pallet_expired` event, and removes it from the queue.\n      - Non-expired pallets remain queued until assigned to an aircraft by the Coordinator.\n      - A pallet remains owned by the Loading Queue and subject to its\n        deadline until the Fleet Coordinator actually creates an\n        assignment. Merely notifying the Coordinator that cargo exists\n        must not remove the pallet or stop expiration monitoring.\n      - The Loading Queue does not choose an aircraft or create an\n        `{aircraft_id, pallet_id}` assignment. The decomposition may use\n        requests, availability feedback, or another coherent handoff,\n        but the Fleet Coordinator must know both the selected pallet and\n        the available aircraft before it emits an assignment.\n\n   c) **Fleet Coordinator**:\n      - Monitors aircraft availability and cargo demand.\n      - When (Loading Queue has pallets) AND (an Aircraft is Idle), assigns the next pallet (FIFO) to the aircraft.\n      - Tracks aircraft state (idle, in-flight, unloading, returning, maintenance).\n\n   d) **Aircraft** (multiple, e.g., Aircraft-1, Aircraft-2):\n      - Each runtime aircraft has a stable 1-based `aircraft_id` supplied\n        when that aircraft instance is created. It reports that ID when\n        initially idle and whenever it becomes idle again.\n      - Each Aircraft enters the idle state autonomously during DEVS\n        initialization and reports it through an output port. It does not\n        receive an idle/startup notification and needs no self-coupling.\n      - Each aircraft performs a cyclic operation: \n        1. Wait idle at facility (until assigned)\n        2. Load assigned cargo (Instantaneous: 0s)\n        3. Fly to destination (takes `flight_time`)\n        4. Unload cargo (takes `unload_time`) -> Delivery happens here\n        5. Return to facility (takes `return_time`)\n        6. Undergo maintenance/rest (takes `maintenance_time`)\n      - Aircraft transitions between states as timers expire.\n      - Reports status changes to Fleet Coordinator.\n      - An assignment is consumed only by the selected aircraft. If one\n        shared DEVS output is coupled to all aircraft, each aircraft must\n        ignore messages whose `aircraft_id` differs from its own.\n\n   e) **Destination**:\n      - Logically receives delivered cargo from aircraft.\n      - Records successful delivery upon completion of the aircraft's \"Unload\" phase.\n\n   The internal pallet payload must retain `generation_time` through the\n   queue, assignment, aircraft, and destination handoffs so that the\n   destination can compute `latency = delivery_time - generation_time`.\n   Public event schemas may expose fewer fields than this internal payload.\n\n3. **Operational Flow**:\n\n   1. Facility generates pallets at `t=0, pallet_interval, ...` while\n      `t < duration`; no pallet is generated exactly at the right\n      endpoint `t = duration`.\n   2. New pallet joins Loading Queue.\n   3. If pallet stays in queue > `pallet_expiration_time` -> Discarded immediately.\n   4. Fleet Coordinator checks: if aircraft available AND cargo available → assign.\n      The required inter-model messages are:\n      - Aircraft → Fleet Coordinator: idle status containing `aircraft_id`.\n      - Fleet Coordinator → Loading Queue: a pallet request/aircraft\n        offer containing the selected `aircraft_id`.\n      - Loading Queue → Fleet Coordinator: the claimed FIFO pallet\n        containing `{aircraft_id, pallet_id, generation_time}`.\n      - Fleet Coordinator → Aircraft: the assignment containing\n        `{aircraft_id, pallet_id, generation_time}`. Only the addressed\n        aircraft accepts it.\n      - Aircraft → Destination: the completed delivery containing the\n        IDs and retained generation time needed to compute latency.\n      Port names may differ, but every direction and payload above must\n      be preserved.\n   5. Aircraft begins transport cycle: \n      - Load (0s) → Fly (30s) → Unload (2s) → [Trigger Delivery] → Return (30s) → Maintain (10s) → Idle.\n   6. Simulation continues until `total_duration` time is reached.\n\n4. **Scenario Rules**:\n\n   - **Time Unit**: All durations in seconds (configurable scale).\n   - **Pallet Deadline**: Pallet expires exactly at `generation_time + pallet_expiration_time`. \n   - **Latency Calculation**: `latency = delivery_time - generation_time`. Delivery time is the moment unloading completes.\n   - **Aircraft Utilization**: Aircraft capacity = 1 pallet per trip. \n   - **Loading Time**: Assumed to be negligible (0.0s).\n   - **Fair Queuing**: Pallets loaded in FIFO order.\n   - **No Preemption**: Once aircraft departs with cargo, it completes full cycle."
+    },
+    {
+      "id": "S03",
+      "title": "Args Input Output",
+      "text": "args_input_output:\n1. Command Line Arguments:\nThe script must accept the following named arguments:\n* `--duration` (float): Total simulation time in time units. Default: 10000.0\n* `--num_aircraft` (int): Number of aircraft in the system. An integer >= 1. Default: 2\n* `--pallet_interval` (float): Time interval between pallet generations in time units. Default: 25.0\n* `--pallet_expiration_time` (float): Time window for pallet expiration (relative to generation). Default: 150.0\n* `--flight_time` (float): Flight duration for aircraft transport in time units. Default: 30.0\n* `--unload_time` (float): Time required for unloading cargo at destination. Default: 2.0\n* `--return_time` (float): Return flight duration for aircraft. Default: 30.0\n* `--maintenance_time` (float): Duration of maintenance phase for aircraft. Default: 10.0\n\n2. stdin Format:\n* No stdin input is required. The system uses command line arguments for configuration.\n\n3. **Standard Output (stdout)**:\n* Format: JSONL (JSON Lines - one JSON object per line).\n* Each line is an independent JSON object representing a key event.\n* Schema for each log line:\n```json\n{\n    \"time\": <float>,        # Absolute simulation time\n    \"entity\": <str>,        # Entity name: \"facility\", \"queue\", \"coordinator\", \"aircraft\", \"destination\"\n    \"event\": <str>,         # Event name (see Event Types below)\n    \"payload\": <dict>       # Event-specific data\n}\n```\n* Example: `print(json.dumps({\"time\": 10.5, \"entity\": \"aircraft\", \"event\": \"pallet_delivered\", \"payload\": {\"aircraft_id\": 1, \"pallet_id\": 42, \"latency\": 65.5}}))`\n\n**Event Types and Formats**:\n\nFacility Events:\n* `pallet_generated`: New pallet created\n  - entity: `\"facility\"`\n  - payload: \n    ```json\n    {\n      \"pallet_id\": <int>,       # Unique ID of the generated pallet\n      \"expiration_time\": <float> # Absolute simulation time (Deadline) when pallet expires\n    }\n    ```\n  - Trigger: When Facility generates a new pallet\n\nQueue Events:\n* `pallet_queued`: Pallet added to loading queue\n  - entity: `\"queue\"`\n  - payload: \n    ```json\n    {\n      \"pallet_id\": <int>,       # ID of the pallet entering the queue\n      \"queue_size\": <int>       # Current number of pallets in queue (including this one)\n    }\n    ```\n  - Trigger: When pallet enters queue\n\n* `pallet_expired`: Pallet deadline exceeded\n  - entity: `\"queue\"`\n  - payload: \n    ```json\n    {\n      \"pallet_id\": <int>,       # ID of the pallet being discarded\n      \"total_expired\": <int>    # Cumulative count of expired pallets so far\n    }\n    ```\n  - Trigger: Exactly when current_time == pallet_expiration_deadline\n\nCoordinator Events:\n* `assignment_created`: Cargo assigned to aircraft\n  - entity: `\"coordinator\"`\n  - payload: \n    ```json\n    {\n      \"aircraft_id\": <int>,     # ID of the assigned aircraft\n      \"pallet_id\": <int>        # ID of the assigned pallet\n    }\n    ```\n  - Trigger: When Coordinator assigns a pallet to aircraft (Loading starts immediately)\n\nAircraft Events:\n* `depart`: Aircraft departs with cargo\n  - entity: `\"aircraft\"`\n  - payload: \n    ```json\n    {\n      \"aircraft_id\": <int>,     # ID of the departing aircraft\n      \"pallet_id\": <int>        # ID of the cargo on board\n    }\n    ```\n  - Trigger: When Aircraft finishes loading (0s duration). Mathematically: time == assignment_time.\n\n* `return`: Aircraft returns to facility\n  - entity: `\"aircraft\"`\n  - payload: \n    ```json\n    {\n      \"aircraft_id\": <int>      # ID of the returning aircraft\n    }\n    ```\n  - Trigger: When Aircraft completes return flight\n\n* `maintenance_start`: Aircraft enters maintenance\n  - entity: `\"aircraft\"`\n  - payload: \n    ```json\n    {\n      \"aircraft_id\": <int>      # ID of the aircraft starting maintenance\n    }\n    ```\n  - Trigger: When Aircraft begins maintenance phase (immediately after return)\n\n* `maintenance_end`: Aircraft completes maintenance\n  - entity: `\"aircraft\"`\n  - payload: \n    ```json\n    {\n      \"aircraft_id\": <int>      # ID of the aircraft finishing maintenance\n    }\n    ```\n  - Trigger: When Aircraft returns to idle state\n\nDestination Events:\n* `pallet_delivered`: Pallet successfully delivered\n  - entity: `\"destination\"`\n  - payload: \n    ```json\n    {\n      \"pallet_id\": <int>,       # ID of the delivered pallet\n      \"aircraft_id\": <int>,     # ID of the transporting aircraft\n      \"latency\": <float>        # Total time taken (delivery_time - generation_time) in seconds\n    }\n    ```\n  - Trigger: When Aircraft finishes the 'unload' phase\n  - Note: Latency = time_now - pallet_gen_time."
+    }
+  ],
+  "items": [
+    {
+      "id": "R001",
+      "detail": "Target Language: Python 3.10+",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R002",
+      "detail": "Standard Libraries: `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `xdevs`",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R003",
+      "detail": "Use `argparse` library to handle configuration parameters",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R004",
+      "detail": "No stdin input is required. All parameters are passed via command line arguments",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R005",
+      "detail": "Print ONLY JSONL objects containing the required events to Standard Output (sys.stdout)",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R006",
+      "detail": "Emit records in nondecreasing absolute simulation-time order",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R007",
+      "detail": "Schema: The objects MUST follow the structure described later",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R008",
+      "detail": "Print any other information (debug, progress, warnings) to Standard Error (sys.stderr)",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R009",
+      "detail": "Entry point: executable via `python run.py`",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R010",
+      "detail": "Do not use real time, use simulation time, and guarantee the simulation ends in 10 seconds in real time",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R011",
+      "detail": "The script must accept the following named arguments: `--duration` (float): Total simulation time in time units. Default: 10000.0",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R012",
+      "detail": "The script must accept the following named arguments: `--num_aircraft` (int): Number of aircraft in the system. An integer >= 1. Default: 2",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R013",
+      "detail": "The script must accept the following named arguments: `--pallet_interval` (float): Time interval between pallet generations in time units. Default: 25.0",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R014",
+      "detail": "The script must accept the following named arguments: `--pallet_expiration_time` (float): Time window for pallet expiration (relative to generation). Default: 150.0",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R015",
+      "detail": "The script must accept the following named arguments: `--flight_time` (float): Flight duration for aircraft transport in time units. Default: 30.0",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R016",
+      "detail": "The script must accept the following named arguments: `--unload_time` (float): Time required for unloading cargo at destination. Default: 2.0",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R017",
+      "detail": "The script must accept the following named arguments: `--return_time` (float): Return flight duration for aircraft. Default: 30.0",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R018",
+      "detail": "The script must accept the following named arguments: `--maintenance_time` (float): Duration of maintenance phase for aircraft. Default: 10.0",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R019",
+      "detail": "Format: JSONL (JSON Lines - one JSON object per line)",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R020",
+      "detail": "Each line is an independent JSON object representing a key event",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R021",
+      "detail": "Schema for each log line: {\"time\": <float>, \"entity\": <str>, \"event\": <str>, \"payload\": <dict>}",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R022",
+      "detail": "System Objective: Simulate an airfreight logistics system managing cargo transport via multiple aircraft",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R023",
+      "detail": "The system continuously receives cargo (pallets) at a loading facility, queues them for transport, and delivers them via scheduled aircraft to a destination",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R024",
+      "detail": "Each pallet has a deadline; pallets not delivered by deadline are discarded",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R025",
+      "detail": "Facility (Cargo Source): Continuously generates new cargo pallets at regular intervals",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R026",
+      "detail": "Each pallet receives a unique ID and a deadline (expiration time, which is considered ONLY while the pallet is in the Loading Queue. Once assigned to an aircraft, the pallet is considered safe and will be delivered regardless of time.)",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R027",
+      "detail": "Newly generated pallets are immediately sent to the Loading Queue",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R028",
+      "detail": "Loading Queue: Holds incoming pallets awaiting aircraft assignment",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R029",
+      "detail": "Active Expiration: Monitors pallet deadlines. If a pallet remains in the queue and its deadline is reached, it is IMMEDIATELY discarded, triggers a `pallet_expired` event, and removes it from the queue",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R030",
+      "detail": "Non-expired pallets remain queued until assigned to an aircraft by the Coordinator",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R031",
+      "detail": "A pallet remains owned by the Loading Queue and subject to its deadline until the Fleet Coordinator actually creates an assignment",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R032",
+      "detail": "The Loading Queue does not choose an aircraft or create an {aircraft_id, pallet_id} assignment",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R033",
+      "detail": "Fleet Coordinator: Monitors aircraft availability and cargo demand",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R034",
+      "detail": "When (Loading Queue has pallets) AND (an Aircraft is Idle), assigns the next pallet (FIFO) to the aircraft",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R035",
+      "detail": "Aircraft (multiple, e.g., Aircraft-1, Aircraft-2): Each runtime aircraft has a stable 1-based `aircraft_id` supplied when that aircraft instance is created",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R036",
+      "detail": "Each Aircraft enters the idle state autonomously during DEVS initialization and reports it through an output port",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R037",
+      "detail": "Aircraft performs a cyclic operation: 1. Wait idle at facility (until assigned) 2. Load assigned cargo (Instantaneous: 0s) 3. Fly to destination (takes `flight_time`) 4. Unload cargo (takes `unload_time`) -> Delivery happens here 5. Return to facility (takes `return_time`) 6. Undergo maintenance/rest (takes `maintenance_time`)",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R038",
+      "detail": "Destination: Logically receives delivered cargo from aircraft",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R039",
+      "detail": "Records successful delivery upon completion of the aircraft's \"Unload\" phase",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R040",
+      "detail": "The internal pallet payload must retain `generation_time` through the queue, assignment, aircraft, and destination handoffs so that the destination can compute `latency = delivery_time - generation_time`",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R041",
+      "detail": "Public event schemas may expose fewer fields than this internal payload",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R042",
+      "detail": "Facility generates pallets at `t=0, pallet_interval, ...` while `t < duration`; no pallet is generated exactly at the right endpoint `t = duration`",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R043",
+      "detail": "New pallet joins Loading Queue",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R044",
+      "detail": "If pallet stays in queue > `pallet_expiration_time` -> Discarded immediately",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R045",
+      "detail": "Fleet Coordinator checks: if aircraft available AND cargo available → assign",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R046",
+      "detail": "The required inter-model messages are: Aircraft → Fleet Coordinator: idle status containing `aircraft_id`. Fleet Coordinator → Loading Queue: a pallet request/aircraft offer containing the selected `aircraft_id`. Loading Queue → Fleet Coordinator: the claimed FIFO pallet containing `{aircraft_id, pallet_id, generation_time}`. Fleet Coordinator → Aircraft: the assignment containing `{aircraft_id, pallet_id, generation_time}`. Aircraft → Destination: the completed delivery containing the IDs and retained generation time needed to compute latency",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R047",
+      "detail": "Aircraft begins transport cycle: Load (0s) → Fly (30s) → Unload (2s) → [Trigger Delivery] → Return (30s) → Maintain (10s) → Idle",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R048",
+      "detail": "Time Unit: All durations in seconds (configurable scale)",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R049",
+      "detail": "Pallet Deadline: Pallet expires exactly at `generation_time + pallet_expiration_time`",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R050",
+      "detail": "Latency Calculation: `latency = delivery_time - generation_time`. Delivery time is the moment unloading completes",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R051",
+      "detail": "Aircraft Utilization: Aircraft capacity = 1 pallet per trip",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R052",
+      "detail": "Loading Time: Assumed to be negligible (0.0s)",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R053",
+      "detail": "Fair Queuing: Pallets loaded in FIFO order",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R054",
+      "detail": "No Preemption: Once aircraft departs with cargo, it completes full cycle",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R055",
+      "detail": "Facility Events: `pallet_generated`: New pallet created",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "facility",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"pallet_id\": <int>, \"expiration_time\": <float>}",
+          "trigger": "When Facility generates a new pallet"
+        }
+      ]
+    },
+    {
+      "id": "R056",
+      "detail": "Queue Events: `pallet_queued`: Pallet added to loading queue",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "queue",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"pallet_id\": <int>, \"queue_size\": <int>}",
+          "trigger": "When pallet enters queue"
+        }
+      ]
+    },
+    {
+      "id": "R057",
+      "detail": "Queue Events: `pallet_expired`: Pallet deadline exceeded",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "queue",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"pallet_id\": <int>, \"total_expired\": <int>}",
+          "trigger": "Exactly when current_time == pallet_expiration_deadline"
+        }
+      ]
+    },
+    {
+      "id": "R058",
+      "detail": "Coordinator Events: `assignment_created`: Cargo assigned to aircraft",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "coordinator",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"aircraft_id\": <int>, \"pallet_id\": <int>}",
+          "trigger": "When Coordinator assigns a pallet to aircraft (Loading starts immediately)"
+        }
+      ]
+    },
+    {
+      "id": "R059",
+      "detail": "Aircraft Events: `depart`: Aircraft departs with cargo",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "aircraft",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"aircraft_id\": <int>, \"pallet_id\": <int>}",
+          "trigger": "When Aircraft finishes loading (0s duration). Mathematically: time == assignment_time."
+        }
+      ]
+    },
+    {
+      "id": "R060",
+      "detail": "Aircraft Events: `return`: Aircraft returns to facility",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "aircraft",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"aircraft_id\": <int>}",
+          "trigger": "When Aircraft completes return flight"
+        }
+      ]
+    },
+    {
+      "id": "R061",
+      "detail": "Aircraft Events: `maintenance_start`: Aircraft enters maintenance",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "aircraft",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"aircraft_id\": <int>}",
+          "trigger": "When Aircraft begins maintenance phase (immediately after return)"
+        }
+      ]
+    },
+    {
+      "id": "R062",
+      "detail": "Aircraft Events: `maintenance_end`: Aircraft completes maintenance",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "aircraft",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"aircraft_id\": <int>}",
+          "trigger": "When Aircraft returns to idle state"
+        }
+      ]
+    },
+    {
+      "id": "R063",
+      "detail": "Destination Events: `pallet_delivered`: Pallet successfully delivered",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "destination",
+          "consumer": "",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "{\"pallet_id\": <int>, \"aircraft_id\": <int>, \"latency\": <float>}",
+          "trigger": "When Aircraft finishes the 'unload' phase"
+        }
+      ]
+    }
+  ]
+}

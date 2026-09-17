@@ -1,0 +1,227 @@
+{
+  "class_name": "SEIRD_D1",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "SEIRD_D1",
+      "file_path": "seird_model/devs_project/SEIRD_D1.py",
+      "logic_path": "SEIRD_D1",
+      "specification": {
+        "function": "Contain the autonomous epidemic simulation process. It receives configuration parameters from the command line and instantiates the atomic model responsible for the SEIRD logic. It does not perform any state transitions or IO operations itself.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "dt",
+            "type": "float",
+            "structure": "Time step for numerical integration in days. Source: CLI arg --dt."
+          },
+          {
+            "name": "simulation_time",
+            "type": "float",
+            "structure": "Total simulation time in days. Source: CLI arg --simulation_time."
+          },
+          {
+            "name": "total_population",
+            "type": "int",
+            "structure": "Total population size. Source: CLI arg --total_population."
+          },
+          {
+            "name": "initial_infective",
+            "type": "int",
+            "structure": "Initial number of infected individuals. Source: CLI arg --initial_infective."
+          },
+          {
+            "name": "transmission_rate",
+            "type": "float",
+            "structure": "Transmission rate (β) per day. Source: CLI arg --transmission_rate."
+          },
+          {
+            "name": "incubation_period",
+            "type": "float",
+            "structure": "Average days from exposure to becoming infectious. Source: CLI arg --incubation_period."
+          },
+          {
+            "name": "infectivity_period",
+            "type": "float",
+            "structure": "Average days a person stays infectious. Source: CLI arg --infectivity_period."
+          },
+          {
+            "name": "mortality",
+            "type": "float",
+            "structure": "Mortality rate as percentage (0-100). Source: CLI arg --mortality."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "SeirdEpidemicModel",
+        "file_path": "seird_model/devs_project/SEIRD_D1_libs/SeirdEpidemicModel.py",
+        "logic_path": "SEIRD_D1.SeirdEpidemicModel",
+        "specification": {
+          "function": "Autonomously simulate the SEIRD epidemic model using discrete-time numerical integration. The model initializes compartmental states (Susceptible, Exposed, Infective, Recovered, Deceased) based on the total population and initial infective count. It advances the simulation clock in fixed increments of `dt`. At each time step strictly smaller than `simulation_time`, it calculates the number of individuals transitioning between compartments (S→E, E→I, I→R, I→D) using the specified transmission, incubation, infectivity, and mortality rates. The model updates the state variables, ensuring that transition values are clamped to prevent negative compartment counts and that the total population remains conserved. The simulation terminates when the next update time would reach or exceed `simulation_time`. At termination, the model writes exactly one JSON object to stdout representing the final state, with the 'time' field set to `simulation_time` and all compartment counts reported as floats with at least two decimal places.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "At the end of simulation, write exactly one JSON object representing the final state. Schema: {'time': float, 'susceptible': float, 'exposed': float, 'infective': float, 'recovered': float, 'deceased': float}. The 'time' field must equal simulation_time. All float values must have at least 2 decimal places."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "dt",
+              "type": "float",
+              "structure": "Parent init arg."
+            },
+            {
+              "name": "simulation_time",
+              "type": "float",
+              "structure": "Parent init arg."
+            },
+            {
+              "name": "total_population",
+              "type": "int",
+              "structure": "Parent init arg."
+            },
+            {
+              "name": "initial_infective",
+              "type": "int",
+              "structure": "Parent init arg."
+            },
+            {
+              "name": "transmission_rate",
+              "type": "float",
+              "structure": "Parent init arg."
+            },
+            {
+              "name": "incubation_period",
+              "type": "float",
+              "structure": "Parent init arg."
+            },
+            {
+              "name": "infectivity_period",
+              "type": "float",
+              "structure": "Parent init arg."
+            },
+            {
+              "name": "mortality",
+              "type": "float",
+              "structure": "Parent init arg."
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [],
+          "implementation_mechanisms": [],
+          "implementation_example": "final_periodic_state"
+        }
+      }
+    ],
+    "coupling_rules": []
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "SeirdEpidemicModel",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "SeirdEpidemicModel",
+          "file_path": "seird_model/devs_project/SEIRD_D1_libs/SeirdEpidemicModel.py",
+          "logic_path": "SEIRD_D1.SeirdEpidemicModel",
+          "specification": {
+            "function": "Autonomously simulate the SEIRD epidemic model using discrete-time numerical integration. The model initializes compartmental states (Susceptible, Exposed, Infective, Recovered, Deceased) based on the total population and initial infective count. It advances the simulation clock in fixed increments of `dt`. At each time step strictly smaller than `simulation_time`, it calculates the number of individuals transitioning between compartments (S→E, E→I, I→R, I→D) using the specified transmission, incubation, infectivity, and mortality rates. The model updates the state variables, ensuring that transition values are clamped to prevent negative compartment counts and that the total population remains conserved. The simulation terminates when the next update time would reach or exceed `simulation_time`. At termination, the model writes exactly one JSON object to stdout representing the final state, with the 'time' field set to `simulation_time` and all compartment counts reported as floats with at least two decimal places.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "At the end of simulation, write exactly one JSON object representing the final state. Schema: {'time': float, 'susceptible': float, 'exposed': float, 'infective': float, 'recovered': float, 'deceased': float}. The 'time' field must equal simulation_time. All float values must have at least 2 decimal places."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "dt",
+                "type": "float",
+                "structure": "Parent init arg."
+              },
+              {
+                "name": "simulation_time",
+                "type": "float",
+                "structure": "Parent init arg."
+              },
+              {
+                "name": "total_population",
+                "type": "int",
+                "structure": "Parent init arg."
+              },
+              {
+                "name": "initial_infective",
+                "type": "int",
+                "structure": "Parent init arg."
+              },
+              {
+                "name": "transmission_rate",
+                "type": "float",
+                "structure": "Parent init arg."
+              },
+              {
+                "name": "incubation_period",
+                "type": "float",
+                "structure": "Parent init arg."
+              },
+              {
+                "name": "infectivity_period",
+                "type": "float",
+                "structure": "Parent init arg."
+              },
+              {
+                "name": "mortality",
+                "type": "float",
+                "structure": "Parent init arg."
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [],
+            "implementation_mechanisms": [],
+            "implementation_example": "final_periodic_state"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

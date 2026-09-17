@@ -1,0 +1,251 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "SAA_System",
+      "model_type": "coupled",
+      "function": "Orchestrate the Secure Area Access simulation by routing parsed requests from the source through the processing pipeline and aggregating all observable events and operations into a final report. The root model itself performs no file IO or state transitions.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "Path to the input request file provided via --input_file."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Test identifier provided via --test_name."
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Delay for AlarmAdmin stage. Default 10.0."
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Delay for Authentication stage. Default 2.0."
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Delay for Display stage. Default 3.0."
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Maximum simulation horizon. Default 1000.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "RequestSource",
+        "model_type": "atomic",
+        "function": "Read and parse the input file. Schedule requests at their simulation timestamps. Emit the parsed request to the pipeline and the corresponding input_reader event record to the collector.",
+        "external_io": [
+          {
+            "target": "file",
+            "content": "At initialization, read the file specified by input_file. Parse non-empty lines containing HH:MM:SS, port, and value. Convert timestamp to seconds."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "input_file",
+            "type": "str",
+            "structure": "Path from parent init args."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "request_out",
+            "type": "dict",
+            "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send a request to AccessPipeline at the simulation time derived from the input timestamp."
+            }
+          },
+          {
+            "name": "input_event_out",
+            "type": "dict",
+            "structure": "Input event record. Format: {'time': float, 'component': str, 'message': str}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send an input_reader event to ReportCollector at the simulation time derived from the input timestamp. Message format is '{port value}'."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R002",
+          "R003",
+          "R011"
+        ]
+      },
+      {
+        "class_name": "AccessPipeline",
+        "model_type": "atomic",
+        "function": "Implement the alarm logic, busy state handling, and staged delays. Emit alarmAdmin, authentication, and display events for accepted requests, and operation records for all requests.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "alarm_admin_delay",
+            "type": "float",
+            "structure": "Delay constant from parent init args."
+          },
+          {
+            "name": "authentication_delay",
+            "type": "float",
+            "structure": "Delay constant from parent init args."
+          },
+          {
+            "name": "display_delay",
+            "type": "float",
+            "structure": "Delay constant from parent init args."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "request_in",
+            "type": "dict",
+            "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive requests from RequestSource."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "event_out",
+            "type": "dict",
+            "structure": "Stage event record. Format: {'time': float, 'component': str, 'message': str, 'state': str or None}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send alarmAdmin, authentication, and display events to ReportCollector."
+            }
+          },
+          {
+            "name": "operation_out",
+            "type": "dict",
+            "structure": "Operation record. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send one operation record per input request to ReportCollector."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R011",
+          "R012"
+        ]
+      },
+      {
+        "class_name": "ReportCollector",
+        "model_type": "atomic",
+        "function": "Aggregate all event and operation records. Determine final state and simulation time. Write the single JSON output to stdout upon simulation termination.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "After simulation finishes, write exactly one JSON object containing test_name, simulation_time, initial_state, final_state, events (sorted), and operations (sorted)."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "test_name",
+            "type": "str",
+            "structure": "Test identifier from parent init args."
+          },
+          {
+            "name": "max_simulation_time",
+            "type": "float",
+            "structure": "Maximum simulation horizon from parent init args."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "event_in",
+            "type": "dict",
+            "structure": "Event record. Format: {'time': float, 'component': str, 'message': str, 'state': str or None}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive input_reader, alarmAdmin, authentication, and display events."
+            }
+          },
+          {
+            "name": "operation_in",
+            "type": "dict",
+            "structure": "Operation record. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive operation records."
+            }
+          }
+        ],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R001",
+          "R004",
+          "R010",
+          "R011",
+          "R012",
+          "R013"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect RequestSource.request_out to AccessPipeline.request_in.",
+      "Connect RequestSource.input_event_out to ReportCollector.event_in.",
+      "Connect AccessPipeline.event_out to ReportCollector.event_in.",
+      "Connect AccessPipeline.operation_out to ReportCollector.operation_in."
+    ]
+  }
+]

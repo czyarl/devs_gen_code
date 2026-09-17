@@ -1,0 +1,67 @@
+{
+  "StrategicAirlift_D0": {
+    "class_name": "StrategicAirlift_D0",
+    "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0.py",
+    "logic_path": "StrategicAirlift_D0",
+    "specification": {
+      "function": "Top-level airlift logistics simulation: instantiate a pallet-generating Facility, an expiring FIFO LoadingQueue, a FleetCoordinator that matches idle aircraft to queued pallets, a runtime-sized family of Aircraft that execute the flight cycle, and a Destination that records deliveries; connect them with DEVS couplings so pallets flow Facility→Queue→Coordinator→Aircraft→Destination and aircraft availability flows Aircraft→Coordinator. The root performs no active behavior and no OS I/O.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "structure": "Total simulation duration in seconds; used by Facility to stop generating pallets when generation_time >= duration (no generation at exactly t==duration). Source: CLI --duration default 10000.0."
+        },
+        {
+          "name": "num_aircraft",
+          "type": "int",
+          "structure": "Number of Aircraft instances to create (integer >= 1). Source: CLI --num_aircraft default 2."
+        },
+        {
+          "name": "pallet_interval",
+          "type": "float",
+          "structure": "Seconds between pallet generations. Source: CLI --pallet_interval default 25.0."
+        },
+        {
+          "name": "pallet_expiration_time",
+          "type": "float",
+          "structure": "Seconds after generation when a pallet expires while still in LoadingQueue. Source: CLI --pallet_expiration_time default 150.0."
+        },
+        {
+          "name": "flight_time",
+          "type": "float",
+          "structure": "Seconds for Aircraft to fly facility→destination. Source: CLI --flight_time default 30.0."
+        },
+        {
+          "name": "unload_time",
+          "type": "float",
+          "structure": "Seconds for Aircraft to unload at destination; delivery occurs at unload completion. Source: CLI --unload_time default 2.0."
+        },
+        {
+          "name": "return_time",
+          "type": "float",
+          "structure": "Seconds for Aircraft to fly destination→facility. Source: CLI --return_time default 30.0."
+        },
+        {
+          "name": "maintenance_time",
+          "type": "float",
+          "structure": "Seconds for Aircraft maintenance/rest before becoming idle again. Source: CLI --maintenance_time default 10.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

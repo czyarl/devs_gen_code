@@ -1,0 +1,299 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "SAA_System",
+      "model_type": "coupled",
+      "function": "Route input requests through the secure-area access control pipeline and collect all observable facts into one final report.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "input_path",
+          "type": "str",
+          "structure": "Input file path provided by runner"
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Identifier copied into the final report"
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Scenario constant"
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Scenario constant"
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Scenario constant"
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Scenario constant"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "InputReader",
+        "model_type": "atomic",
+        "function": "Read the input request file once, parse each line into a timestamped request, send the business request to AccessPipeline, and send the corresponding input event fact to ReportCollector. It never writes stdout or stderr.",
+        "external_io": [
+          {
+            "target": "file",
+            "content": "At initialization read every non-empty timestamped request line from input_path."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "input_path",
+            "type": "str",
+            "structure": "Parent init arg"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "request_out",
+            "type": "dict",
+            "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+            "protocol": {
+              "initial_signal": "at each input timestamp",
+              "description": "Send every request to AccessPipeline without replacing its business fields by the public event-record fields."
+            }
+          },
+          {
+            "name": "input_fact_out",
+            "type": "dict",
+            "structure": "Public input event. Format: {'time': float, 'component': str, 'message': str}.",
+            "protocol": {
+              "initial_signal": "at each input timestamp",
+              "description": "Send the separately constructed input observation to ReportCollector."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R004",
+          "R037",
+          "R038",
+          "R039",
+          "R040",
+          "R041",
+          "R011",
+          "R014",
+          "R023",
+          "R024"
+        ]
+      },
+      {
+        "class_name": "AccessPipeline",
+        "model_type": "atomic",
+        "function": "Apply the complete busy rule and ordered timed stages. Send each accepted or ignored operation fact and each stage event fact to ReportCollector; retain all business state internally and never write stdout.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "alarm_admin_delay",
+            "type": "float",
+            "structure": "Scenario constant"
+          },
+          {
+            "name": "authentication_delay",
+            "type": "float",
+            "structure": "Scenario constant"
+          },
+          {
+            "name": "display_delay",
+            "type": "float",
+            "structure": "Scenario constant"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "request_in",
+            "type": "dict",
+            "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive every scheduled request with exactly the same fields as InputReader.request_out."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "event_fact_out",
+            "type": "dict",
+            "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send each produced stage event to ReportCollector."
+            }
+          },
+          {
+            "name": "operation_fact_out",
+            "type": "dict",
+            "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send one operation result for every input request, including ignored requests."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R019",
+          "R020",
+          "R021",
+          "R022",
+          "R023",
+          "R024",
+          "R025",
+          "R026",
+          "R027",
+          "R028",
+          "R030",
+          "R031",
+          "R032",
+          "R033",
+          "R034",
+          "R035"
+        ]
+      },
+      {
+        "class_name": "ReportCollector",
+        "model_type": "atomic",
+        "function": "Collect input and pipeline event facts plus one operation fact per request, sort them as required, derive the final state and simulation time, and write exactly one final JSON object when the simulation exits.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "In exit() write exactly one JSON object and no JSONL. Preserve every required top-level field and every nested event/operation field exactly as stated in the current requirements."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "test_name",
+            "type": "str",
+            "structure": "Parent init arg copied into the final document"
+          },
+          {
+            "name": "max_simulation_time",
+            "type": "float",
+            "structure": "Scenario constant"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "input_fact_in",
+            "type": "dict",
+            "structure": "Public input event. Format: {'time': float, 'component': str, 'message': str}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive every input observation from InputReader."
+            }
+          },
+          {
+            "name": "event_fact_in",
+            "type": "dict",
+            "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive all later events from AccessPipeline."
+            }
+          },
+          {
+            "name": "operation_fact_in",
+            "type": "dict",
+            "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive one result for every request."
+            }
+          }
+        ],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R005",
+          "R006",
+          "R007",
+          "R021",
+          "R022",
+          "R023",
+          "R024",
+          "R025",
+          "R026",
+          "R027",
+          "R028",
+          "R029",
+          "R030",
+          "R031",
+          "R032",
+          "R033",
+          "R034",
+          "R035",
+          "R011"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect InputReader.request_out to AccessPipeline.request_in.",
+      "Connect InputReader.input_fact_out to ReportCollector.input_fact_in.",
+      "Connect AccessPipeline.event_fact_out to ReportCollector.event_fact_in.",
+      "Connect AccessPipeline.operation_fact_out to ReportCollector.operation_fact_in."
+    ]
+  }
+]

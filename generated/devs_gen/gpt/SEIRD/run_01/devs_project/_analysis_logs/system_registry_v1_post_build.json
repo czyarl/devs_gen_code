@@ -1,0 +1,151 @@
+[
+  {
+    "class_name": "SeirdProcess",
+    "file_path": "seird_model/devs_project/SEIRD_D1_libs/SeirdProcess.py",
+    "logic_path": "SEIRD_D1.SeirdProcess",
+    "specification": {
+      "function": "SeirdProcess is a leaf DEVS atomic model with no input/output ports that runs an autonomous, discrete-time SEIRD compartment simulation over a fixed closed population and emits exactly one final JSONL record to stdout.\n\nResponsibilities and observable behavior:\n- Parameter validation at initialization:\n  - Enforce: dt > 0, incubation_period > 0, infectivity_period > 0, and 0 <= initial_infective <= total_population.\n  - total_population must be an integer >= 0.\n  - If validation fails, the model must not emit anything to stdout; it should report the validation error details to stderr and terminate/raise in the hosting framework in the most direct way available.\n- State initialization at absolute simulation time 0.0 (days):\n  - N = total_population\n  - S = N - I0, E = 0, I = I0, R = 0, D = 0, where I0 = initial_infective.\n  - All compartments are maintained internally as floats to support fractional transitions.\n- Simulation clock and update schedule:\n  - Time unit is days; the model’s internal notion of time is absolute simulation time starting at 0.0.\n  - The model advances state only at times t = k*dt where k is a positive integer and t < simulation_time.\n  - No state update is performed at t == simulation_time.\n  - If simulation_time <= dt, then no updates occur and the initial state is the “last updated” state.\n- Discrete-time transition equations (applied at each scheduled update using the state values from immediately before the update):\n  - Let S_old, E_old, I_old, R_old, D_old be the pre-update state.\n  - If N == 0, no infections can occur; treat the force of infection term as 0 and thus new_exposed = 0 (avoid division by zero). Other transitions based on E_old and I_old still evaluate to 0 because E_old and I_old must be 0 when N==0 given initialization constraints.\n  - Susceptible -> Exposed:\n    - new_exposed = (transmission_rate * S_old * I_old / N) * dt (or 0 if N==0)\n    - new_exposed = min(new_exposed, S_old)\n    - S_new = S_old - new_exposed\n  - Exposed -> Infective:\n    - new_infective = (E_old / incubation_period) * dt\n    - new_infective = min(new_infective, E_old)\n    - E_new = E_old + new_exposed - new_infective\n  - Infective -> Recovered/Deceased:\n    - new_deceased = (I_old / infectivity_period) * (mortality/100) * dt\n    - new_recovered = (I_old / infectivity_period) * (1 - mortality/100) * dt\n    - I_new = I_old + new_infective - new_deceased - new_recovered\n  - Recovered and Deceased:\n    - R_new = R_old + new_recovered\n    - D_new = D_old + new_deceased\n  - Min-cuts and numerical safety:\n    - Apply the specified min-cuts exactly for new_exposed and new_infective.\n    - Maintain population conservation within floating-point precision. If tiny drift occurs due to floating-point arithmetic, the model should correct only by a minimal, deterministic adjustment (e.g., recompute S as N - (E+I+R+D) after each update) while keeping compartments nonnegative within a small tolerance; any such correction may be logged to stderr but must not affect stdout multiplicity.\n- Remembered state:\n  - Current compartment values (S, E, I, R, D) as floats.\n  - The configured parameters (N, dt, simulation_time, transmission_rate, incubation_period, infectivity_period, mortality) and the next scheduled update time.\n  - A flag indicating whether the final record has already been emitted (to guarantee exactly-once stdout output).\n- Output timing and format (stdout):\n  - After all updates with t = k*dt < simulation_time have been applied, emit exactly one JSON Lines record to stdout.\n  - The emitted record’s field time is set to simulation_time (as a float with at least 2 decimal places when rendered).\n  - The compartment fields are taken from the last updated internal state (or the initial state if no updates occurred) and are rounded/formatted to exactly 2 decimal places in the JSON serialization.\n  - No other content may be written to stdout.\n- Stderr logging:\n  - Any debug/progress information, warnings, or validation errors may be written to stderr only.\n- Termination:\n  - Once the final stdout record is emitted, the model becomes passive and schedules no further internal events.\n\nEdge cases:\n- total_population == 0: initialize all compartments to 0; perform no effective transitions; still emit the final record at time=simulation_time with all zeros.\n- simulation_time <= 0: perform no updates; still emit the final record at time=simulation_time using the initial state.\n- mortality outside [0, 100]: not explicitly constrained by the locked contract; the model should accept it as provided but may warn to stderr if it is outside the typical percentage range, without altering stdout behavior.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write (direction=output) exactly one JSONL record at the end of the run. Schema: {'time': float, 'susceptible': float, 'exposed': float, 'infective': float, 'recovered': float, 'deceased': float}. Timing/derivation: after performing all updates at times t=k*dt where k is a positive integer and t < simulation_time (no update at t==simulation_time), output once with field time set to simulation_time (float, at least 2 decimal places) and compartment values taken from the last updated internal state, each rounded/formatted to 2 decimal places. Ordering: if more than one JSONL record were ever emitted, records must be in nondecreasing absolute simulation-time order; this model emits only the final record."
+        },
+        {
+          "target": "stderr",
+          "content": "Write (direction=output) any non-required information such as validation errors, warnings, debug/progress logs. Must not write non-JSONL content to stdout."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "From parent init arg; used for optional stderr logging/trace context only."
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "From parent init arg; mortality percent used in transitions."
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "From parent init arg; days; must be > 0."
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "From parent init arg; days; must be > 0; discrete update interval."
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "From parent init arg; days; must be > 0."
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "From parent init arg; N; integer >= 0."
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "From parent init arg; I0; must satisfy 0 <= I0 <= N."
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "From parent init arg; beta per day."
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "From parent init arg; days; used to bound updates and set final output time."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": "final_periodic_state"
+    }
+  },
+  {
+    "class_name": "SEIRD_D1",
+    "file_path": "seird_model/devs_project/SEIRD_D1.py",
+    "logic_path": "SEIRD_D1",
+    "specification": {
+      "function": "Root coupled wrapper that structurally contains the autonomous discrete-time SEIRD simulation process for a closed, homogeneously-mixed population. It is configured via constructor arguments (provided by the runner from CLI) and performs no active behavior, IO, or routing beyond instantiating its required direct child.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Required CLI argument --test_name; used for run identification/logging only; does not change SEIRD equations unless explicitly coded downstream."
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "CLI --mortality (%), default 10.0. Used in I->D and I->R split: mortality/100."
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "CLI --infectivity_period (days), default 14.0. Must be > 0."
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "CLI --dt (days), default 0.1. Fixed discrete-time step; must be > 0."
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "CLI --incubation_period (days), default 5.0. Must be > 0."
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "CLI --total_population, integer >= 0, default 1000. N in equations; closed population."
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "CLI --initial_infective, default 10. Must satisfy 0 <= initial_infective <= total_population."
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "CLI --transmission_rate (beta per day), default 2.5. Used in S->E transition."
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "CLI --simulation_time (days), default 10.0. Used to stop updates at k*dt < simulation_time and to report final record with time=simulation_time (no update at exactly simulation_time)."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

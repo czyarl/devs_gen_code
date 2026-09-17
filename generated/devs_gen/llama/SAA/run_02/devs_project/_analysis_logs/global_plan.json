@@ -1,0 +1,100 @@
+[
+  {
+    "name": "SAA_System",
+    "description": "Coupled root system. Routes requests through the processing pipeline and routes observable facts to one final report collector.",
+    "children_names": [
+      "InputReader",
+      "AlarmAdmin",
+      "Authentication",
+      "Display",
+      "ReportCollector"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020"
+    ]
+  },
+  {
+    "name": "InputReader",
+    "description": "Atomic model. Reads the request stream, sends each parsed request to AlarmAdmin, and sends the corresponding input observation to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R003",
+      "R007",
+      "R009",
+      "R011",
+      "R012",
+      "R013"
+    ]
+  },
+  {
+    "name": "AlarmAdmin",
+    "description": "Atomic model. Applies the alarm admin delay, sends each resulting event and operation fact to Authentication and ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R010",
+      "R011",
+      "R012",
+      "R009",
+      "R013",
+      "R015",
+      "R018"
+    ]
+  },
+  {
+    "name": "Authentication",
+    "description": "Atomic model. Applies the authentication delay, sends each resulting event and operation fact to Display and ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R012",
+      "R008",
+      "R009",
+      "R011",
+      "R013",
+      "R015",
+      "R018"
+    ]
+  },
+  {
+    "name": "Display",
+    "description": "Atomic model. Applies the display delay, sends each resulting event and operation fact to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R013",
+      "R009",
+      "R011",
+      "R012",
+      "R018"
+    ]
+  },
+  {
+    "name": "ReportCollector",
+    "description": "Atomic model. Collects event and operation facts, derives the final summary fields, and writes exactly one combined JSON object to stdout when the simulation exits.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R014",
+      "R009",
+      "R011",
+      "R012",
+      "R013"
+    ]
+  }
+]

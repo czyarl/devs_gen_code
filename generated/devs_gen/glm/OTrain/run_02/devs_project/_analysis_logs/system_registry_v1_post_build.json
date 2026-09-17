@@ -1,0 +1,145 @@
+[
+  {
+    "class_name": "Train",
+    "file_path": "otrain_model/devs_project/OTrain_libs/Train.py",
+    "logic_path": "OTrain.Train",
+    "specification": {
+      "function": "Manages the train's position along the fixed route sequence and the passenger manifest. Starts at t=0.0 at Bayview (Station 1, Direction 0). The route sequence is: Bayview(1,0) -> Carling(2,0) -> Carleton(3,0) -> Confed(4,0) -> Greenboro(5,1) -> Confed(4,1) -> Carleton(3,1) -> Carling(2,1) -> Bayview(1,0) (repeating). The model cycles between two internal phases: ALIGHTING and TRAVELING. \n\n1. ALIGHTING Phase: Triggered immediately upon a station arrival. The model checks its internal passenger manifest for passengers destined for the current station. If any exist, it schedules an internal transition in 0.025 seconds. When this transition fires, it removes one passenger from the manifest, writes a 'passenger_exiting' JSONL record to stdout, and schedules the next alighting transition (if passengers remain). If no passengers are destined for the current station, the model immediately transitions to the TRAVELING phase.\n\n2. TRAVELING Phase: The model calculates the time remaining until the next scheduled arrival (maintaining a strict 225-second interval between consecutive station arrivals). It schedules an internal transition for this duration. When this transition fires, it updates the current station and direction according to the route sequence, writes a 'train_arrival' JSONL record to stdout, emits the arrival info via the 'arrival_out' port, and transitions to the ALIGHTING phase.\n\nInput Handling: The model accepts passenger data via the 'boarding_in' port at any time. Received passengers are immediately appended to the internal manifest. External inputs do not interrupt or reset the timers for the current internal phase (alighting or travel).",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "At each station arrival, write one JSONL record. Format: {'time': float, 'event': 'train_arrival', 'entity_type': 'train', 'station_id': int, 'station': str, 'payload': {'station': int, 'direction': int}}."
+        },
+        {
+          "target": "stdout",
+          "content": "For each passenger alighting, write one JSONL record. Format: {'time': float, 'event': 'passenger_exiting', 'entity_type': 'train_queue', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "boarding_in",
+          "type": "dict",
+          "structure": "Passenger data. Format: {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive passenger data from a Station queue when a passenger successfully boards."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "arrival_out",
+          "type": "dict",
+          "structure": "Arrival info. Format: {'time': float, 'station_id': int, 'direction': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Broadcast arrival info to all Stations; only the matching Station processes it."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "multi_stage_timed_processor"
+    }
+  },
+  {
+    "class_name": "Station",
+    "file_path": "otrain_model/devs_project/OTrain_libs/Station.py",
+    "logic_path": "OTrain.Station",
+    "specification": {
+      "function": "The Station model manages passenger generation and boarding for a specific station ID. It operates in two concurrent modes: autonomous passenger generation and reactive train boarding.\n\n1. **Initialization & Generation**: At simulation time t=0.5s, the model generates a special 'initialization passenger' (ID=0) with a random destination (different from origin). This passenger is added to the internal FIFO queue, and a 'passenger_generated' JSONL record is written to stdout. The model then schedules the first stochastic generation event based on a Normal distribution (mean=5m, std=5m, clamped [1,9]m, converted to seconds and rounded).\n\n2. **Passenger Generation Loop**: On each internal generation timeout, the model creates a new passenger. The passenger ID is calculated as `passenger_num * 100 + origin * 10 + destination`. The destination is selected uniformly from the 4 stations other than the origin. The passenger is added to the FIFO queue, a 'passenger_generated' record is written to stdout, and the next generation interval is calculated and scheduled.\n\n3. **Train Arrival Handling**: The model listens for external messages on `train_arrival_in`. Upon receiving a message, it validates that the `station_id` in the payload matches its own `station_id`. If valid and the internal queue is not empty, the model transitions to a 'boarding' state.\n\n4. **Boarding Sequence**: The model processes the waiting queue in strict FIFO order. For each passenger, it waits 0.025s (serial delay). At the moment of boarding, it writes a 'passenger_boarding' JSONL record to stdout and sends the passenger data dictionary via the `boarding_out` port. This repeats until the queue is empty, at which point the model becomes idle until the next train arrival or generation event.\n\n5. **State**: The model maintains an internal FIFO queue of waiting passengers, a counter for the next `passenger_num`, and the next scheduled generation time.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "For each generated passenger, write one JSONL record. Format: {'time': float, 'event': 'passenger_generated', 'entity_type': 'passenger_generator', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+        },
+        {
+          "target": "stdout",
+          "content": "For each boarding passenger, write one JSONL record. Format: {'time': float, 'event': 'passenger_boarding', 'entity_type': 'station_queue', 'station_id': int, 'station': str, 'payload': {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "station_id",
+          "type": "int",
+          "structure": "Unique station ID (1-5). Used to filter incoming train arrivals and validate passenger origins."
+        },
+        {
+          "name": "station_name",
+          "type": "str",
+          "structure": "Station name (e.g., 'Bayview'). Used for logging."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "train_arrival_in",
+          "type": "dict",
+          "structure": "Arrival info. Format: {'time': float, 'station_id': int, 'direction': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive train arrival broadcast. Process only if station_id matches own ID."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "boarding_out",
+          "type": "dict",
+          "structure": "Passenger data. Format: {'passenger_id': int, 'passenger_num': int, 'origin': int, 'destination': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send passenger data to Train immediately upon successful boarding."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_buffered_server"
+    }
+  },
+  {
+    "class_name": "OTrain",
+    "file_path": "otrain_model/devs_project/OTrain.py",
+    "logic_path": "OTrain",
+    "specification": {
+      "function": "Root coupled model for the O-Train simulation. Instantiates one Train atomic model and five Station atomic models. Initializes random seeds using system time. Routes train arrival messages from Train to specific Station instances, routes passenger data from Station queues to Train for boarding, and ensures passenger generation and alighting processes are handled internally by the respective atomic models. No direct OS interaction occurs at this level; all stdout/stderr operations are delegated to leaf atomic models.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

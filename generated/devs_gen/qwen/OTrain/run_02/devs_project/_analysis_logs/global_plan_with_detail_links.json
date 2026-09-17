@@ -1,0 +1,122 @@
+[
+  {
+    "name": "OTrain",
+    "description": "Top-level coupled model for the O-Train simulation. Coordinates the train schedule, passenger generation, station queues, and in-train passenger management.",
+    "children_names": [
+      "TrainScheduler",
+      "PassengerGenerator",
+      "StationQueue",
+      "TrainQueue"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R038",
+      "R039",
+      "R040",
+      "R041",
+      "R042",
+      "R043",
+      "R044",
+      "R045",
+      "R046",
+      "R047",
+      "R048",
+      "R049",
+      "R050",
+      "R051",
+      "R003"
+    ]
+  },
+  {
+    "name": "TrainScheduler",
+    "description": "Atomic model that manages the train's movement and generates train_arrival events at each station.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018"
+    ]
+  },
+  {
+    "name": "PassengerGenerator",
+    "description": "Atomic model that generates passengers at each station and emits passenger_generated events.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R044"
+    ]
+  },
+  {
+    "name": "StationQueue",
+    "description": "Atomic model that manages the queue of passengers waiting to board at each station and emits passenger_boarding events.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R048"
+    ]
+  },
+  {
+    "name": "TrainQueue",
+    "description": "Atomic model that manages passengers on the train and emits passenger_exiting events when they alight.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R038",
+      "R039",
+      "R050"
+    ]
+  }
+]

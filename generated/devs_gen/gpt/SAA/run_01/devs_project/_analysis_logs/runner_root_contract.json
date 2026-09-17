@@ -1,0 +1,57 @@
+{
+  "SAA_System": {
+    "class_name": "SAA_System",
+    "file_path": "saa_model/devs_project/SAA_System.py",
+    "logic_path": "SAA_System",
+    "specification": {
+      "function": "Top-level coupled DEVS model for the secure-area access control scenario. It instantiates InputRequestSource, AccessPipeline, and ReportCollector; routes request messages and observation/record facts between them; and delegates all external IO (input file read, final JSON stdout write, optional debug stderr) to its children. The root performs no active behavior.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Runner-provided identifier from --test_name; passed to ReportCollector to be copied into the final output JSON."
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "Runner-provided path from --input_file (optional by CLI contract; when empty/None, InputRequestSource behaves as having zero requests). Passed to InputRequestSource."
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Scenario delay in seconds from --alarm_admin_delay; default 10.0. Passed to AccessPipeline."
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Scenario delay in seconds from --authentication_delay; default 2.0. Passed to AccessPipeline."
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Scenario delay in seconds from --display_delay; default 3.0. Passed to AccessPipeline."
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Maximum simulated time horizon in seconds from --max_simulation_time; default 1000.0. Passed to ReportCollector so it can compute simulation_time per requirement (cap if unfinished)."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

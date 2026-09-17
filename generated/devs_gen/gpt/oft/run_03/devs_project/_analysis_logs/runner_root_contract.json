@@ -1,0 +1,52 @@
+{
+  "Offline_File_Transfer": {
+    "class_name": "Offline_File_Transfer",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer.py",
+    "logic_path": "Offline_File_Transfer",
+    "specification": {
+      "function": "Top-level coupled DEVS model that wires together a Dropbox-like offline synchronization scenario using two independent Alternating Bit Protocol (ABP) loops: upload Sender -> SubnetA1 -> Server and download Server -> SubnetB1 -> Receiver, with return ACK paths via SubnetA2 and SubnetB2. It routes scheduled stdin-derived control/request commands and all network packets/ACKs among children; all timing (preparation, processing, timeouts, link delays) occurs inside the respective atomic children or inside the coupled Server subtree. The root performs no active behavior beyond static coupling.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name (framework-reserved)."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None (framework-reserved)."
+        },
+        {
+          "name": "link_delay_ms",
+          "type": "float",
+          "structure": "Scenario constant: fixed one-way delay for each reliable FIFO subnet link in milliseconds. Value: 3000.0."
+        },
+        {
+          "name": "sender_preparation_ms",
+          "type": "float",
+          "structure": "Scenario constant: Sender preparation delay before sending when it starts/continues work, in milliseconds. Value: 10000.0."
+        },
+        {
+          "name": "sender_timeout_ms",
+          "type": "float",
+          "structure": "Scenario constant: Sender ACK timeout before retransmission, in milliseconds. Value: 20000.0."
+        },
+        {
+          "name": "server_receiver_processing_ms",
+          "type": "float",
+          "structure": "Scenario constant: ServerReceiver processing delay per received upload packet, in milliseconds. Value: 3000.0."
+        },
+        {
+          "name": "receiver_processing_ms",
+          "type": "float",
+          "structure": "Scenario constant: Receiver processing delay per received download packet, in milliseconds. Value: 10000.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

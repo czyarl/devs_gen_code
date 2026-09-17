@@ -1,0 +1,28 @@
+[
+  {
+    "name": "StoreCashier",
+    "description": "Coupled root. Contains the complete simulation logic, coordinating client generation, queuing, and service by two employees.",
+    "children_names": [
+      "StoreProcess"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005"
+    ]
+  },
+  {
+    "name": "StoreProcess",
+    "description": "Atomic model. Manages client generation, FIFO queue, and two employee service states based on CLI parameters, and writes all JSONL event records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005"
+    ]
+  }
+]

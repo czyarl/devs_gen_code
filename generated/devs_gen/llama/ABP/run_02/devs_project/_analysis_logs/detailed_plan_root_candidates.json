@@ -1,0 +1,324 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "ABP_D1",
+      "model_type": "coupled",
+      "function": "Top-level coupled model for ABP_D1. Routes packets through Sender, Receiver, and Subnets.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "total_packets",
+          "type": "int",
+          "structure": "Total number of packets"
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Seed for noise generator"
+        },
+        {
+          "name": "timeout",
+          "type": "float",
+          "structure": "Sender timeout duration"
+        },
+        {
+          "name": "sender_delay",
+          "type": "float",
+          "structure": "Sender preparation delay"
+        },
+        {
+          "name": "receiver_delay",
+          "type": "float",
+          "structure": "Receiver processing delay"
+        },
+        {
+          "name": "channel_delay",
+          "type": "float",
+          "structure": "Subnet transmission delay"
+        },
+        {
+          "name": "simulate_time",
+          "type": "float",
+          "structure": "Total simulation time"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "Sender",
+        "model_type": "atomic",
+        "function": "Sender prepares and sends packets through Subnet1, handles ACKs from Subnet2.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Emit JSONL records for packet_sent, ack_received."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "total_packets",
+            "type": "int",
+            "structure": "Parent init arg"
+          },
+          {
+            "name": "timeout",
+            "type": "float",
+            "structure": "Parent init arg"
+          },
+          {
+            "name": "sender_delay",
+            "type": "float",
+            "structure": "Parent init arg"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "initial_signal",
+            "type": "None",
+            "structure": "None",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Autonomous start"
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "packet_out",
+            "type": "dict",
+            "structure": "{'seq_num': int, 'bit': 0|1, 'is_retry': bool}",
+            "protocol": {
+              "initial_signal": "after preparation",
+              "description": "Send packet to Subnet1."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R004",
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R020",
+          "R021",
+          "R022",
+          "R003",
+          "R017"
+        ]
+      },
+      {
+        "class_name": "Receiver",
+        "model_type": "atomic",
+        "function": "Receiver receives packets from Subnet1, processes them, and sends ACKs through Subnet2.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Emit JSONL records for delay_start, packet_received."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "receiver_delay",
+            "type": "float",
+            "structure": "Parent init arg"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "packet_in",
+            "type": "dict",
+            "structure": "{'seq_num': int, 'bit': 0|1}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive packet from Subnet1."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "ack_out",
+            "type": "dict",
+            "structure": "{'bit': 0|1}",
+            "protocol": {
+              "initial_signal": "after processing",
+              "description": "Send ACK to Subnet2."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R010",
+          "R011",
+          "R023",
+          "R024",
+          "R003",
+          "R017"
+        ]
+      },
+      {
+        "class_name": "Subnet1",
+        "model_type": "atomic",
+        "function": "Subnet1 simulates forward channel from Sender to Receiver with delay and noise.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Emit JSONL records for packet_get."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "seed",
+            "type": "int",
+            "structure": "Parent init arg"
+          },
+          {
+            "name": "channel_delay",
+            "type": "float",
+            "structure": "Parent init arg"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "packet_in",
+            "type": "dict",
+            "structure": "{'seq_num': int, 'bit': 0|1, 'is_retry': bool}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive packet from Sender."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "packet_out",
+            "type": "dict",
+            "structure": "{'seq_num': int, 'bit': 0|1, 'is_retry': bool}",
+            "protocol": {
+              "initial_signal": "after delay",
+              "description": "Forward packet to Receiver."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R025",
+          "R005"
+        ]
+      },
+      {
+        "class_name": "Subnet2",
+        "model_type": "atomic",
+        "function": "Subnet2 simulates backward channel from Receiver to Sender with delay and noise.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Emit JSONL records for packet_get."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "seed",
+            "type": "int",
+            "structure": "Parent init arg"
+          },
+          {
+            "name": "channel_delay",
+            "type": "float",
+            "structure": "Parent init arg"
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "packet_in",
+            "type": "dict",
+            "structure": "{'bit': 0|1}",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive packet from Receiver."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "packet_out",
+            "type": "dict",
+            "structure": "{'bit': 0|1}",
+            "protocol": {
+              "initial_signal": "after delay",
+              "description": "Forward packet to Sender."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R025"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect Sender.packet_out to Subnet1.packet_in.",
+      "Connect Subnet1.packet_out to Receiver.packet_in.",
+      "Connect Receiver.ack_out to Subnet2.packet_in.",
+      "Connect Subnet2.packet_out to Sender.ack_received."
+    ]
+  }
+]

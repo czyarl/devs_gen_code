@@ -1,0 +1,182 @@
+[
+  {
+    "name": "Offline_File_Transfer",
+    "description": "Coupled root. Contains the complete file transfer simulation, including the input handler, the two ABP loops (Sender-Server and Server-Receiver), and the subnets.",
+    "children_names": [
+      "InputHandler",
+      "Sender",
+      "Server",
+      "Receiver",
+      "SubnetA1",
+      "SubnetA2",
+      "SubnetB1",
+      "SubnetB2"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020"
+    ]
+  },
+  {
+    "name": "InputHandler",
+    "description": "Atomic model. Reads 'control' and 'request' commands from stdin at the specified simulation times. Sends 'control' commands to Sender and 'request' commands to ServerSender.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R003",
+      "R004",
+      "R008",
+      "R009",
+      "R015",
+      "R017"
+    ]
+  },
+  {
+    "name": "Sender",
+    "description": "Atomic model. Implements the Uploader ABP logic. Handles 'control' inputs, manages packet preparation and transmission timeouts, sends data to SubnetA1, receives ACKs from SubnetA2, and writes lifecycle events to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R008",
+      "R010",
+      "R015",
+      "R016",
+      "R018",
+      "R007",
+      "R009",
+      "R011",
+      "R012",
+      "R014",
+      "R017",
+      "R019"
+    ]
+  },
+  {
+    "name": "Server",
+    "description": "Coupled model. Represents the Server boundary. Internally routes messages between ServerReceiver and ServerSender, and exposes boundary ports for communication with Sender (via SubnetA) and Receiver (via SubnetB).",
+    "children_names": [
+      "ServerReceiver",
+      "ServerSender"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R007",
+      "R011",
+      "R012",
+      "R015",
+      "R019",
+      "R009",
+      "R013",
+      "R014",
+      "R017"
+    ]
+  },
+  {
+    "name": "ServerReceiver",
+    "description": "Atomic model. Receives data packets from SubnetA1. Processes them with a 3s delay, manages the expected bit sequence, sends ACKs to SubnetA2, pushes valid data to the shared Storage Queue, and writes lifecycle events to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R011",
+      "R015",
+      "R016",
+      "R019",
+      "R007",
+      "R013",
+      "R014"
+    ]
+  },
+  {
+    "name": "ServerSender",
+    "description": "Atomic model. Manages the download valve ('request' input). Pops packets from the shared Storage Queue, sends data to SubnetB1 if allowed, waits for ACKs from SubnetB2, and writes lifecycle events to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R009",
+      "R012",
+      "R015",
+      "R016",
+      "R019",
+      "R007",
+      "R008",
+      "R010",
+      "R014",
+      "R017"
+    ]
+  },
+  {
+    "name": "Receiver",
+    "description": "Atomic model. Implements the Downloader logic. Receives data from SubnetB1, processes with a 10s delay, sends ACKs to SubnetB2, and writes lifecycle events to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R013",
+      "R015",
+      "R016",
+      "R020",
+      "R007",
+      "R011",
+      "R012",
+      "R014",
+      "R019"
+    ]
+  },
+  {
+    "name": "SubnetA1",
+    "description": "Atomic model. Simulates a reliable, FIFO network link with a fixed 3s delay. Routes data packets from Sender to ServerReceiver.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R014"
+    ]
+  },
+  {
+    "name": "SubnetA2",
+    "description": "Atomic model. Simulates a reliable, FIFO network link with a fixed 3s delay. Routes ACK packets from ServerReceiver to Sender.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R014"
+    ]
+  },
+  {
+    "name": "SubnetB1",
+    "description": "Atomic model. Simulates a reliable, FIFO network link with a fixed 3s delay. Routes data packets from ServerSender to Receiver.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R014"
+    ]
+  },
+  {
+    "name": "SubnetB2",
+    "description": "Atomic model. Simulates a reliable, FIFO network link with a fixed 3s delay. Routes ACK packets from Receiver to ServerSender.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R014"
+    ]
+  }
+]

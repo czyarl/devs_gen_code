@@ -1,0 +1,57 @@
+{
+  "House_Heating_D1": {
+    "class_name": "House_Heating_D1",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1.py",
+    "logic_path": "House_Heating_D1",
+    "specification": {
+      "function": "Coordinate the simulation by managing the outdoor temperature source and the room physics model. It passes the simulation duration to the source and ensures the room model receives temperature updates.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulate_time",
+          "type": "float",
+          "structure": "Final whole-second observation time supplied by the runner"
+        },
+        {
+          "name": "default_outdoor_temp",
+          "type": "float",
+          "structure": "Explicit scenario constant: 25.0"
+        },
+        {
+          "name": "initial_room_temp",
+          "type": "float",
+          "structure": "Explicit scenario constant: 25.0"
+        },
+        {
+          "name": "target_temp",
+          "type": "float",
+          "structure": "Explicit scenario constant: 24.9"
+        },
+        {
+          "name": "heater_gain",
+          "type": "float",
+          "structure": "Explicit scenario constant: 0.5"
+        },
+        {
+          "name": "loss_rate",
+          "type": "float",
+          "structure": "Explicit scenario constant: 0.1"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

@@ -1,0 +1,259 @@
+[
+  {
+    "name": "Offline_File_Transfer",
+    "description": "Top-level coupled root for the offline file transfer simulation. Routes scheduled stdin commands into the upload/download ABP loop components and connects the four delayed subnet links between Sender, Server, and Receiver.",
+    "children_names": [
+      "CommandSource",
+      "Sender",
+      "Server",
+      "Receiver",
+      "SubnetA1",
+      "SubnetA2",
+      "SubnetB1",
+      "SubnetB2"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R034",
+      "R035",
+      "R036"
+    ]
+  },
+  {
+    "name": "CommandSource",
+    "description": "Atomic schedule source and the only module that reads sys.stdin line-by-line, parses timestamped `control`/`request` commands, and sends them at the specified simulation times to Sender and Server (boundary). It does not write stdout except via the recipient models' required records.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R003",
+      "R009",
+      "R012",
+      "R013",
+      "R023",
+      "R024"
+    ]
+  },
+  {
+    "name": "Sender",
+    "description": "Atomic uploader implementing ABP with 10s preparation, 20s timeout/retransmit, and bit/seq tracking; receives `control` commands from CommandSource and ACKs from SubnetA2, and sends data packets to SubnetA1. It writes required stdout JSONL records for control_cmd, preparation_started, packet_sent, ack_received, and timeout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R009",
+      "R012",
+      "R014",
+      "R019",
+      "R024",
+      "R025",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R010",
+      "R011",
+      "R013",
+      "R015",
+      "R016",
+      "R018",
+      "R020",
+      "R023",
+      "R026",
+      "R032",
+      "R033",
+      "R034"
+    ]
+  },
+  {
+    "name": "Server",
+    "description": "Coupled buffer server exposing only boundary ports to the outside: receives upload data from SubnetA1, receiver ACKs from SubnetB2, and `request` valve changes from CommandSource; sends ACKs to SubnetA2 and download data to SubnetB1. Internally routes to ServerReceiver/ServerSender and maintains a shared storage queue wiring between them.",
+    "children_names": [
+      "ServerReceiver",
+      "ServerSender"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R009",
+      "R010",
+      "R011",
+      "R013",
+      "R015",
+      "R016",
+      "R020",
+      "R024",
+      "R026",
+      "R031",
+      "R032",
+      "R033",
+      "R034",
+      "R017",
+      "R018",
+      "R023"
+    ]
+  },
+  {
+    "name": "ServerReceiver",
+    "description": "Atomic ingress ABP checker: receives uploaded data from Server boundary, logs packet_received to stdout on arrival, waits 3s processing, then sends ACK (current or previous bit) back to Server boundary and pushes accepted packets into the shared storage queue; logs ack_sent_to_sender to stdout when it issues the ACK.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R009",
+      "R015",
+      "R020",
+      "R024",
+      "R031",
+      "R032",
+      "R011",
+      "R016",
+      "R017",
+      "R018",
+      "R021"
+    ]
+  },
+  {
+    "name": "ServerSender",
+    "description": "Atomic egress ABP forwarder: receives receiver ACKs and download valve changes from Server boundary, and pops from the shared storage queue to send data to Server boundary only when allowed, queue non-empty, and not waiting for ACK; honors graceful stop after current cycle. It writes required stdout JSONL records for download_valve_change, packet_forwarded, and ack_received_from_receiver.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R009",
+      "R013",
+      "R016",
+      "R020",
+      "R024",
+      "R026",
+      "R033",
+      "R034",
+      "R011",
+      "R012",
+      "R014",
+      "R015",
+      "R018",
+      "R019"
+    ]
+  },
+  {
+    "name": "Receiver",
+    "description": "Atomic downloader: receives data from SubnetB1, logs processing_started to stdout at processing start, waits 10s, then sends ACK to SubnetB2 and logs ack_sent to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R009",
+      "R017",
+      "R021",
+      "R024",
+      "R035",
+      "R036",
+      "R010",
+      "R011",
+      "R013",
+      "R015",
+      "R016",
+      "R018",
+      "R020",
+      "R031",
+      "R032",
+      "R033",
+      "R034"
+    ]
+  },
+  {
+    "name": "SubnetA1",
+    "description": "Atomic reliable FIFO link with fixed 3s delay carrying Sender data packets to the Server boundary (upload direction).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R009",
+      "R018",
+      "R019",
+      "R020",
+      "R014",
+      "R015"
+    ]
+  },
+  {
+    "name": "SubnetA2",
+    "description": "Atomic reliable FIFO link with fixed 3s delay carrying Server ACK packets to the Sender (upload return direction).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R009",
+      "R018",
+      "R014",
+      "R019",
+      "R020",
+      "R015"
+    ]
+  },
+  {
+    "name": "SubnetB1",
+    "description": "Atomic reliable FIFO link with fixed 3s delay carrying Server download data packets to the Receiver (download direction).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R009",
+      "R018",
+      "R016",
+      "R020",
+      "R021",
+      "R017"
+    ]
+  },
+  {
+    "name": "SubnetB2",
+    "description": "Atomic reliable FIFO link with fixed 3s delay carrying Receiver ACK packets to the Server boundary (download return direction).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R009",
+      "R018",
+      "R017",
+      "R020",
+      "R021",
+      "R016"
+    ]
+  }
+]

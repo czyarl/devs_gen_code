@@ -1,0 +1,286 @@
+{
+  "detailed": {
+    "class_name": "Barbershop_D1",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Orchestrates the barbershop simulation by coupling the customer source, reception desk, hair inspection, and hair cutting components. It routes messages between these components to model the workflow of customer arrival, queuing, inspection, and cutting.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect CustomerSource.out to Reception.in_cust.",
+      "Connect Reception.cust to CheckHair.in_cust.",
+      "Connect CheckHair.to_cut to CutHair.in_cust.",
+      "Connect CutHair.out to CheckHair.done_in.",
+      "Connect CheckHair.to_reception to Reception.done_in."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "CustomerSource",
+      "model_type": "atomic",
+      "function": "Reads the initial schedule from stdin, parses arrival times, and emits 'newcust' events to the Reception desk at the correct simulation times.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Reads all lines from stdin. Each line format: 'HH:MM:SS:mm newcust'. Parses the timestamp to absolute simulation seconds. Schedules internal events to emit 'newcust' messages at the specified times."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "out",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emits 'newcust' at times specified in the input schedule."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R005",
+        "R008"
+      ]
+    },
+    {
+      "class_name": "Reception",
+      "model_type": "atomic",
+      "function": "Manages the customer waiting queue (capacity 8). On arrival, accepts if space exists. Holds the head customer for 5 seconds. If CheckHair is available, sends 'newcust' to it. On receiving 'done' from CheckHair, decrements the queue count to free space.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes JSONL records to stdout. Type 'state' when 'total customers num' changes. Type 'message' when sending data on port 'cust'."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "queue_capacity",
+          "type": "int",
+          "structure": "Maximum number of customers allowed in queue (8)."
+        },
+        {
+          "name": "processing_time",
+          "type": "float",
+          "structure": "Duration to hold a customer before handoff (5.0 seconds)."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "in_cust",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives 'newcust' from CustomerSource."
+          }
+        },
+        {
+          "name": "done_in",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives 'done' from CheckHair indicating service completion."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "cust",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends 'newcust' to CheckHair when processing time elapses and CheckHair is available."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R006",
+        "R007",
+        "R008",
+        "R009",
+        "R010",
+        "R011",
+        "R014",
+        "R015"
+      ]
+    },
+    {
+      "class_name": "CheckHair",
+      "model_type": "atomic",
+      "function": "Coordinates the barber service. Accepts 'newcust' from Reception, holds for 7 seconds, then forwards to CutHair. Waits for 'done' from CutHair, then sends 'done' back to Reception and becomes available again.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes JSONL records to stdout. Type 'state' when 'customer' status changes. Type 'message' when sending data on ports 'to_cut' or 'to_reception'."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "inspection_time",
+          "type": "float",
+          "structure": "Duration to inspect hair (7.0 seconds)."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "in_cust",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives 'newcust' from Reception."
+          }
+        },
+        {
+          "name": "done_in",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives 'done' from CutHair indicating cutting is finished."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "to_cut",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends 'newcust' to CutHair after inspection time."
+          }
+        },
+        {
+          "name": "to_reception",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends 'done' to Reception after receiving 'done' from CutHair."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R006",
+        "R007",
+        "R008",
+        "R011",
+        "R012",
+        "R013",
+        "R014",
+        "R015"
+      ]
+    },
+    {
+      "class_name": "CutHair",
+      "model_type": "atomic",
+      "function": "Performs the haircut. Accepts 'newcust' from CheckHair, holds for 20 seconds, then signals completion back to CheckHair.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes JSONL records to stdout. Type 'state' when 'total customer done' increments. Type 'message' when sending data on port 'out'."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "cutting_time",
+          "type": "float",
+          "structure": "Duration to cut hair (20.0 seconds)."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "in_cust",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives 'newcust' from CheckHair."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "out",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends 'done' to CheckHair after cutting time."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R006",
+        "R007",
+        "R008",
+        "R012",
+        "R013",
+        "R015"
+      ]
+    }
+  ]
+}

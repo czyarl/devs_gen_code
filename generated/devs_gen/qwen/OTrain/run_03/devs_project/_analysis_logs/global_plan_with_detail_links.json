@@ -1,0 +1,106 @@
+[
+  {
+    "name": "OTrain",
+    "description": "Top-level coupled model. Orchestrates the O-Train simulation including train movement, passenger generation, and station/train queue operations.",
+    "children_names": [
+      "TrainScheduler",
+      "PassengerGenerator",
+      "StationQueue",
+      "TrainQueue"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R038",
+      "R039",
+      "R040",
+      "R041",
+      "R042",
+      "R003"
+    ]
+  },
+  {
+    "name": "TrainScheduler",
+    "description": "Atomic model responsible for scheduling train movements and generating train arrival events at each station according to the fixed route and timing.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R028",
+      "R029",
+      "R030",
+      "R031"
+    ]
+  },
+  {
+    "name": "PassengerGenerator",
+    "description": "Atomic model that generates passengers at each station with stochastic intervals and assigns them unique IDs and destinations.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R032",
+      "R019"
+    ]
+  },
+  {
+    "name": "StationQueue",
+    "description": "Atomic model managing the FIFO queue of passengers waiting at each station to board the train, and emits boarding events when triggered by train arrival.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R033",
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R021"
+    ]
+  },
+  {
+    "name": "TrainQueue",
+    "description": "Atomic model managing passengers currently on the train, grouped by destination, and emits exiting events when the train arrives at a station.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R038",
+      "R039",
+      "R040",
+      "R041",
+      "R042",
+      "R022"
+    ]
+  }
+]

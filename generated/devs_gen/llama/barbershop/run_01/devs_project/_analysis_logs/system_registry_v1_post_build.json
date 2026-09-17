@@ -1,0 +1,216 @@
+[
+  {
+    "class_name": "ReceptionDesk",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/ReceptionDesk.py",
+    "logic_path": "Barbershop_D1.ReceptionDesk",
+    "specification": {
+      "function": "Manages the reception desk, processes customers, and sends them to the hair inspection phase.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Read initial customer schedule from stdin."
+        },
+        {
+          "target": "stdout",
+          "content": "Emit JSONL state and message records."
+        },
+        {
+          "target": "stderr",
+          "content": "Print debug and log information."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "cust_in",
+          "type": "dict",
+          "structure": "{\"cust_id\": int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive customer from input source."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "cust",
+          "type": "dict",
+          "structure": "{\"cust_id\": int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send customer to Hair Inspection Phase."
+          }
+        },
+        {
+          "name": "to_reception",
+          "type": "dict",
+          "structure": "{\"message\": str}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send message to Reception Desk."
+          }
+        },
+        {
+          "name": "reception_output",
+          "type": "dict",
+          "structure": "{\"message\": str}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send message to Reception Desk."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_buffered_server"
+    }
+  },
+  {
+    "class_name": "HairInspectionPhase",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/HairInspectionPhase.py",
+    "logic_path": "Barbershop_D1.HairInspectionPhase",
+    "specification": {
+      "function": "Coordinates with the reception desk and hair cutting phase to manage the inspection process. The Hair Inspection Phase is responsible for processing one customer at a time for 7 seconds (consultation time). It receives customers from the Reception Desk, holds them for the consultation time, and then sends them to the Hair Cutting Phase. After the Hair Cutting Phase completes, it notifies the Reception Desk that the service is complete.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "to_cut",
+          "type": "dict",
+          "structure": "{\"cust_id\": int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive customer from Reception Desk."
+          }
+        },
+        {
+          "name": "cut_done",
+          "type": "dict",
+          "structure": "{\"message\": str}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive message from Hair Cutting Phase."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "to_cut",
+          "type": "dict",
+          "structure": "{\"cust_id\": int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send customer to Hair Cutting Phase."
+          }
+        },
+        {
+          "name": "to_reception",
+          "type": "dict",
+          "structure": "{\"message\": str}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send message to Reception Desk."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_buffered_server"
+    }
+  },
+  {
+    "class_name": "HairCuttingPhase",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/HairCuttingPhase.py",
+    "logic_path": "Barbershop_D1.HairCuttingPhase",
+    "specification": {
+      "function": "Manages the hair cutting process and sends completion signals to the hair inspection phase. The hair cutting phase processes 1 customer at a time, 20 seconds per customer (cutting time). Upon receiving a customer from the hair inspection phase, it holds the customer for exactly 20 seconds before sending a completion signal back to the hair inspection phase.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "cut_in",
+          "type": "dict",
+          "structure": "{\"cust_id\": int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive customer from Hair Inspection Phase."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "out",
+          "type": "dict",
+          "structure": "{\"message\": str}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send completion signal to Hair Inspection Phase."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_available_worker"
+    }
+  },
+  {
+    "class_name": "Barbershop_D1",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1.py",
+    "logic_path": "Barbershop_D1",
+    "specification": {
+      "function": "Top-level coupled model. Routes customers through the barbershop workflow.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in seconds"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

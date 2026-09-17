@@ -1,0 +1,67 @@
+{
+  "StrategicAirlift_D0": {
+    "class_name": "StrategicAirlift_D0",
+    "file_path": "strategic_airlift/devs_project/StrategicAirlift_D0.py",
+    "logic_path": "StrategicAirlift_D0",
+    "specification": {
+      "function": "Top-level coupled DEVS model that composes the Facility pallet source, LoadingQueue with active expiration, FleetCoordinator dispatcher, a runtime-sized family of Aircraft, and the Destination sink; routes all required inter-model handoffs for pallet generation, FIFO claiming, aircraft assignment, idle/availability reporting, and delivery completion. The coupled wrapper itself contains no active state-transition logic and performs no OS I/O.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "structure": "Scenario constant from CLI (--duration). Total simulation time horizon used by Facility to stop generating pallets at t >= duration."
+        },
+        {
+          "name": "num_aircraft",
+          "type": "int",
+          "structure": "Scenario constant from CLI (--num_aircraft). Integer >= 1; number of Aircraft instances to create with stable 1-based aircraft_id."
+        },
+        {
+          "name": "pallet_interval",
+          "type": "float",
+          "structure": "Scenario constant from CLI (--pallet_interval). Facility inter-generation interval; pallets generated at t=0, pallet_interval, ... while t < duration."
+        },
+        {
+          "name": "pallet_expiration_time",
+          "type": "float",
+          "structure": "Scenario constant from CLI (--pallet_expiration_time). Relative expiration window; absolute deadline is generation_time + pallet_expiration_time, enforced only while pallet remains in LoadingQueue."
+        },
+        {
+          "name": "flight_time",
+          "type": "float",
+          "structure": "Scenario constant from CLI (--flight_time). Aircraft flight-to-destination duration."
+        },
+        {
+          "name": "unload_time",
+          "type": "float",
+          "structure": "Scenario constant from CLI (--unload_time). Aircraft unload duration; delivery occurs at unload completion."
+        },
+        {
+          "name": "return_time",
+          "type": "float",
+          "structure": "Scenario constant from CLI (--return_time). Aircraft return-to-facility duration."
+        },
+        {
+          "name": "maintenance_time",
+          "type": "float",
+          "structure": "Scenario constant from CLI (--maintenance_time). Aircraft maintenance/rest duration after return before becoming idle again."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

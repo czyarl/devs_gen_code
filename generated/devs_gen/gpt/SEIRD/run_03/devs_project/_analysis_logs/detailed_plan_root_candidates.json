@@ -1,0 +1,173 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "SEIRD_D1",
+      "model_type": "coupled",
+      "function": "Top-level coupled container for a discrete-time SEIRD epidemic simulation in a closed, homogeneously mixing population. It instantiates the autonomous SEIRD process and provides configuration via constructor arguments; it performs no state-transition logic and no external IO itself.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "CLI --test_name. Required label for the run; used only for identification/logging (not emitted to stdout unless explicitly required elsewhere)."
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "CLI --mortality. Mortality percentage in [0,100] used in I->D and I->R split. Default 10.0."
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "CLI --infectivity_period. Positive days infectious; used in I->D and I->R rates. Default 14.0."
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "CLI --dt. Positive discrete update step in days. Default 0.1."
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "CLI --incubation_period. Positive days from exposed to infective; used in E->I rate. Default 5.0."
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "CLI --total_population. Integer N >= 0, closed population size. Default 1000."
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "CLI --initial_infective. Integer I0 with 0 <= I0 <= N. Default 10."
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "CLI --transmission_rate. Beta (β) per day used in S->E rate β*S*I/N. Default 2.5."
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "CLI --simulation_time. Final reporting horizon in days; state updates occur at k*dt strictly less than this value; final report uses time=simulation_time. Default 10.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "SeirdProcess",
+        "model_type": "atomic",
+        "function": "Autonomously initialize SEIRD state from constructor parameters at time 0.0, advance the discrete-time SEIRD equations at times k*dt strictly less than simulation_time, maintain population conservation within floating-point precision, and write exactly one final JSONL state record to stdout with time=simulation_time and compartment values formatted to 2 decimal places; write any non-required logs to stderr.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "WRITE. At end of simulation (when the model has completed all updates for times k*dt < simulation_time), emit exactly one JSONL record (one line, one JSON object) to sys.stdout with schema: {'time': float, 'susceptible': float, 'exposed': float, 'infective': float, 'recovered': float, 'deceased': float}. The 'time' value is absolute simulation time equal to simulation_time (float, printed with at least 2 decimal places). Each compartment value is the model's final internal state (floats) formatted to 2 decimal places (e.g., via round/format before json serialization). No other stdout output is permitted."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE. Any debug/progress/warning messages (including input validation failures) are written to sys.stderr only; never write non-JSONL text to stdout."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name."
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None."
+          },
+          {
+            "name": "test_name",
+            "type": "str",
+            "structure": "From parent init arg. Used for identification/logging only."
+          },
+          {
+            "name": "mortality",
+            "type": "float",
+            "structure": "From parent init arg. Mortality percentage used in transition rates."
+          },
+          {
+            "name": "infectivity_period",
+            "type": "float",
+            "structure": "From parent init arg. Positive days infectious."
+          },
+          {
+            "name": "dt",
+            "type": "float",
+            "structure": "From parent init arg. Positive discrete update step in days."
+          },
+          {
+            "name": "incubation_period",
+            "type": "float",
+            "structure": "From parent init arg. Positive incubation period in days."
+          },
+          {
+            "name": "total_population",
+            "type": "int",
+            "structure": "From parent init arg. N >= 0 closed population size."
+          },
+          {
+            "name": "initial_infective",
+            "type": "int",
+            "structure": "From parent init arg. I0 with 0 <= I0 <= N."
+          },
+          {
+            "name": "transmission_rate",
+            "type": "float",
+            "structure": "From parent init arg. β per day."
+          },
+          {
+            "name": "simulation_time",
+            "type": "float",
+            "structure": "From parent init arg. Final reporting horizon; no update performed exactly at this endpoint."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R001",
+          "R004",
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R013",
+          "R014",
+          "R015",
+          "R016",
+          "R017",
+          "R018",
+          "R019",
+          "R020",
+          "R021",
+          "R022",
+          "R023",
+          "R024",
+          "R025",
+          "R026",
+          "R027",
+          "R028"
+        ]
+      }
+    ],
+    "coupling_rules": []
+  }
+]

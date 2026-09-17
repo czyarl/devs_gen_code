@@ -1,0 +1,87 @@
+{
+  "OTrain": {
+    "class_name": "OTrain",
+    "file_path": "otrain_model/devs_project/OTrain.py",
+    "logic_path": "OTrain",
+    "specification": {
+      "function": "Top-level coupled DEVS model that composes the Ottawa O-Train simulation: a single scheduled train moving across 5 fixed stations, per-station stochastic passenger generation, per-station FIFO boarding queues with serial boarding delays, and an onboard alighting queue with serial alighting delays. This coupled wrapper only instantiates children and wires DEVS message flows so that required JSONL events are written by the responsible atomic models in nondecreasing simulation-time order.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "station_ids",
+          "type": "list",
+          "structure": "Fixed station IDs in service order. Format: [1, 2, 3, 4, 5]. Source: explicit scenario constant."
+        },
+        {
+          "name": "station_names",
+          "type": "dict",
+          "structure": "Mapping station_id->station_name. Format: {1:'Bayview', 2:'Carling', 3:'Carleton', 4:'Confed', 5:'Greenboro'}. Source: explicit scenario constant."
+        },
+        {
+          "name": "travel_interval_s",
+          "type": "int",
+          "structure": "Fixed travel time between consecutive stations in seconds. Value: 225. Source: explicit scenario constant."
+        },
+        {
+          "name": "initial_train_station_id",
+          "type": "int",
+          "structure": "Initial train arrival station_id at t=0. Value: 1 (Bayview). Source: explicit scenario constant."
+        },
+        {
+          "name": "initial_train_direction",
+          "type": "int",
+          "structure": "Initial train direction at t=0. Value: 0 (Southbound). Source: explicit scenario constant."
+        },
+        {
+          "name": "route_sequence",
+          "type": "list",
+          "structure": "Repeating route as list of stops with direction. Format: [{'station_id': int, 'direction': int}, ...] with concrete value: [{'station_id':1,'direction':0},{'station_id':2,'direction':0},{'station_id':3,'direction':0},{'station_id':4,'direction':0},{'station_id':5,'direction':1},{'station_id':4,'direction':1},{'station_id':3,'direction':1},{'station_id':2,'direction':1},{'station_id':1,'direction':0}]. Source: explicit scenario constant."
+        },
+        {
+          "name": "init_passenger_time_s",
+          "type": "float",
+          "structure": "Time of initialization passenger creation at each station in seconds. Value: 0.5. Source: explicit scenario constant."
+        },
+        {
+          "name": "gen_mean_min",
+          "type": "float",
+          "structure": "Passenger interarrival normal mean in minutes. Value: 5.0. Source: explicit scenario constant."
+        },
+        {
+          "name": "gen_std_min",
+          "type": "float",
+          "structure": "Passenger interarrival normal std dev in minutes. Value: 5.0. Source: explicit scenario constant."
+        },
+        {
+          "name": "gen_clamp_min_min",
+          "type": "int",
+          "structure": "Lower clamp bound for generated interval in minutes. Value: 1. Source: explicit scenario constant."
+        },
+        {
+          "name": "gen_clamp_max_min",
+          "type": "int",
+          "structure": "Upper clamp bound for generated interval in minutes. Value: 9. Source: explicit scenario constant."
+        },
+        {
+          "name": "board_alight_dt_s",
+          "type": "float",
+          "structure": "Serial service time step for both boarding and alighting in seconds. Value: 0.025. Source: explicit scenario constant."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

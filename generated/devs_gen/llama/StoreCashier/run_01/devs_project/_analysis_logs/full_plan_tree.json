@@ -1,0 +1,562 @@
+{
+  "class_name": "StoreCashier",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "StoreCashier",
+      "file_path": "store_cashier_model/devs_project/StoreCashier.py",
+      "logic_path": "StoreCashier",
+      "specification": {
+        "function": "Simulate a store cashier system with one client generator, one FIFO queue, and two employees.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "simulation_time",
+            "type": "str",
+            "structure": "Total simulation horizon in HH:MM:SS:mmm format"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "ClientGenerator",
+        "file_path": "store_cashier_model/devs_project/StoreCashier_libs/ClientGenerator.py",
+        "logic_path": "StoreCashier.ClientGenerator",
+        "specification": {
+          "function": "Generate clients at specified inter-arrival times and send them to the queue. The first client is generated at t = 0.0. Later inter-arrival times are sampled from a normal distribution with a given mean and standard deviation. The client id is a sequential integer starting at 1.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "At each generation write one JSONL record. Format: {'time': float, 'event': 'client_generated', 'payload': {'client_id': int, 'arrival_time': float}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "arrival_interval_mean",
+              "type": "float",
+              "structure": "Seconds between clients; explicit scenario configuration"
+            },
+            {
+              "name": "arrival_interval_stddev",
+              "type": "float",
+              "structure": "Seconds between clients; explicit scenario configuration"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "client_out",
+              "type": "dict",
+              "structure": "{'client_id': int, 'arrival_time': float}",
+              "protocol": {
+                "initial_signal": "at t=0",
+                "description": "Send each generated client to Queue."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "autonomous_periodic_source"
+        }
+      },
+      {
+        "class_name": "Queue",
+        "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Queue.py",
+        "logic_path": "StoreCashier.Queue",
+        "specification": {
+          "function": "Manage a FIFO queue of clients waiting to be served by one of two employees. The queue receives client arrival notifications and assigns clients to available employees based on a First-In-First-Out (FIFO) order. When a client is assigned to an employee, the queue emits a 'client_paired' event with the client details and the selected employee ID. The queue also receives notifications when employees become available and updates its internal state accordingly.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "At each assignment write one JSONL record. Format: {'time': float, 'event': 'client_paired', 'payload': {'client_id': int, 'employee_id': 1|2, 'paired_time': float}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "client_in",
+              "type": "dict",
+              "structure": "{'client_id': int, 'arrival_time': float}",
+              "protocol": {
+                "initial_signal": "at t=0 from ClientGenerator",
+                "description": "Receive generated clients in arrival order."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "to_employee_1",
+              "type": "dict",
+              "structure": "{'client_id': int, 'arrival_time': float, 'employee_id': 1, 'paired_time': float}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send an assignment only when Employee1 was selected."
+              }
+            },
+            {
+              "name": "to_employee_2",
+              "type": "dict",
+              "structure": "{'client_id': int, 'arrival_time': float, 'employee_id': 2, 'paired_time': float}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send an assignment only when Employee2 was selected."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_exclusive_dispatch_queue"
+        }
+      },
+      {
+        "class_name": "Employee1",
+        "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Employee1.py",
+        "logic_path": "StoreCashier.Employee1",
+        "specification": {
+          "function": "Process one assigned job at a time using the service_time as an internal DEVS timer; do not create timer-start/timer-expired ports or a self-coupling for that timer.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "At t=0 and after each completion write one JSONL record. Format: {'time': float, 'event': 'employee_available', 'payload': {'employee_id': 1}}."
+            },
+            {
+              "target": "stdout",
+              "content": "After service write one JSONL record. Format: {'time': float, 'event': 'client_served', 'payload': {'client_id': int, 'employee_id': 1, 'arrived': float, 'dispatched': float, '.$dispatched': float, 'delay': float}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "service_time_mean",
+              "type": "float",
+              "structure": "Seconds per job; explicit scenario configuration"
+            },
+            {
+              "name": "service_time_stddev",
+              "type": "float",
+              "structure": "Seconds per job; explicit scenario configuration"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "job_in",
+              "type": "dict",
+              "structure": "{'client_id': int, 'arrival_time': float, 'employee_id': 1, 'paired_time': float}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive only jobs selected for Employee1."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "available_out",
+              "type": "dict",
+              "structure": "{'employee_id': 1}",
+              "protocol": {
+                "initial_signal": "at t=0 and after every completion",
+                "description": "Notify Queue that Employee1 can accept one job."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_available_worker"
+        }
+      },
+      {
+        "class_name": "Employee2",
+        "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Employee2.py",
+        "logic_path": "StoreCashier.Employee2",
+        "specification": {
+          "function": "Process one assigned job at a time using the service_time as an internal DEVS timer; do not create timer-start/timer-expired ports or a self-coupling for that timer.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "At t=0 and after each completion write one JSONL record. Format: {'time': float, 'event': 'employee_available', 'payload': {'employee_id': 2}}."
+            },
+            {
+              "target": "stdout",
+              "content": "After service write one JSONL record. Format: {'time': float, 'event': 'client_served', 'payload': {'client_id': int, 'employee_id': 2, 'arrived': float, 'dispatched': float, 'delay': float}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "service_time_mean",
+              "type": "float",
+              "structure": "Seconds per job; explicit scenario configuration"
+            },
+            {
+              "name": "service_time_stddev",
+              "type": "float",
+              "structure": "Seconds per job; explicit scenario configuration"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "job_in",
+              "type": "dict",
+              "structure": "{'client_id': int, 'arrival_time': float, 'employee_id': 2, 'paired_time': float}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive only jobs selected for Employee2."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "available_out",
+              "type": "dict",
+              "structure": "{'employee_id': 2}",
+              "protocol": {
+                "initial_signal": "at t=0 and after every completion",
+                "description": "Notify Queue that Employee2 can accept one job."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_available_worker"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect ClientGenerator.client_out to Queue.client_in.",
+      "Connect Queue.to_employee_1 to Employee1.job_in.",
+      "Connect Queue.to_employee_2 to Employee2.job_in.",
+      "Connect Employee1.available_out to Queue.employee_1_available.",
+      "Connect Employee2.available_out to Queue.employee_2_available."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "ClientGenerator",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "ClientGenerator",
+          "file_path": "store_cashier_model/devs_project/StoreCashier_libs/ClientGenerator.py",
+          "logic_path": "StoreCashier.ClientGenerator",
+          "specification": {
+            "function": "Generate clients at specified inter-arrival times and send them to the queue. The first client is generated at t = 0.0. Later inter-arrival times are sampled from a normal distribution with a given mean and standard deviation. The client id is a sequential integer starting at 1.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "At each generation write one JSONL record. Format: {'time': float, 'event': 'client_generated', 'payload': {'client_id': int, 'arrival_time': float}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "arrival_interval_mean",
+                "type": "float",
+                "structure": "Seconds between clients; explicit scenario configuration"
+              },
+              {
+                "name": "arrival_interval_stddev",
+                "type": "float",
+                "structure": "Seconds between clients; explicit scenario configuration"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "client_out",
+                "type": "dict",
+                "structure": "{'client_id': int, 'arrival_time': float}",
+                "protocol": {
+                  "initial_signal": "at t=0",
+                  "description": "Send each generated client to Queue."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "autonomous_periodic_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Queue",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Queue",
+          "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Queue.py",
+          "logic_path": "StoreCashier.Queue",
+          "specification": {
+            "function": "Manage a FIFO queue of clients waiting to be served by one of two employees. The queue receives client arrival notifications and assigns clients to available employees based on a First-In-First-Out (FIFO) order. When a client is assigned to an employee, the queue emits a 'client_paired' event with the client details and the selected employee ID. The queue also receives notifications when employees become available and updates its internal state accordingly.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "At each assignment write one JSONL record. Format: {'time': float, 'event': 'client_paired', 'payload': {'client_id': int, 'employee_id': 1|2, 'paired_time': float}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "client_in",
+                "type": "dict",
+                "structure": "{'client_id': int, 'arrival_time': float}",
+                "protocol": {
+                  "initial_signal": "at t=0 from ClientGenerator",
+                  "description": "Receive generated clients in arrival order."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "to_employee_1",
+                "type": "dict",
+                "structure": "{'client_id': int, 'arrival_time': float, 'employee_id': 1, 'paired_time': float}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send an assignment only when Employee1 was selected."
+                }
+              },
+              {
+                "name": "to_employee_2",
+                "type": "dict",
+                "structure": "{'client_id': int, 'arrival_time': float, 'employee_id': 2, 'paired_time': float}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send an assignment only when Employee2 was selected."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_exclusive_dispatch_queue"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Employee1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Employee1",
+          "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Employee1.py",
+          "logic_path": "StoreCashier.Employee1",
+          "specification": {
+            "function": "Process one assigned job at a time using the service_time as an internal DEVS timer; do not create timer-start/timer-expired ports or a self-coupling for that timer.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "At t=0 and after each completion write one JSONL record. Format: {'time': float, 'event': 'employee_available', 'payload': {'employee_id': 1}}."
+              },
+              {
+                "target": "stdout",
+                "content": "After service write one JSONL record. Format: {'time': float, 'event': 'client_served', 'payload': {'client_id': int, 'employee_id': 1, 'arrived': float, 'dispatched': float, '.$dispatched': float, 'delay': float}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "service_time_mean",
+                "type": "float",
+                "structure": "Seconds per job; explicit scenario configuration"
+              },
+              {
+                "name": "service_time_stddev",
+                "type": "float",
+                "structure": "Seconds per job; explicit scenario configuration"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "job_in",
+                "type": "dict",
+                "structure": "{'client_id': int, 'arrival_time': float, 'employee_id': 1, 'paired_time': float}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive only jobs selected for Employee1."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "available_out",
+                "type": "dict",
+                "structure": "{'employee_id': 1}",
+                "protocol": {
+                  "initial_signal": "at t=0 and after every completion",
+                  "description": "Notify Queue that Employee1 can accept one job."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_available_worker"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "Employee2",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "Employee2",
+          "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Employee2.py",
+          "logic_path": "StoreCashier.Employee2",
+          "specification": {
+            "function": "Process one assigned job at a time using the service_time as an internal DEVS timer; do not create timer-start/timer-expired ports or a self-coupling for that timer.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "At t=0 and after each completion write one JSONL record. Format: {'time': float, 'event': 'employee_available', 'payload': {'employee_id': 2}}."
+              },
+              {
+                "target": "stdout",
+                "content": "After service write one JSONL record. Format: {'time': float, 'event': 'client_served', 'payload': {'client_id': int, 'employee_id': 2, 'arrived': float, 'dispatched': float, 'delay': float}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "service_time_mean",
+                "type": "float",
+                "structure": "Seconds per job; explicit scenario configuration"
+              },
+              {
+                "name": "service_time_stddev",
+                "type": "float",
+                "structure": "Seconds per job; explicit scenario configuration"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "job_in",
+                "type": "dict",
+                "structure": "{'client_id': int, 'arrival_time': float, 'employee_id': 2, 'paired_time': float}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive only jobs selected for Employee2."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "available_out",
+                "type": "dict",
+                "structure": "{'employee_id': 2}",
+                "protocol": {
+                  "initial_signal": "at t=0 and after every completion",
+                  "description": "Notify Queue that Employee2 can accept one job."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_available_worker"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

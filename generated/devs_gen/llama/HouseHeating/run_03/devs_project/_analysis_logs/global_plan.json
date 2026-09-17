@@ -1,0 +1,78 @@
+[
+  {
+    "name": "House_Heating_D1",
+    "description": "Coupled root model. Routes inputs and outputs, and contains the complete heating process.",
+    "children_names": [
+      "OutdoorTemperatureSource",
+      "HeatingProcess"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033"
+    ]
+  },
+  {
+    "name": "OutdoorTemperatureSource",
+    "description": "The only atomic model that reads the outdoor temperature schedule from stdin. It sends the applicable temperature at every required observation time.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R004",
+      "R018",
+      "R019",
+      "R020"
+    ]
+  },
+  {
+    "name": "HeatingProcess",
+    "description": "Atomic model. Updates the room temperature from the outdoor temperature and control signal, and writes the observation record to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028"
+    ]
+  }
+]

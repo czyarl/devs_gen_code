@@ -1,0 +1,72 @@
+{
+  "SEIRD_D1": {
+    "class_name": "SEIRD_D1",
+    "file_path": "seird_model/devs_project/SEIRD_D1.py",
+    "logic_path": "SEIRD_D1",
+    "specification": {
+      "function": "Root coupled wrapper that configures and contains a single autonomous SEIRD discrete-time process. It passes scenario parameters via constructors; the contained process advances the SEIRD compartments at fixed dt and emits the required final JSONL state to stdout.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "CLI --test_name (required). Used for run identification/logging only; not printed to stdout JSONL unless explicitly required (it is not)."
+        },
+        {
+          "name": "mortality",
+          "type": "float",
+          "structure": "CLI --mortality (%), default 10.0. Used in I->D and I->R split via mortality/100."
+        },
+        {
+          "name": "infectivity_period",
+          "type": "float",
+          "structure": "CLI --infectivity_period (days), default 14.0. Must be > 0."
+        },
+        {
+          "name": "dt",
+          "type": "float",
+          "structure": "CLI --dt (days), default 0.1. Fixed discrete update step; must be > 0."
+        },
+        {
+          "name": "incubation_period",
+          "type": "float",
+          "structure": "CLI --incubation_period (days), default 5.0. Must be > 0."
+        },
+        {
+          "name": "total_population",
+          "type": "int",
+          "structure": "CLI --total_population, default 1000. Integer >= 0. Used as N in transmission term and conservation total."
+        },
+        {
+          "name": "initial_infective",
+          "type": "int",
+          "structure": "CLI --initial_infective, default 10. Must satisfy 0 <= initial_infective <= total_population."
+        },
+        {
+          "name": "transmission_rate",
+          "type": "float",
+          "structure": "CLI --transmission_rate (beta per day), default 2.5."
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "CLI --simulation_time (days), default 10.0. Used by the process to determine the last update time k*dt < simulation_time and to report final state once with time=simulation_time (no state update at exactly simulation_time)."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

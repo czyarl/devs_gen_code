@@ -1,0 +1,101 @@
+[
+  {
+    "name": "IOBS_D1",
+    "description": "Coupled root model containing the complete authentication and transaction pipeline. It routes messages sequentially through the processing stages and ensures the simulation terminates within the specified time limit.",
+    "children_names": [
+      "InputReader1",
+      "AAM1",
+      "ANV1",
+      "PV1",
+      "BPM1",
+      "TPM1"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012"
+    ]
+  },
+  {
+    "name": "InputReader1",
+    "description": "Atomic model that reads timestamped requests from stdin and forwards them to AAM1. It writes 'start' and 'input' JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006"
+    ]
+  },
+  {
+    "name": "AAM1",
+    "description": "Atomic model that processes login requests from InputReader1 with a 10s delay. It forwards valid accounts to ANV1 and writes 'account_generated' or 'logout' JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R005",
+      "R007",
+      "R012",
+      "R006"
+    ]
+  },
+  {
+    "name": "ANV1",
+    "description": "Atomic model that verifies accounts from AAM1 with a 10s delay. It forwards passed accounts to PV1 and writes 'verification' JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R005",
+      "R008",
+      "R012",
+      "R007"
+    ]
+  },
+  {
+    "name": "PV1",
+    "description": "Atomic model that verifies passwords from ANV1 with a 10s delay per attempt. It forwards successful verifications to BPM1 and writes 'verification' JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R005",
+      "R009",
+      "R012"
+    ]
+  },
+  {
+    "name": "BPM1",
+    "description": "Atomic model that generates bill amounts from PV1 verifications with a 10s delay. It forwards amounts to TPM1 and writes 'bill' JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R005",
+      "R010",
+      "R012",
+      "R009"
+    ]
+  },
+  {
+    "name": "TPM1",
+    "description": "Atomic model that processes transactions from BPM1 with a 10s delay. It updates the global balance and count, and writes 'transaction' JSONL records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R005",
+      "R011",
+      "R012",
+      "R010"
+    ]
+  }
+]

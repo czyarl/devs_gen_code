@@ -1,0 +1,359 @@
+{
+  "sources": [
+    {
+      "id": "S01",
+      "title": "General",
+      "text": "general:\n### General Implementation Requirements\n1. Language & Environment:\n- Target Language: Python 3.10+\n- Standard Libraries: `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `simpy`, `xdevs`.\n\n2. Input Interface (Arguments):\n- **CLI Arguments:** You MUST use the `argparse` library to handle configuration parameters.\n- **Data Stream:** If dynamic input is required, read from `sys.stdin` line-by-line.\n\n3. Output Interface:\n- Stream 1: Final State (sys.stdout)\n    - You MUST print ONLY JSONL objects containing the required events.\n    - Emit records in nondecreasing absolute simulation-time order.\n    - Schema: The objects MUST follow the structure described later. \n    - Example: `print(json.dumps({...}))`\n- Stream 2: Debug/Log data (sys.stderr)\n    - Print any other information (debug, progress, warnings) to Standard Error.\n\n4. Entry point: executable via `python run.py`\n\nDo not use real time, use simulation time, and guarantee the simulation ends in 10 seconds in real time. \n\nUse system time to set the seed for random number generation (e.g. `import random, time, numpy`, `random.seed(time.time_ns())`, `numpy.random.seed(time.time_ns() % (2**32 - 1))`)."
+    },
+    {
+      "id": "S02",
+      "title": "Scenario",
+      "text": "scenario:\n### Scenario: Internet Online Banking System (IOBS)\n\nYou are implementing a DES (Discrete Event Simulation) for an online banking authentication and transaction processing system.\n\nAttention: There might be multiple requests with close timestamps. You need to handle them correctly.\n\nSystem Architecture:\n```\nInput → AAM → ANV → PV → BPM → TPM → Output\n          ↓\n      (logout: terminal event; no feedback to Input)\n```\n\n### Entities\n\n**1. input_reader1**\n- Reads input from stdin\n- Parses timestamped requests\n- Schedules and forwards each request to AAM at the timestamp parsed\n  from that line. It does not emit an unconditional request at t=0.\n\n**2. AAM (AccountAccessManager)**\n- Receives login requests. Response depends on the validity of the request input.\n- If valid=1 and invalid=0: Forward to ANV\n- If valid=1 and invalid=1: Emit the required logout record and end\n  processing for this request. Do not return it to the input reader or\n  forward it to another entity. Logout is stdout-only observation, not\n  a DEVS output port.\n\n**3. ANV (AccountNumberVerifier)**\n- Receives account from AAM\n- Performs random verification: 50% chance pass, 50% chance fail\n- If pass: Forward to PV\n- If fail: End processing for this request\n\n**4. PV (PasswordVerifier)**\n- Receives verification from ANV\n- Performs random password check: 50% chance success per attempt. For simulation, the entity itself will try to log in until success. So eventually it will always succeed.\n- When success: Forward to BPM\n\n**5. BPM (BillPaymentManager)**\n- Receives successful password verification\n- Generates random bill amount between 0 and 40, and make sure it does not exceed the remaining account  balance. \n- Forwards bill amount to TPM\n\n**6. TPM (TransactionProcessManager)**\n- Receives bill amount from BPM\n- Initial balance: 3000\n- Calculates: remaining = balance - amount\n- Tracks transaction count\n\n### Timing Model\n\nEach processing entity (AAM, ANV, PV, BPM, and TPM) has a processing\ndelay of **10 seconds**. Its output message and corresponding JSONL\nevent occur when that entity's delay completes, not at a fixed absolute\ntime. For a request arriving at time `r`, the successive stages complete\nat `r+10`, `r+20`, and so on along that request's actual path.\nEvents are processed sequentially with cumulative timing.\nThe InputReader `start` record is the only event fixed at absolute t=0."
+    },
+    {
+      "id": "S03",
+      "title": "Args Input Output",
+      "text": "args_input_output:\n### Command Line Arguments:\nThe script must accept the following named arguments:\n* `--simulation_time` (float): Total simulation time in seconds. Default: 1000000.0\n\n### Input Format\n\nRead from **stdin**. Each line represents one request:\n```\nHH:MM:SS:mmm valid invalid\n```\n\nFields:\n- HH:MM:SS:mmm - Timestamp (hours:minutes:seconds:milliseconds)\n- valid - Always 1 (It is always 1 for compatibility)\n- invalid - 0 for valid login, 1 for invalid login\n\nExamples:\n```\n00:00:10:000 1 0    # Valid login at t=10s\n00:00:25:500 1 1    # Invalid login at t=25.5s\n```\n\n### Output Format (JSONL)\n\nPrint to **stdout**. Each line is a complete JSON object:\n```json\n{\"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object>}\n```\n\nFields:\n- `time`: Current simulation time. (float)\n- `model`: Name of the model producing output.\n- `event`: Event type name\n- `data`: Event-specific payload (dict)\n\nThe concrete numbers in the JSON snippets below illustrate record\nshape only. Compute all event times, random outcomes, attempt counts,\nbill amounts, balances, and transaction counts during the simulation;\ndo not copy the example values as constants.\n\n### Events by Model (and Data Schemas)\nYou must at least log all the following events through stdout. The `data` field must contain the specific keys described below. They should be outputted when the delay completes. \n\n**Model: input_reader1**\nFollow the format: \n```json\n{\"time\": xxx, \"model\": \"input_reader1\", \"event\": \"start\", \"data\": {}}\n{\"time\": xxx, \"model\": \"input_reader1\", \"event\": \"input\", \"data\": {\"valid\": 1, \"invalid\": 0}}\n```\n* start: Triggered at t=0. `data` is empty.\n* input: Triggered upon reading a request. `data` keys:\n    * `valid` (int): Echoes input (always 1).\n    * `invalid` (int): Echoes input (0=valid login, 1=invalid login).\n\n**Model: AAM1**\nFollow the format: \n```json\n{\"time\": xxx, \"model\": \"AAM1\", \"event\": \"account_generated\", \"data\": {}}\n{\"time\": xxx, \"model\": \"AAM1\", \"event\": \"logout\", \"data\": {}}\n```\n* account_generated: Triggered when valid logins emitted to next. `data` is empty.\n* logout: Triggered when invalid logins processed. `data` is empty.\n\n**Model: ANV1**\nFollow the format: \n```json\n{\"time\": xxx, \"model\": \"ANV1\", \"event\": \"verification\", \"data\": {\"pass\": <0|1>, \"fail\": <0|1>}}\n```\n* verification: Result of account check. `data` keys:\n    * `pass` (int): 1 if verification passed, 0 otherwise.\n    * `fail` (int): 1 if verification failed, 0 otherwise.\n    * triggered when ANV finishes verification.\n\n**Model: PV1**\nFollow the format: \n```json\n{\"time\": xxx, \"model\": \"PV1\", \"event\": \"verification\", \"data\": {\"success\": 1, \"attempts\": <positive int>}}\n```\n* verification: Result of password check. `data` has the keys:\n    - `success` (int): always 1 (because it will keep trying until success).\n    - `attempts` (int): Number of attempts made to verify the password.\n    - triggered when PV finishes verification.\n\n**Model: BPM1**\nFollow the format: \n```json\n{\"time\": xxx, \"model\": \"BPM1\", \"event\": \"bill\", \"data\": {\"amount\": <int from 0 to 40>}}\n```\n* bill: Generated payment amount. `data` keys:\n    - `amount` (int): The bill amount (0-40), constrained by remaining balance.\n    - triggered when BPM finishes bill generation.\n\n**Model: TPM1**\nFollow the format: \n```json\n{\"time\": xxx, \"model\": \"TPM1\", \"event\": \"transaction\", \"data\": {\"remaining\": <int>, \"count\": <positive int>}}\n```\n* transaction: Final state update. `data` keys:\n    - `remaining` (int): The new account balance after deduction.\n    - `count` (int): The total number of completed transactions so far.\n    - triggered when TPM finishes transaction processing.\n\n### Example: Complete Transaction Flow\n\nInput (stdin):\n```\n00:00:10:000 1 0\n```\n\nPossible Output (if ANV passes and PV succeeds):\n```jsonl\n{\"time\": 0.0, \"model\": \"input_reader1\", \"event\": \"start\", \"data\": {}}\n{\"time\": 10.0, \"model\": \"input_reader1\", \"event\": \"input\", \"data\": {\"valid\": 1, \"invalid\": 0}}\n{\"time\": 20.0, \"model\": \"AAM1\", \"event\": \"account_generated\", \"data\": {}}\n{\"time\": 30.0, \"model\": \"ANV1\", \"event\": \"verification\", \"data\": {\"pass\": 1, \"fail\": 0}}\n{\"time\": 40.0, \"model\": \"PV1\", \"event\": \"verification\", \"data\": {\"success\": 1, \"attempts\": 2}}\n{\"time\": 50.0, \"model\": \"BPM1\", \"event\": \"bill\", \"data\": {\"amount\": 21}}\n{\"time\": 60.0, \"model\": \"TPM1\", \"event\": \"transaction\", \"data\": {\"remaining\": 2979, \"count\": 1}}\n```"
+    }
+  ],
+  "items": [
+    {
+      "id": "R001",
+      "detail": "Implement the simulator in Python 3.10+ and limit usage to the standard libraries `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `simpy`, `xdevs`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R002",
+      "detail": "Use `argparse` to handle configuration parameters via CLI arguments.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R003",
+      "detail": "If dynamic input is required, read from `sys.stdin` line-by-line.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R004",
+      "detail": "Write final-state/event output to `sys.stdout` as JSONL only: print ONLY JSON objects (one per line) containing the required events, using `print(json.dumps({...}))`-style emission.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R005",
+      "detail": "Emit stdout JSONL records in nondecreasing absolute simulation-time order.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R006",
+      "detail": "Ensure stdout JSON objects follow the structure described later (i.e., the required event schema).",
+      "source_section_ids": [
+        "S01",
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R007",
+      "detail": "Write any non-required output (debug, progress, warnings, any other information) to `sys.stderr` only.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R008",
+      "detail": "Provide an entry point executable via `python run.py`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R009",
+      "detail": "Do not use real time for simulation behavior; use simulation time, and guarantee the simulation ends in 10 seconds in real time.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R010",
+      "detail": "Use system time to set the seed for random number generation (example given: `random.seed(time.time_ns())`, and `numpy.random.seed(time.time_ns() % (2**32 - 1))`).",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R011",
+      "detail": "Implement the scenario as a discrete event simulation (DES) for an online banking authentication and transaction processing system with architecture `Input → AAM → ANV → PV → BPM → TPM → Output`, and with a logout terminal event from AAM that has no feedback to Input.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "Input",
+          "consumer": "AAM",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "request",
+          "trigger": ""
+        },
+        {
+          "producer": "AAM",
+          "consumer": "ANV",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "forwarded valid login request",
+          "trigger": "only when request has valid=1 and invalid=0 after AAM processing delay completes"
+        },
+        {
+          "producer": "ANV",
+          "consumer": "PV",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "passed account verification",
+          "trigger": "only when ANV random verification passes after ANV processing delay completes"
+        },
+        {
+          "producer": "PV",
+          "consumer": "BPM",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "successful password verification",
+          "trigger": "when PV succeeds (it retries until success) after PV processing delay completes"
+        },
+        {
+          "producer": "BPM",
+          "consumer": "TPM",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "bill amount",
+          "trigger": "after BPM processing delay completes"
+        }
+      ]
+    },
+    {
+      "id": "R012",
+      "detail": "Handle the edge case that there might be multiple requests with close timestamps; process them correctly.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R013",
+      "detail": "Implement `input_reader1` to read input from stdin, parse timestamped requests, schedule and forward each request to AAM at the timestamp parsed from that line, and it does not emit an unconditional request at t=0.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "input_reader1",
+          "consumer": "AAM",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "parsed request scheduled at parsed timestamp",
+          "trigger": "for each stdin line, at the timestamp parsed from that line"
+        }
+      ]
+    },
+    {
+      "id": "R014",
+      "detail": "Implement AAM (AccountAccessManager) behavior: it receives login requests and responds based on validity fields. If `valid=1` and `invalid=0`, forward to ANV. If `valid=1` and `invalid=1`, emit the required logout record and end processing for this request; do not return it to the input reader or forward it to another entity; logout is a stdout-only observation and not a DEVS output port.",
+      "source_section_ids": [
+        "S02",
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "AAM",
+          "consumer": "ANV",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "valid login forwarded",
+          "trigger": "if valid=1 and invalid=0, after AAM processing delay completes"
+        }
+      ]
+    },
+    {
+      "id": "R015",
+      "detail": "Implement ANV (AccountNumberVerifier) behavior: it receives account from AAM, performs random verification with 50% chance pass and 50% chance fail; if pass, forward to PV; if fail, end processing for this request.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "ANV",
+          "consumer": "PV",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "verification passed",
+          "trigger": "if random verification passes (50%), after ANV processing delay completes"
+        }
+      ]
+    },
+    {
+      "id": "R016",
+      "detail": "Implement PV (PasswordVerifier) behavior: it receives verification from ANV, performs random password check with 50% chance success per attempt; for simulation, the entity itself will try to log in until success so eventually it will always succeed; when success, forward to BPM.",
+      "source_section_ids": [
+        "S02",
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "PV",
+          "consumer": "BPM",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "successful password verification",
+          "trigger": "when success occurs (after repeated attempts as needed), after PV processing delay completes"
+        }
+      ]
+    },
+    {
+      "id": "R017",
+      "detail": "Implement BPM (BillPaymentManager) behavior: it receives successful password verification, generates a random bill amount between 0 and 40 and ensure it does not exceed the remaining account balance, then forwards the bill amount to TPM.",
+      "source_section_ids": [
+        "S02",
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "BPM",
+          "consumer": "TPM",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "bill amount (0-40, constrained by remaining balance)",
+          "trigger": "after BPM processing delay completes"
+        }
+      ]
+    },
+    {
+      "id": "R018",
+      "detail": "Implement TPM (TransactionProcessManager) behavior: it receives bill amount from BPM; initial balance is 3000; computes `remaining = balance - amount`; and tracks transaction count.",
+      "source_section_ids": [
+        "S02",
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R019",
+      "detail": "Timing model: each processing entity (AAM, ANV, PV, BPM, TPM) has a processing delay of exactly 10 seconds; its output message and corresponding JSONL event occur when that entity's delay completes (not at a fixed absolute time). For a request arriving at time `r`, successive stages complete at `r+10`, `r+20`, and so on along that request's actual path; events are processed sequentially with cumulative timing.",
+      "source_section_ids": [
+        "S02",
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R020",
+      "detail": "The `input_reader1` `start` record is the only event fixed at absolute simulation time t=0.",
+      "source_section_ids": [
+        "S02",
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R021",
+      "detail": "Accept the named CLI argument `--simulation_time` (float) as total simulation time in seconds, defaulting to 1000000.0.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R022",
+      "detail": "Read stdin input lines in the format `HH:MM:SS:mmm valid invalid`, where `HH:MM:SS:mmm` is hours:minutes:seconds:milliseconds, `valid` is always 1 (for compatibility), and `invalid` is 0 for valid login and 1 for invalid login.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R023",
+      "detail": "Stdout JSONL output schema: each line must be a complete JSON object with keys `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`, where `time` is current simulation time (float), `model` is the name of the model producing output, `event` is the event type name, and `data` is an event-specific dict.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R024",
+      "detail": "Do not copy example numeric values as constants; compute all event times, random outcomes, attempt counts, bill amounts, balances, and transaction counts during the simulation.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R025",
+      "detail": "Emit required stdout events for model `input_reader1`: (1) `{\"time\": xxx, \"model\": \"input_reader1\", \"event\": \"start\", \"data\": {}}` triggered at t=0 with empty data; and (2) `{\"time\": xxx, \"model\": \"input_reader1\", \"event\": \"input\", \"data\": {\"valid\": 1, \"invalid\": 0}}` triggered upon reading a request, with `data.valid` echoing input (always 1) and `data.invalid` echoing input (0 or 1).",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R026",
+      "detail": "Emit required stdout events for model `AAM1`: (1) `account_generated` with empty data, triggered when valid logins are emitted to the next stage; and (2) `logout` with empty data, triggered when invalid logins are processed.",
+      "source_section_ids": [
+        "S03",
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R027",
+      "detail": "Emit required stdout event for model `ANV1`: `verification` with data `{ \"pass\": <0|1>, \"fail\": <0|1> }`, where `pass` is 1 if verification passed else 0, and `fail` is 1 if verification failed else 0; triggered when ANV finishes verification (i.e., after its delay completes).",
+      "source_section_ids": [
+        "S03",
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R028",
+      "detail": "Emit required stdout event for model `PV1`: `verification` with data `{ \"success\": 1, \"attempts\": <positive int> }`, where `success` is always 1 (because PV keeps trying until success) and `attempts` is the number of attempts made; triggered when PV finishes verification (i.e., after its delay completes).",
+      "source_section_ids": [
+        "S03",
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R029",
+      "detail": "Emit required stdout event for model `BPM1`: `bill` with data `{ \"amount\": <int from 0 to 40> }`, where `amount` is constrained by remaining balance; triggered when BPM finishes bill generation (i.e., after its delay completes).",
+      "source_section_ids": [
+        "S03",
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R030",
+      "detail": "Emit required stdout event for model `TPM1`: `transaction` with data `{ \"remaining\": <int>, \"count\": <positive int> }`, where `remaining` is the new account balance after deduction and `count` is the total number of completed transactions so far; triggered when TPM finishes transaction processing (i.e., after its delay completes).",
+      "source_section_ids": [
+        "S03",
+        "S02"
+      ],
+      "flows": []
+    }
+  ]
+}

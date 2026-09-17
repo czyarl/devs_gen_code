@@ -1,0 +1,565 @@
+{
+  "sources": [
+    {
+      "id": "S01",
+      "title": "General",
+      "text": "general:\n### General Implementation Requirements\n1. Language & Environment:\n- Target Language: Python 3.10+\n- Standard Libraries: `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `simpy`, `xdevs`.\n\n2. Input Interface (Arguments):\n- **CLI Arguments:** You MUST use the `argparse` library to handle configuration parameters.\n- **Data Stream:** If dynamic input is required, read from `sys.stdin` line-by-line.\n\n3. Output Interface:\n- Stream 1: Final State (sys.stdout)\n    - You MUST print ONLY JSONL objects containing the required events.\n    - Emit records in nondecreasing absolute simulation-time order.\n    - Schema: The objects MUST follow the structure described later. \n    - Example: `print(json.dumps({...}))`\n- Stream 2: Debug/Log data (sys.stderr)\n    - Print any other information (debug, progress, warnings) to Standard Error.\n\n4. Entry point: executable via `python run.py`\n\nDo not use real time, use simulation time, and guarantee the simulation ends in 10 seconds in real time. \n\nUse system time to set the seed for random number generation (e.g. `import random, time, numpy`, `random.seed(time.time_ns())`, `numpy.random.seed(time.time_ns() % (2**32 - 1))`)."
+    },
+    {
+      "id": "S02",
+      "title": "Scenario",
+      "text": "scenario:\n### Scenario: O-Train Light Rail Simulation\n\n#### 1. System Overview\nSimulate the Ottawa O-Train light rail system consisting of a single train shuttling passengers between 5 fixed stations. The system is event-driven and stochastic, modeling train movement, passenger generation, FIFO queuing, and serial boarding/alighting processes.\n\n**Station Configuration:**\n* **IDs & Names:** 1=Bayview, 2=Carling, 3=Carleton, 4=Confed, 5=Greenboro.\n* **Route:** Bidirectional single-track logic.\n* **Directions:** 0=Southbound (Bayview→Greenboro), 1=Northbound (Greenboro→Bayview).\n\n#### 2. System Logic & Component Behavior\n\n**A. Train Operations (Scheduler)**\n* **Role:** Controls the movement of the single train across the network.\n* **Route Sequence:** Bayview(1, dir=0) → Carling(2, 0) → Carleton(3, 0) → Confed(4, 0) → Greenboro(5, 1) → Confed(4, 1) → Carleton(3, 1) → Carling(2, 1) → Bayview(1, 0) ... (Repeating).\n* **Timing:**\n    * **Initial Arrival:** t=0.0 at Bayview (Station 1, Direction 0).\n    * **Travel Interval:** Exactly 225 seconds between consecutive stations.\n* **Events:** Generates a `train_arrival` event at every stop.\n\n**B. Passenger Generation**\n* **Role:** Creates passengers at each of the 5 stations.\n* **Initialization:** At t=0.5 seconds, a special \"initialization passenger\" (ID=0) is generated at every station.\n* **Generation Logic:**\n    * Interval: Randomized using a Normal Distribution (Mean=5.0 min, Std=5.0 min).\n    * Constraint: Intervals are clamped to the range [1, 9] minutes, then converted to seconds and rounded to the nearest integer seconds.\n    * Destination: Uniformly selected from the other 4 stations (cannot be the same as origin).\n* **Passenger Identity (Encoding):**\n    * Formula: `passenger_id = passenger_num * 100 + origin * 10 + destination`\n    * *Example:* ID 132 = 1st passenger, Origin 3 (Carleton), Destination 2 (Carling).\n    * *Exception:* The initial passenger at t=0.5 has `passenger_id=0`.\n* **Events:** Generates a `passenger_generated` event upon creation.\n\n**C. Station Boarding Logic (Station Queues)**\n* **Role:** Manages passengers waiting at a station to board the train.\n* **Queue Discipline:** Strictly FIFO (First-In-First-Out).\n* **Validation:** Passengers only join the queue if their encoded origin matches the station and destination is different.\n* **Boarding Process:**\n    1.  Triggered by `train_arrival` at the station.\n    2.  Passengers board one by one.\n    3.  Delay: The first passenger boards 0.025s after train arrival. Subsequent passengers board 0.025s after the previous one (serial processing).\n* **Events:** Generates a `passenger_boarding` event for each successful board.\n\n**D. In-Train Alighting Logic**\n* **Role:** Manages passengers currently on the train and handles their exit at specific destinations.\n* **Organization:** Passengers are logically grouped by their destination station.\n* **Alighting Process:**\n    1.  Triggered by `train_arrival` at a specific station.\n    2.  Passengers destined for this station alight one by one.\n    3.  **Delay:** The first passenger alights 0.025s after train arrival. Subsequent passengers alight 0.025s after the previous one.\n* **Events:** Generates a `passenger_exiting` event for each passenger leaving the train."
+    },
+    {
+      "id": "S03",
+      "title": "Args Input Output",
+      "text": "args_input_output:\n### Arguments & Input/Output Specifications\n\n#### 1. Command Line Arguments\nThe script must be executable via `python run.py` and accept:\n* `--simulate_time` (str): Simulation duration in \"HH:MM:SS:mmm\". Default: \"00:01:00:000\".\n\n#### 2. Standard Output (Stream 1)\n* **Format:** JSONL (one JSON object per line).\n* **Content:** Must contain the simulation events described below. More events are allowed but not encouraged. \n\n#### 3. Event JSON Schemas\n\n**Global Field Definitions (Common to All Events)**\nEvery JSON event object MUST contain these top-level fields:\n\n| Field | Type | Description / Constraints |\n| :--- | :--- | :--- |\n| `time` | `float` | Simulation timestamp in seconds. Non-negative. Precision up to milliseconds. |\n| `event` | `string` | The event type identifier. Required events use one of: `passenger_generated`, `train_arrival`, `passenger_boarding`, `passenger_exiting`. Additional diagnostic event names are permitted under the extension policy above. |\n| `entity_type` | `string` | The class of the object generating the event. See specific events for allowed values. |\n| `station_id` | `int` | ID of the station where the event occurs. **Range: 1 to 5**. |\n| `station` | `string` | Name of the station. Must match `station_id`: 1=\"Bayview\", 2=\"Carling\", 3=\"Carleton\", 4=\"Confed\", 5=\"Greenboro\". |\n| `payload` | `object` | Event-specific data dictionary. |\n\n---\n\n**Event A: Passenger Generation**\nTriggered when a new passenger arrives at a station.\n* **`event`**: `\"passenger_generated\"`\n* **`entity_type`**: `\"passenger_generator\"`\n* **`payload`**:\n    * `passenger_id` (int): Unique ID. Formula: `num*100 + origin*10 + dest`. Exception: Initial passengers at t=0.5 have ID `0`.\n    * `passenger_num` (int): Sequential counter (0 for initial, >=1 for others).\n    * `origin` (int): Station ID (1-5). Must match the top-level `station_id`.\n    * `destination` (int): Station ID (1-5). **Constraint:** `destination != origin`.\n\n**Event B: Train Arrival**\nTriggered when the train arrives at a station.\n* **`event`**: `\"train_arrival\"`\n* **`entity_type`**: `\"train\"`\n* **`payload`**:\n    * `station` (int): Station ID (1-5). Must match top-level `station_id`.\n    * `direction` (int): `0` for Southbound (Bayview→Greenboro), `1` for Northbound (Greenboro→Bayview).\n\n**Event C: Passenger Boarding**\nTriggered when a passenger moves from the station queue onto the train.\n* **`event`**: `\"passenger_boarding\"`\n* **`entity_type`**: `\"station_queue\"`\n* **`payload`**:\n    * Same schema as Passenger Generation.\n\n**Event D: Passenger Exiting**\nTriggered when a passenger alights from the train at their destination.\n* **`event`**: `\"passenger_exiting\"`\n* **`entity_type`**: `\"train_queue\"`\n* **`payload`**:\n    * Same schema as Passenger Generation."
+    }
+  ],
+  "items": [
+    {
+      "id": "R001",
+      "detail": "Target Language: Python 3.10+",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R002",
+      "detail": "Standard Libraries: `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `simpy`, `xdevs`",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R003",
+      "detail": "Use `argparse` library to handle configuration parameters",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R004",
+      "detail": "Read from `sys.stdin` line-by-line if dynamic input is required",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R005",
+      "detail": "Print ONLY JSONL objects containing the required events to `sys.stdout`",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R006",
+      "detail": "Emit records in nondecreasing absolute simulation-time order",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R007",
+      "detail": "Print any other information (debug, progress, warnings) to Standard Error",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R008",
+      "detail": "Executable via `python run.py`",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R009",
+      "detail": "Guarantee the simulation ends in 10 seconds in real time",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R010",
+      "detail": "Use system time to set the seed for random number generation",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R011",
+      "detail": "Simulate the Ottawa O-Train light rail system consisting of a single train shuttling passengers between 5 fixed stations",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R012",
+      "detail": "Station Configuration: IDs & Names: 1=Bayview, 2=Carling, 3=Carleton, 4=Confed, 5=Greenboro",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R013",
+      "detail": "Route: Bidirectional single-track logic",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R014",
+      "detail": "Directions: 0=Southbound (Bayview→Greenboro), 1=Northbound (Greenboro→Bayview)",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R015",
+      "detail": "Train Operations (Scheduler) Role: Controls the movement of the single train across the network",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R016",
+      "detail": "Route Sequence: Bayview(1, dir=0) → Carling(2, 0) → Carleton(3, 0) → Confed(4, 0) → Greenboro(5, 1) → Confed(4, 1) → Carleton(3, 1) → Carling(2, 1) → Bayview(1, 0) ... (Repeating)",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R017",
+      "detail": "Initial Arrival: t=0.0 at Bayview (Station 1, Direction 0)",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R018",
+      "detail": "Travel Interval: Exactly 225 seconds between consecutive stations",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R019",
+      "detail": "Generates a `train_arrival` event at every stop",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R020",
+      "detail": "Passenger Generation Role: Creates passengers at each of the 5 stations",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R021",
+      "detail": "Initialization: At t=0.5 seconds, a special \"initialization passenger\" (ID=0) is generated at every station",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R022",
+      "detail": "Generation Logic: Interval: Randomized using a Normal Distribution (Mean=5.0 min, Std=5.0 min)",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R023",
+      "detail": "Constraint: Intervals are clamped to the range [1, 9] minutes, then converted to seconds and rounded to the nearest integer seconds",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R024",
+      "detail": "Destination: Uniformly selected from the other 4 stations (cannot be the same as origin)",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R025",
+      "detail": "Passenger Identity (Encoding): Formula: `passenger_id = passenger_num * 100 + origin * 10 + destination`",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R026",
+      "detail": "Exception: The initial passenger at t=0.5 has `passenger_id=0`",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R027",
+      "detail": "Generates a `passenger_generated` event upon creation",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R028",
+      "detail": "Station Boarding Logic (Station Queues) Role: Manages passengers waiting at a station to board the train",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R029",
+      "detail": "Queue Discipline: Strictly FIFO (First-In-First-Out)",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R030",
+      "detail": "Validation: Passengers only join the queue if their encoded origin matches the station and destination is different",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R031",
+      "detail": "Boarding Process: Triggered by `train_arrival` at the station",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R032",
+      "detail": "Passengers board one by one",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R033",
+      "detail": "Delay: The first passenger boards 0.025s after train arrival. Subsequent passengers board 0.025s after the previous one (serial processing)",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R034",
+      "detail": "Generates a `passenger_boarding` event for each successful board",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R035",
+      "detail": "In-Train Alighting Logic Role: Manages passengers currently on the train and handles their exit at specific destinations",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R036",
+      "detail": "Organization: Passengers are logically grouped by their destination station",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R037",
+      "detail": "Alighting Process: Triggered by `train_arrival` at a specific station",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R038",
+      "detail": "Passengers destined for this station alight one by one",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R039",
+      "detail": "Delay: The first passenger alights 0.025s after train arrival. Subsequent passengers alight 0.025s after the previous one",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R040",
+      "detail": "Generates a `passenger_exiting` event for each passenger leaving the train",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R041",
+      "detail": "Accept command line argument `--simulate_time` (str): Simulation duration in \"HH:MM:SS:mmm\". Default: \"00:01:00:000\"",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R042",
+      "detail": "Print JSONL objects containing the required events to `sys.stdout`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R043",
+      "detail": "Event JSON Schemas: Global Field Definitions (Common to All Events)",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R044",
+      "detail": "Every JSON event object MUST contain these top-level fields: `time`, `event`, `entity_type`, `station_id`, `station`, `payload`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R045",
+      "detail": "Event A: Passenger Generation",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R046",
+      "detail": "Triggered when a new passenger arrives at a station",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R047",
+      "detail": "`event`: `\"passenger_generated\"`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R048",
+      "detail": "`entity_type`: `\"passenger_generator\"`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R049",
+      "detail": "`payload`: `passenger_id` (int): Unique ID. Formula: `num*100 + origin*10 + dest`. Exception: Initial passengers at t=0.5 have ID `0`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R050",
+      "detail": "`payload`: `passenger_num` (int): Sequential counter (0 for initial, >=1 for others)",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R051",
+      "detail": "`payload`: `origin` (int): Station ID (1-5). Must match the top-level `station_id`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R052",
+      "detail": "`payload`: `destination` (int): Station ID (1-5). **Constraint:** `destination != origin`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R053",
+      "detail": "Event B: Train Arrival",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R054",
+      "detail": "Triggered when the train arrives at a station",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R055",
+      "detail": "`event`: `\"train_arrival\"`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R056",
+      "detail": "`entity_type`: `\"train\"`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R057",
+      "detail": "`payload`: `station` (int): Station ID (1-5). Must match top-level `station_id`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R058",
+      "detail": "`payload`: `direction` (int): `0` for Southbound (Bayview→Greenboro), `1` for Northbound (Greenboro→Bayview)",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R059",
+      "detail": "Event C: Passenger Boarding",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R060",
+      "detail": "Triggered when a passenger moves from the station queue onto the train",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R061",
+      "detail": "`event`: `\"passenger_boarding\"`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R062",
+      "detail": "`entity_type`: `\"station_queue\"`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R063",
+      "detail": "`payload`: Same schema as Passenger Generation",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R064",
+      "detail": "Event D: Passenger Exiting",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R065",
+      "detail": "Triggered when a passenger alights from the train at their destination",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R066",
+      "detail": "`event`: `\"passenger_exiting\"`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R067",
+      "detail": "`entity_type`: `\"train_queue\"`",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R068",
+      "detail": "`payload`: Same schema as Passenger Generation",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    }
+  ]
+}

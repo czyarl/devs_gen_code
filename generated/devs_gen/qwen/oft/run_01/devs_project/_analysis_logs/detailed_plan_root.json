@@ -1,0 +1,621 @@
+{
+  "detailed": {
+    "class_name": "Offline_File_Transfer",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Orchestrates a Dropbox-like file synchronization simulation using two independent Alternating Bit Protocol (ABP) loops: Upload (Sender -> SubnetA -> Server) and Download (Server -> SubnetB -> Receiver).",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Simulation duration in milliseconds (simulation time). Default: 10000_000.0"
+        },
+        {
+          "name": "preparation_delay",
+          "type": "float",
+          "structure": "Fixed preparation delay in milliseconds for packet sending."
+        },
+        {
+          "name": "timeout_duration",
+          "type": "float",
+          "structure": "Timeout duration in milliseconds for waiting for ACK."
+        },
+        {
+          "name": "processing_delay",
+          "type": "float",
+          "structure": "Processing delay in milliseconds for ServerReceiver and Receiver."
+        },
+        {
+          "name": "link_delay",
+          "type": "float",
+          "structure": "Fixed delay in milliseconds for all subnets."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect InputHandler.control_cmd to Sender.control_cmd.",
+      "Connect InputHandler.download_valve_change to Server.download_valve_change.",
+      "Connect Sender.data_to_server to SubnetA1.data_in.",
+      "Connect SubnetA1.data_out to Server.data_from_sender.",
+      "Connect Server.ack_to_sender to SubnetA2.ack_in.",
+      "Connect SubnetA2.ack_out to Sender.ack_from_server.",
+      "Connect Server.data_to_receiver to SubnetB1.data_in.",
+      "Connect SubnetB1.data_out to Receiver.data_from_server.",
+      "Connect Receiver.ack_to_server to SubnetB2.ack_in.",
+      "Connect SubnetB2.ack_out to Server.ack_from_receiver."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "InputHandler",
+      "model_type": "atomic",
+      "function": "Reads command-line input from stdin and parses 'control' and 'request' commands, routing them to the Sender and Server components as appropriate.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Reads stdin line-by-line with format 'HH:MM:SS type value' or 'HH:MM:SS:mmm type value'. Parses 'control' and 'request' commands and emits them to the appropriate targets."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "control_cmd",
+          "type": "dict",
+          "structure": "Control command with added and total_remaining fields. Format: {'added': int, 'total_remaining': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emits control command to Sender with added packet count and total remaining packets."
+          }
+        },
+        {
+          "name": "download_valve_change",
+          "type": "dict",
+          "structure": "Download valve change command with allowed flag. Format: {'allowed': bool}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emits download valve change command to Server with allowed boolean flag."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R003",
+        "R058",
+        "R059",
+        "R060",
+        "R061",
+        "R062",
+        "R052",
+        "R053"
+      ]
+    },
+    {
+      "class_name": "Sender",
+      "model_type": "atomic",
+      "function": "Handles uploading packets via ABP protocol with preparation and timeout logic; emits events to stdout and manages communication with Server via SubnetA1 and SubnetA2.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes to stdout the following JSONL events: control_cmd, preparation_started, packet_sent, ack_received, timeout."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "preparation_delay",
+          "type": "float",
+          "structure": "Fixed preparation delay in milliseconds for packet sending."
+        },
+        {
+          "name": "timeout_duration",
+          "type": "float",
+          "structure": "Timeout duration in milliseconds for waiting for ACK."
+        },
+        {
+          "name": "link_delay",
+          "type": "float",
+          "structure": "Fixed delay in milliseconds for SubnetA1 and SubnetA2."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "control_cmd",
+          "type": "dict",
+          "structure": "Control command with added and total_remaining fields. Format: {'added': int, 'total_remaining': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives control commands from InputHandler."
+          }
+        },
+        {
+          "name": "ack_from_server",
+          "type": "dict",
+          "structure": "ACK packet with bit field. Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives ACKs from Server via SubnetA2."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_to_server",
+          "type": "dict",
+          "structure": "Data packet with sequence number and control bit. Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends data packets to Server via SubnetA1."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R017",
+        "R018",
+        "R019",
+        "R020",
+        "R024",
+        "R025",
+        "R026",
+        "R027",
+        "R028",
+        "R029",
+        "R030",
+        "R052",
+        "R064",
+        "R066",
+        "R067",
+        "R068",
+        "R069",
+        "R011",
+        "R013",
+        "R014",
+        "R016",
+        "R031",
+        "R033",
+        "R037",
+        "R038",
+        "R039",
+        "R040",
+        "R041",
+        "R042",
+        "R048",
+        "R049",
+        "R053",
+        "R054",
+        "R065",
+        "R071",
+        "R072",
+        "R073"
+      ]
+    },
+    {
+      "class_name": "Server",
+      "model_type": "coupled",
+      "function": "Acts as a buffer between Sender and Receiver, managing data flow through internal ServerReceiver and ServerSender components.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "processing_delay",
+          "type": "float",
+          "structure": "Processing delay in milliseconds for ServerReceiver."
+        },
+        {
+          "name": "link_delay",
+          "type": "float",
+          "structure": "Fixed delay in milliseconds for SubnetA1, SubnetA2, SubnetB1, and SubnetB2."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_from_sender",
+          "type": "dict",
+          "structure": "Data packet with sequence number and control bit. Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives data packets from Sender via SubnetA1."
+          }
+        },
+        {
+          "name": "download_valve_change",
+          "type": "dict",
+          "structure": "Download valve change command with allowed flag. Format: {'allowed': bool}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives download valve change commands from InputHandler."
+          }
+        },
+        {
+          "name": "ack_from_receiver",
+          "type": "dict",
+          "structure": "ACK packet with bit field. Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives ACKs from Receiver via SubnetB2."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_to_sender",
+          "type": "dict",
+          "structure": "ACK packet with bit field. Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends ACKs to Sender via SubnetA2."
+          }
+        },
+        {
+          "name": "data_to_receiver",
+          "type": "dict",
+          "structure": "Data packet with sequence number and control bit. Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends data packets to Receiver via SubnetB1."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R013",
+        "R014",
+        "R015",
+        "R016",
+        "R031",
+        "R032",
+        "R033",
+        "R034",
+        "R035",
+        "R036",
+        "R037",
+        "R038",
+        "R039",
+        "R040",
+        "R041",
+        "R042",
+        "R043",
+        "R053",
+        "R054",
+        "R011",
+        "R012",
+        "R044",
+        "R046",
+        "R048",
+        "R049",
+        "R050",
+        "R051",
+        "R052",
+        "R055",
+        "R065",
+        "R070",
+        "R071",
+        "R072",
+        "R073"
+      ]
+    },
+    {
+      "class_name": "Receiver",
+      "model_type": "atomic",
+      "function": "Processes data packets from Server with 10s delay and sends ACKs back to Server via SubnetB2; emits events to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes to stdout the following JSONL events: processing_started, ack_sent."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "processing_delay",
+          "type": "float",
+          "structure": "Processing delay in milliseconds for data processing."
+        },
+        {
+          "name": "link_delay",
+          "type": "float",
+          "structure": "Fixed delay in milliseconds for SubnetB1 and SubnetB2."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_from_server",
+          "type": "dict",
+          "structure": "Data packet with sequence number and control bit. Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives data packets from Server via SubnetB1."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_to_server",
+          "type": "dict",
+          "structure": "ACK packet with bit field. Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends ACKs to Server via SubnetB2."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R044",
+        "R045",
+        "R046",
+        "R055",
+        "R074",
+        "R075",
+        "R012",
+        "R013",
+        "R014",
+        "R016",
+        "R031",
+        "R032",
+        "R037",
+        "R039",
+        "R040",
+        "R041",
+        "R042",
+        "R050",
+        "R051",
+        "R053",
+        "R054",
+        "R070",
+        "R071",
+        "R073"
+      ]
+    },
+    {
+      "class_name": "SubnetA1",
+      "model_type": "atomic",
+      "function": "Delays packets by 3s and forwards them from Sender to Server.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "delay",
+          "type": "float",
+          "structure": "Fixed delay in milliseconds for packet forwarding."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "Data packet with sequence number and control bit. Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives data packets from Sender."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "Data packet with sequence number and control bit. Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends data packets to Server after delay."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R047",
+        "R048",
+        "R052"
+      ]
+    },
+    {
+      "class_name": "SubnetA2",
+      "model_type": "atomic",
+      "function": "Delays packets by 3s and forwards them from Server to Sender.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "delay",
+          "type": "float",
+          "structure": "Fixed delay in milliseconds for packet forwarding."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "ACK packet with bit field. Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives ACK packets from Server."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "ACK packet with bit field. Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends ACK packets to Sender after delay."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R047",
+        "R049",
+        "R052"
+      ]
+    },
+    {
+      "class_name": "SubnetB1",
+      "model_type": "atomic",
+      "function": "Delays packets by 3s and forwards them from Server to Receiver.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "delay",
+          "type": "float",
+          "structure": "Fixed delay in milliseconds for packet forwarding."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "data_in",
+          "type": "dict",
+          "structure": "Data packet with sequence number and control bit. Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives data packets from Server."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "data_out",
+          "type": "dict",
+          "structure": "Data packet with sequence number and control bit. Format: {'seq': int, 'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends data packets to Receiver after delay."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R047",
+        "R050",
+        "R055"
+      ]
+    },
+    {
+      "class_name": "SubnetB2",
+      "model_type": "atomic",
+      "function": "Delays packets by 3s and forwards them from Receiver to Server.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "delay",
+          "type": "float",
+          "structure": "Fixed delay in milliseconds for packet forwarding."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "ack_in",
+          "type": "dict",
+          "structure": "ACK packet with bit field. Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives ACK packets from Receiver."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "ack_out",
+          "type": "dict",
+          "structure": "ACK packet with bit field. Format: {'bit': int}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends ACK packets to Server after delay."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R047",
+        "R051",
+        "R055"
+      ]
+    }
+  ]
+}

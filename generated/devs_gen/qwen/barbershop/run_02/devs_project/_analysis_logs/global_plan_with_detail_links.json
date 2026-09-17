@@ -1,0 +1,98 @@
+[
+  {
+    "name": "Barbershop_D1",
+    "description": "Top-level coupled model. Orchestrates the barbershop workflow by managing customer flow between the reception, inspection, and cutting phases.",
+    "children_names": [
+      "CustomerSource",
+      "ReceptionDesk",
+      "HairInspection",
+      "HairCutting"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033"
+    ]
+  },
+  {
+    "name": "CustomerSource",
+    "description": "The only atomic model that reads stdin. It parses customer arrival events and sends them to the Reception Desk.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004"
+    ]
+  },
+  {
+    "name": "ReceptionDesk",
+    "description": "Atomic model representing the Reception Desk. Manages the waiting queue (capacity 8), processes customers with 5-second check-in time, and forwards them to the Hair Inspection phase.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R008",
+      "R012",
+      "R015"
+    ]
+  },
+  {
+    "name": "HairInspection",
+    "description": "Atomic model representing the Hair Inspection phase. Coordinates between Reception and Cutting phases, holds customers for 7 seconds, and sends signals to both.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R020",
+      "R021",
+      "R022",
+      "R009",
+      "R013",
+      "R014",
+      "R015",
+      "R019",
+      "R024"
+    ]
+  },
+  {
+    "name": "HairCutting",
+    "description": "Atomic model representing the Hair Cutting phase. Processes customers for 20 seconds and signals completion back to the Hair Inspection phase.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R023",
+      "R024",
+      "R010",
+      "R021",
+      "R022"
+    ]
+  }
+]

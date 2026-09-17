@@ -1,0 +1,57 @@
+{
+  "ABP_D1": {
+    "class_name": "ABP_D1",
+    "file_path": "abp_model/devs_project/ABP_D1.py",
+    "logic_path": "ABP_D1",
+    "specification": {
+      "function": "Top-level ABP (Alternating Bit Protocol) communication system: instantiates Sender, Receiver, and two uni-directional Subnet instances (forward and backward) and wires them Sender -> ForwardSubnet -> Receiver -> BackwardSubnet -> Sender. This coupled wrapper only defines structure and DEVS couplings; all timing (preparation/processing/channel delay/timeout), deterministic loss decisions, and all JSONL stdout emission are performed inside atomic children.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "total_packets",
+          "type": "int",
+          "structure": "CLI --total_packets. Total number of data packets Sender intends to deliver (seq_num 1..total_packets)."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "CLI --seed (default 42). Initial noise state x for BOTH subnets; each subnet keeps independent x state but both start from exactly this value."
+        },
+        {
+          "name": "timeout",
+          "type": "float",
+          "structure": "CLI --timeout in ms (default 20). Sender stop-and-wait timeout duration; used for internal timer scheduling."
+        },
+        {
+          "name": "sender_delay",
+          "type": "float",
+          "structure": "CLI --sender_delay in ms (default 10). Sender preparation delay before every original send and every retransmission."
+        },
+        {
+          "name": "receiver_delay",
+          "type": "float",
+          "structure": "CLI --receiver_delay in ms (default 10). Receiver processing delay per packet."
+        },
+        {
+          "name": "channel_delay",
+          "type": "float",
+          "structure": "CLI --channel_delay in ms (default 3). Fixed transmission delay applied by each subnet when a packet is not dropped."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

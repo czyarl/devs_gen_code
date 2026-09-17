@@ -1,0 +1,117 @@
+[
+  {
+    "class_name": "OutdoorTempSource",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1_libs/OutdoorTempSource.py",
+    "logic_path": "House_Heating_D1.OutdoorTempSource",
+    "specification": {
+      "function": "Read the outdoor temperature schedule from stdin once. At each integer time from 1 through int(simulation_time), select the latest value whose timestamp is not later than that time, or the specified default when none exists, and send it through temperature_out.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "At initialization read every non-empty '<HH:MM:SS> <numeric value>' line from stdin; skip malformed lines."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Parent init arg controlling the last scheduled value"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "temperature_out",
+          "type": "float",
+          "structure": "Selected scheduled value",
+          "protocol": {
+            "initial_signal": "at t=1",
+            "description": "Send one selected value at each integer time through int(simulation_time)."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "stdin_preloaded_schedule_periodic_lookup"
+    }
+  },
+  {
+    "class_name": "HeatingController",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1_libs/HeatingController.py",
+    "logic_path": "House_Heating_D1.HeatingController",
+    "specification": {
+      "function": "Updates the room temperature and control signal based on the outdoor temperature and sends the observation record to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "For each received value write exactly one JSONL observation derived from the new state at that simulation time."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "temperature_in",
+          "type": "float",
+          "structure": "Selected scheduled value",
+          "protocol": {
+            "initial_signal": "at t=1",
+            "description": "Receive one value from OutdoorTempSource at every observation time."
+          }
+        }
+      ],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": "jsonl_stateful_input_processor"
+    }
+  },
+  {
+    "class_name": "House_Heating_D1",
+    "file_path": "house_heating_model/devs_project/House_Heating_D1.py",
+    "logic_path": "House_Heating_D1",
+    "specification": {
+      "function": "Top-level coupled model. Routes inputs and outputs.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Final whole-second observation time supplied by the runner"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

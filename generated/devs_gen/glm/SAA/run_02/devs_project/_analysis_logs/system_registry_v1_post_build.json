@@ -1,0 +1,248 @@
+[
+  {
+    "class_name": "InputSource",
+    "file_path": "saa_model/devs_project/SAA_System_libs/InputSource.py",
+    "logic_path": "SAA_System.InputSource",
+    "specification": {
+      "function": "Upon initialization, read the file specified by `input_path`. Parse every non-empty line, splitting by whitespace to extract a timestamp in HH:MM:SS format, a port (integer), and a value (integer). Convert the timestamp to seconds (hours * 3600 + minutes * 60 + seconds). Store the parsed requests as a list of dictionaries sorted by their timestamp in non-decreasing order. The model maintains an index pointing to the next request to emit. The time advance (sigma) is set to the duration until the next request's timestamp. When the internal transition fires at the scheduled time, the model simultaneously sends two messages: a business request via `request_out` containing the original `input_time`, `port`, and `value`, and an input observation via `input_fact_out` containing the `time`, `component` ('input_reader'), and the formatted message string ('{port value}'). The model then advances the index to the next request and updates sigma accordingly. If no requests remain, the model sets sigma to infinity and becomes passive.",
+      "external_io": [
+        {
+          "target": "file",
+          "content": "At initialization read every non-empty timestamped request line from input_path. Parse HH:MM:SS to seconds. Port is always 0; value 0 means disarm, 1 means arm."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "input_path",
+          "type": "str",
+          "structure": "Parent init arg"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "request_out",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send every request to AlarmPipeline at its simulation time."
+          }
+        },
+        {
+          "name": "input_fact_out",
+          "type": "dict",
+          "structure": "Public input event. Format: {'time': float, 'component': str, 'message': str}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send the separately constructed input observation to ReportCollector at the same simulation time."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "stdin_plaintext_timestamped_event_source"
+    }
+  },
+  {
+    "class_name": "AlarmPipeline",
+    "file_path": "saa_model/devs_project/SAA_System_libs/AlarmPipeline.py",
+    "logic_path": "SAA_System.AlarmPipeline",
+    "specification": {
+      "function": "Manage the AlarmAdmin busy state, apply the ordered delays for accepted requests, and send alarmAdmin, authentication, and display event records along with operation facts to ReportCollector. The model tracks whether AlarmAdmin is busy. When a request arrives at 'request_in', if busy, the model immediately emits an 'operation_fact_out' with completed=false and completion_time=null. If idle, the model accepts the request, sets busy=true, and schedules three sequential internal events: first at t + alarm_admin_delay to emit an alarmAdmin event fact, then at t + alarm_admin_delay + authentication_delay to emit an authentication event fact and an operation fact with completed=true and completion_time set to that time, and finally at t + alarm_admin_delay + authentication_delay + display_delay to emit a display event fact. After the authentication event, AlarmAdmin becomes idle. The model uses deterministic simulation time and preserves the input payload fields for generating the required message formats and state strings.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Parent init arg"
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Parent init arg"
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Parent init arg"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive every scheduled request with exactly the same fields as InputSource.request_out."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "event_fact_out",
+          "type": "dict",
+          "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send each produced stage event (alarmAdmin, authentication, display) to ReportCollector."
+          }
+        },
+        {
+          "name": "operation_fact_out",
+          "type": "dict",
+          "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send one operation result for every input request, including ignored requests."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "multi_stage_timed_processor"
+    }
+  },
+  {
+    "class_name": "ReportCollector",
+    "file_path": "saa_model/devs_project/SAA_System_libs/ReportCollector.py",
+    "logic_path": "SAA_System.ReportCollector",
+    "specification": {
+      "function": "Aggregate event and operation facts from InputSource and AlarmPipeline throughout the simulation. Maintain a list of all received events and operations. Track the system state by observing the 'state' field in 'display' events. On exit, sort the events list by nondecreasing time and the operations list by input_time. Determine the final simulation time: if the received facts indicate that an accepted request was processed (evidenced by an 'alarmAdmin' event or an operation with 'completed' true) but the corresponding 'display' event is missing, the simulation reached max_simulation_time before completion, so set simulation_time to max_simulation_time; otherwise, set simulation_time to the maximum timestamp found in the events list. Construct the final JSON object with test_name, simulation_time, initial_state ('Disarmed'), final_state (state from last display event or 'Disarmed'), events, and operations, and write exactly one JSON object to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "In exit() write exactly one JSON object and no JSONL. Preserve every required top-level field and every nested event/operation field exactly as stated in the current requirements."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Parent init arg copied into the final document"
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Parent init arg used to determine final simulation_time if max is reached"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "input_fact_in",
+          "type": "dict",
+          "structure": "Public input event. Format: {'time': float, 'component': str, 'message': str}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive every input observation from InputSource."
+          }
+        },
+        {
+          "name": "event_fact_in",
+          "type": "dict",
+          "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive all later events from AlarmPipeline."
+          }
+        },
+        {
+          "name": "operation_fact_in",
+          "type": "dict",
+          "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive one result for every request."
+          }
+        }
+      ],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": "final_aggregate_sink"
+    }
+  },
+  {
+    "class_name": "SAA_System",
+    "file_path": "saa_model/devs_project/SAA_System.py",
+    "logic_path": "SAA_System",
+    "specification": {
+      "function": "Route input requests through the processing pipeline and route observable facts to the final report collector.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "input_path",
+          "type": "str",
+          "structure": "Request file supplied by the runner via --input_file"
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Identifier copied into the final report via --test_name"
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Explicit scenario constant from --alarm_admin_delay"
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Explicit scenario constant from --authentication_delay"
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Explicit scenario constant from --display_delay"
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Explicit scenario constant from --max_simulation_time"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

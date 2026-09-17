@@ -1,0 +1,61 @@
+[
+  {
+    "class_name": "TrainSystem",
+    "file_path": "otrain_model/devs_project/OTrain_libs/TrainSystem.py",
+    "logic_path": "OTrain.TrainSystem",
+    "specification": {
+      "function": "Orchestrates the entire O-Train simulation logic internally, acting as a self-contained discrete-event engine. It maintains the state of the train (current station, direction, next arrival time), passenger queues at all 5 stations, passengers currently on the train, and the next generation times for passengers. It uses an internal priority queue to manage the timing of stochastic passenger generation, deterministic train movement, and serial boarding/alighting processes. Upon initialization, it sets the random seed using system time, initializes the train at Station 1 (Bayview) at t=0.0, and schedules initialization passengers (ID=0) at t=0.5 for all stations. It advances simulation time to the next event, processes the event (generating passengers, moving the train, or handling boarding/alighting steps), and writes the corresponding JSONL record to stdout. Boarding and alighting are processed serially with 0.025s delays per passenger, triggered by train arrivals. The simulation runs until the specified time horizon is reached.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write JSONL records for all required events in non-decreasing simulation time order. Events include: passenger_generated (R048), train_arrival (R050), passenger_boarding (R052), passenger_exiting (R054). Each record must contain fields: time (float), event (string), entity_type (string), station_id (int), station (string), payload (object)."
+        },
+        {
+          "target": "stderr",
+          "content": "Print debug, progress, or warning information."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": "autonomous_timed_worker"
+    }
+  },
+  {
+    "class_name": "OTrain",
+    "file_path": "otrain_model/devs_project/OTrain.py",
+    "logic_path": "OTrain",
+    "specification": {
+      "function": "Root coupled model for the O-Train simulation. It encapsulates the entire TrainSystem logic, which manages train movement, passenger generation, station queues, and train alighting. It acts as a container for the single atomic child `TrainSystem` and does not perform any I/O or state transitions itself.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

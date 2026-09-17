@@ -1,0 +1,368 @@
+{
+  "sources": [
+    {
+      "id": "S01",
+      "title": "General",
+      "text": "general:\n### General Implementation Requirements\n1. Language & Environment:\n- Target Language: Python 3.10+\n- Standard Libraries: `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `simpy`, `xdevs`.\n\n2. Input Interface (Arguments):\n- **CLI Arguments:** You MUST use the `argparse` library to handle configuration parameters.\n- **Data Stream:** Read from `sys.stdin`. The simulation must consume ALL input lines from stdin to build an initial event schedule BEFORE starting the simulation loop.\n\n3. Output Interface:\n- Stream 1: Final State (sys.stdout)\n    - You MUST print ONLY JSONL objects containing the required events.\n    - Emit records in nondecreasing absolute simulation-time order.\n    - Schema: The objects MUST follow the structure described later. \n    - Example: `print(json.dumps({...}))`\n- Stream 2: Debug/Log data (sys.stderr)\n    - Print any other information (debug, progress, warnings) to Standard Error.\n\n4. Entry point: executable via `python run.py`\n\nDo not use real time, use simulation time, and guarantee the simulation ends in 10 seconds in real time."
+    },
+    {
+      "id": "S02",
+      "title": "Scenario",
+      "text": "scenario:\n### Scenario: Barbershop Business Logic & Workflow\n\n1. System Overview\nThe system simulates a barbershop workflow consisting of three main functional areas: Reception Desk , Hair Inspection and Hair Cutting.\nThe simulation must handle customer flow, queue management, and precise timing for each service stage.\n\n2. Functional Modules & Logic\n\n#### Reception Desk (Logic Name: `reception`)\n* Role: Entry point for customers. Manages the waiting area.\n* Queue: The waiting area has a strict capacity of 8 customers.\n* Processing: 1 customer at a time, 5 seconds per customer (check-in time).\n* Workflow:\n    1.  **Arrival**: When a customer arrives (from input source), check the queue size.\n        * If Queue < 8: Accept customer, increment queue count.\n        * If Queue = 8: Ignore the new customer, the internal queue remain unchanged.\n    2.  **Processing**: Hold the customer(first in the queue) for exactly 5 seconds. It is still in the queue.\n    3.  **Handoff**: After 5 seconds, if the checkhair phase is available, send the customer to the Hair Inspection Phase. Otherwise, keep waiting until the checkhair phase is available. After the customer is sent, start to process the next customer in the queue.\n\n#### Hair Inspection Phase (Logic Name: `checkhair`)\n* Role: The first step of the barber service. Acts as a coordinator between the reception and the cutting chair.\n* Processing: 1 customer at a time, 7 seconds per customer (consultation time).\n* Workflow:\n    0. Initially, the module is in \"available\" state, ready for a new customer.\n    1.  **Receive**: Accept customer from Reception Desk. It turns from available to busy. \n    2.  **Process**: Hold customer for exactly 7 seconds.\n    3.  **Forward**: Send customer to the *Hair Cutting Phase*.\n    4.  **Coordination**: Wait for a \"done\" signal from the *Hair Cutting Phase*.\n    5.  **Completion**: Upon receiving the \"done\" signal from the cutter, send a notification back to the *Reception Desk* indicating the full service is complete. ONLY AFTER this step does the module become \"available\" again to accept a new customer.\n\n#### Hair Cutting Phase (Logic Name: `cuthair`)\n* Role: The execution step of the barber service.\n* Processing: 1 customer at a time, 20 seconds per customer (cutting time).\n* Workflow:\n    1.  **Receive**: Accept customer from *Hair Inspection Phase*.\n    2.  **Process**: Hold customer for exactly 20 seconds.\n    3.  **Completion**: Signal back to the *Hair Inspection Phase* that cutting is finished.\n\n3. Simulation Constraints\n* Time Unit: Seconds (1.0 = 1 second). All internal calculations must be in seconds.\n* Clock: Starts at `0.0`.\n* Concurrency: \n    * Reception processes customers independently of the Barber.\n    * The Barber (Inspection + Cutting) processes only one customer at a time.\n    * New customers can pile up in the Reception queue (up to 8) while the Barber is busy.\n* Same-time ordering: When an internal completion or handoff and a new\n  customer arrival share a timestamp, finish all due internal work and\n  its immediate handoffs before applying the new arrival. Queue-capacity\n  checks for that arrival therefore see any space released at that time."
+    },
+    {
+      "id": "S03",
+      "title": "Args Input Output",
+      "text": "args_input_output:\n1. Command Line Interface\nThe script must accept the following named arguments:\n* `--simulation_time` (float): Total simulation time in seconds. Default: 1000000.0 (to make sure all requests are processed)\n\n2. Input Data Format (The Schedule)\n* Structure: One event per line.\n* Syntax: `HH:MM:SS:mm EventName`\n* EventName: only `newcust`. \n* **Example Content**:\n    ```text\n    08:00:00:00 newcust\n    08:00:10:00 newcust\n    ```\n\n3. Output Data Format (STDOUT)\nThe system must emit a JSON Lines (JSONL) stream to `sys.stdout`. Every significant state change or message passed between modules must be logged as a valid JSON object.\n\n#### Record Types\n\n**Type A: State Change (`type: \"state\"`)**\nEmitted whenever a tracked variable changes value within a module.\n* `time` (float): Current simulation time.\n* `type`: Literal string `\"state\"`.\n* `model`: The instance name (specifically: `\"reception\"`, `\"checkhair\"`, or `\"cuthair\"`).\n* `field`: The variable name being updated.\n    * For Reception: `total customers num`: The current total number of customers in the reception desk.\n    * For Inspection: `customer`: The current status of the customer being inspected. Value must be \"newcust\" (processing start) or \"done\" (customer finished cuthair).\n    * For Cutting: `total customer done`: A cumulative counter of customers who have finished hair cutting.\n* `value`: The new value (string or number).\n\n**Type B: Communication Event (`type: \"message\"`)**\nEmitted whenever a module sends data/signals to another module.\n* `time` (float): Current simulation time.\n* `type`: Literal string `\"message\"`.\n* `model`: The name of the sender.\n* `port`: The specific communication channel name.\n    * Reception output: `\"cust\"`\n    * Inspection outputs: `\"to_cut\"`, `\"to_reception\"`\n    * Cutting output: `\"out\"`\n* `content`: Brief message. Must be one of [\"newcust\", \"done\"].\n\nNote: The output time must be the absolute simulation time in seconds (e.g., if the event occurs at 8:00:05, it should be `28805.0` seconds).\n\n#### Example Output Lines\n```json\n{\"time\": 28800.0, \"type\": \"state\", \"model\": \"reception\", \"field\": \"total customers num\", \"value\": \"1\"}\n{\"time\": 28805.0, \"type\": \"message\", \"model\": \"reception\", \"port\": \"cust\", \"content\": \"newcust\"}\n```"
+    }
+  ],
+  "items": [
+    {
+      "id": "R001",
+      "detail": "Implement the simulator in Python 3.10+ and limit imports to the standard libraries `argparse`, `sys`, `json`, `logging`, `collections`, `random`, `simpy`, `xdevs`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R002",
+      "detail": "The program must be executable via `python run.py`.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R003",
+      "detail": "The script MUST use the `argparse` library to handle configuration parameters.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R004",
+      "detail": "The script must accept the named CLI argument `--simulation_time` (float) as the total simulation time in seconds, with default `1000000.0`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R005",
+      "detail": "The simulation must read its data stream from `sys.stdin` and MUST consume ALL input lines from stdin to build an initial event schedule BEFORE starting the simulation loop.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R006",
+      "detail": "Input schedule format: one event per line with syntax `HH:MM:SS:mm EventName`, where `EventName` is only `newcust`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R007",
+      "detail": "Simulation time unit is seconds (1.0 = 1 second); all internal calculations must be in seconds; the simulation clock starts at `0.0`.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R008",
+      "detail": "Do not use real time; use simulation time; and guarantee the simulation ends in 10 seconds in real time.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R009",
+      "detail": "The system simulates a barbershop workflow consisting of three functional areas/modules with logic names `reception`, `checkhair`, and `cuthair`, handling customer flow, queue management, and precise timing for each service stage.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R010",
+      "detail": "Reception Desk (`reception`) waiting area queue has a strict capacity of 8 customers; on customer arrival (from input source), if Queue < 8 then accept the customer and increment queue count; if Queue = 8 then ignore the new customer and the internal queue remains unchanged.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R011",
+      "detail": "Reception Desk (`reception`) processes 1 customer at a time with check-in time exactly 5 seconds per customer; during processing, the customer (first in the queue) is held for exactly 5 seconds and is still in the queue.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R012",
+      "detail": "Reception Desk (`reception`) handoff rule after the 5-second check-in: if the `checkhair` phase is available, send the customer to the Hair Inspection Phase; otherwise keep waiting until `checkhair` is available; after the customer is sent, start processing the next customer in the queue.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "reception",
+          "consumer": "checkhair",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "customer (newcust)",
+          "trigger": "After holding the first-in-queue customer for exactly 5 seconds, when `checkhair` is available"
+        }
+      ]
+    },
+    {
+      "id": "R013",
+      "detail": "Hair Inspection Phase (`checkhair`) initially starts in an \"available\" state ready for a new customer; it accepts a customer from Reception Desk and turns from available to busy.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "reception",
+          "consumer": "checkhair",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "customer",
+          "trigger": "Reception sends customer when `checkhair` is available"
+        }
+      ]
+    },
+    {
+      "id": "R014",
+      "detail": "Hair Inspection Phase (`checkhair`) processes 1 customer at a time and holds the customer for exactly 7 seconds (consultation time).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R015",
+      "detail": "After the 7-second inspection processing, `checkhair` must send the customer to the Hair Cutting Phase (`cuthair`).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "checkhair",
+          "consumer": "cuthair",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "customer",
+          "trigger": "After holding customer for exactly 7 seconds"
+        }
+      ]
+    },
+    {
+      "id": "R016",
+      "detail": "Hair Cutting Phase (`cuthair`) accepts a customer from Hair Inspection Phase (`checkhair`), processes 1 customer at a time, and holds the customer for exactly 20 seconds (cutting time).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "checkhair",
+          "consumer": "cuthair",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "customer",
+          "trigger": "After `checkhair` completes 7-second consultation"
+        }
+      ]
+    },
+    {
+      "id": "R017",
+      "detail": "Upon completion of the 20-second cutting process, `cuthair` must signal back to `checkhair` that cutting is finished (a \"done\" signal).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "cuthair",
+          "consumer": "checkhair",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "done signal",
+          "trigger": "After holding customer for exactly 20 seconds"
+        }
+      ]
+    },
+    {
+      "id": "R018",
+      "detail": "After forwarding a customer to `cuthair`, `checkhair` must wait for a \"done\" signal from `cuthair`; upon receiving the \"done\" signal, `checkhair` must send a notification back to `reception` indicating the full service is complete; ONLY AFTER this notification does `checkhair` become \"available\" again to accept a new customer.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "cuthair",
+          "consumer": "checkhair",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "done signal",
+          "trigger": "When cutting is finished"
+        },
+        {
+          "producer": "checkhair",
+          "consumer": "reception",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "notification that full service is complete",
+          "trigger": "Upon receiving the \"done\" signal from `cuthair`"
+        }
+      ]
+    },
+    {
+      "id": "R019",
+      "detail": "Concurrency constraints: Reception processes customers independently of the Barber; the Barber (Inspection + Cutting) processes only one customer at a time; new customers can pile up in the Reception queue (up to 8) while the Barber is busy.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R020",
+      "detail": "Same-time ordering rule: when an internal completion or handoff and a new customer arrival share a timestamp, finish all due internal work and its immediate handoffs before applying the new arrival; queue-capacity checks for that arrival therefore see any space released at that time.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R021",
+      "detail": "STDOUT output must be a JSON Lines (JSONL) stream to `sys.stdout`; you MUST print ONLY JSONL objects containing the required events; emit records in nondecreasing absolute simulation-time order; objects MUST follow the structure described for record types; use `print(json.dumps({...}))`.",
+      "source_section_ids": [
+        "S01",
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R022",
+      "detail": "All non-required output (debug, progress, warnings, any other information) must be printed to `sys.stderr` (Stream 2).",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R023",
+      "detail": "Output time values must be absolute simulation time in seconds (e.g., an event at 8:00:05 must be output as `28805.0`).",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R024",
+      "detail": "Every significant state change or message passed between modules must be logged to STDOUT as a valid JSON object in the JSONL stream.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R025",
+      "detail": "State Change record (Type A) schema: emit whenever a tracked variable changes value within a module; JSON object fields: `time` (float current simulation time), `type` literal `\"state\"`, `model` instance name (specifically `\"reception\"`, `\"checkhair\"`, or `\"cuthair\"`), `field` variable name being updated (Reception: `total customers num`; Inspection: `customer`; Cutting: `total customer done`), and `value` as the new value (string or number).",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R026",
+      "detail": "State tracking specifics: for Reception, the tracked field `total customers num` is the current total number of customers in the reception desk; for Inspection, the tracked field `customer` value must be `\"newcust\"` (processing start) or `\"done\"` (customer finished cuthair); for Cutting, the tracked field `total customer done` is a cumulative counter of customers who have finished hair cutting.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R027",
+      "detail": "Communication Event record (Type B) schema: emit whenever a module sends data/signals to another module; JSON object fields: `time` (float current simulation time), `type` literal `\"message\"`, `model` sender name, `port` specific communication channel name (Reception output: `\"cust\"`; Inspection outputs: `\"to_cut\"`, `\"to_reception\"`; Cutting output: `\"out\"`), and `content` brief message which MUST be one of `[\"newcust\", \"done\"]`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R028",
+      "detail": "When the Reception sends a customer onward, it must be logged as a Type B communication event with sender model `\"reception\"`, port `\"cust\"`, and content `\"newcust\"`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "reception",
+          "consumer": "checkhair",
+          "producer_port": "cust",
+          "consumer_port": "",
+          "payload": "newcust",
+          "trigger": "When Reception sends a customer to Hair Inspection"
+        }
+      ]
+    },
+    {
+      "id": "R029",
+      "detail": "When the Inspection forwards a customer to Cutting, it must be logged as a Type B communication event with sender model `\"checkhair\"`, port `\"to_cut\"`, and content `\"newcust\"`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "checkhair",
+          "consumer": "cuthair",
+          "producer_port": "to_cut",
+          "consumer_port": "",
+          "payload": "newcust",
+          "trigger": "When Inspection sends a customer to Hair Cutting"
+        }
+      ]
+    },
+    {
+      "id": "R030",
+      "detail": "When the Cutting signals completion, it must be logged as a Type B communication event with sender model `\"cuthair\"`, port `\"out\"`, and content `\"done\"`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "cuthair",
+          "consumer": "checkhair",
+          "producer_port": "out",
+          "consumer_port": "",
+          "payload": "done",
+          "trigger": "When Cutting finishes and signals Hair Inspection"
+        }
+      ]
+    },
+    {
+      "id": "R031",
+      "detail": "When the Inspection notifies Reception that full service is complete, it must be logged as a Type B communication event with sender model `\"checkhair\"`, port `\"to_reception\"`, and content `\"done\"`.",
+      "source_section_ids": [
+        "S03"
+      ],
+      "flows": [
+        {
+          "producer": "checkhair",
+          "consumer": "reception",
+          "producer_port": "to_reception",
+          "consumer_port": "",
+          "payload": "done",
+          "trigger": "Upon receiving Cutting \"done\" and notifying Reception that full service is complete"
+        }
+      ]
+    }
+  ]
+}

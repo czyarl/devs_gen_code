@@ -1,0 +1,288 @@
+[
+  {
+    "class_name": "ClientGenerator",
+    "file_path": "store_cashier_model/devs_project/StoreCashier_libs/ClientGenerator.py",
+    "logic_path": "StoreCashier.ClientGenerator",
+    "specification": {
+      "function": "Generate clients at specified inter-arrival times and send them to the queue.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "For each generated client write one JSONL generated record."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "client_mean",
+          "type": "float",
+          "structure": "Client inter-arrival mean"
+        },
+        {
+          "name": "client_stddev",
+          "type": "float",
+          "structure": "Client inter-arrival stddev"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "client_generated",
+          "type": "dict",
+          "structure": "{\"client_id\": <int>, \"arrival_time\": <float>}",
+          "protocol": {
+            "initial_signal": "at t=0",
+            "description": "Send generated client to Queue."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "autonomous_periodic_source"
+    }
+  },
+  {
+    "class_name": "Queue",
+    "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Queue.py",
+    "logic_path": "StoreCashier.Queue",
+    "specification": {
+      "function": "Manage the FIFO queue of clients and pair them with available employees.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Write required queued and expired JSONL records when those state changes occur."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "client_generated",
+          "type": "dict",
+          "structure": "{\"client_id\": <int>, \"arrival_time\": <float>}",
+          "protocol": {
+            "initial_signal": "at t=0 from ClientGenerator",
+            "description": "Receive client that remains owned here until paired."
+          }
+        },
+        {
+          "name": "employee_available",
+          "type": "dict",
+          "structure": "{\"employee_id\": 1|2}",
+          "protocol": {
+            "initial_signal": "at t=0 from Employee1 and Employee2",
+            "description": "Receive employee availability."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "client_paired",
+          "type": "dict",
+          "structure": "{\"client_id\": <int>, \"employee_id\": 1|2, \"paired_time\": <float>}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Return one FIFO client in response to employee_available."
+          }
+        },
+        {
+          "name": "client_served",
+          "type": "dict",
+          "structure": "{\"client_id\": <int>, \"employee_id\": 1|2, \"arrived\": <float>, \"dispatched\": <float>, \"delay\": <float>}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive client served event from employees."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_exclusive_dispatch_queue"
+    }
+  },
+  {
+    "class_name": "Employee1",
+    "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Employee1.py",
+    "logic_path": "StoreCashier.Employee1",
+    "specification": {
+      "function": "Simulate the behavior of employee 1, including service times and availability.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "For each completed input write one JSONL completion record."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "employee_mean",
+          "type": "float",
+          "structure": "Employee 1 service mean"
+        },
+        {
+          "name": "employee_stddev",
+          "type": "float",
+          "structure": "Employee 1 service stddev"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "client_paired",
+          "type": "dict",
+          "structure": "{\"client_id\": <int>, \"employee_id\": 1|2, \"paired_time\": <float>}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Accept only assignments whose employee_id matches this instance."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "employee_available",
+          "type": "dict",
+          "structure": "{\"employee_id\": 1}",
+          "protocol": {
+            "initial_signal": "at t=0 and after every completion",
+            "description": "Report availability to Queue."
+          }
+        },
+        {
+          "name": "client_served",
+          "type": "dict",
+          "structure": "{\"client_id\": <int>, \"employee_id\": 1|2, \"arrived\": <float>, \"dispatched\": <float>, \"delay\": <float>}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send the later completion event to Queue and other listeners."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_available_worker"
+    }
+  },
+  {
+    "class_name": "Employee2",
+    "file_path": "store_cashier_model/devs_project/StoreCashier_libs/Employee2.py",
+    "logic_path": "StoreCashier.Employee2",
+    "specification": {
+      "function": "Simulate the behavior of employee 2, including service times and availability.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "For each completed input write one JSONL completion record."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "employee_mean",
+          "type": "float",
+          "structure": "Employee 2 service mean"
+        },
+        {
+          "name": "employee_stddev",
+          "type": "float",
+          "structure": "Employee 2 service stddev"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "client_paired",
+          "type": "dict",
+          "structure": "{\"client_id\": <int>, \"employee_id\": 1|2, \"paired_time\": <float>}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Accept only assignments whose employee_id matches this instance."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "employee_available",
+          "type": "dict",
+          "structure": "{\"employee_id\": 2}",
+          "protocol": {
+            "initial_signal": "at t=0 and after every completion",
+            "description": "Report availability to Queue."
+          }
+        },
+        {
+          "name": "client_served",
+          "type": "dict",
+          "structure": "{\"client_id\": <int>, \"employee_id\": 1|2, \"arrived\": <float>, \"dispatched\": <float>, \"delay\": <float>}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send the later completion event to Queue and other listeners."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_available_worker"
+    }
+  },
+  {
+    "class_name": "StoreCashier",
+    "file_path": "store_cashier_model/devs_project/StoreCashier.py",
+    "logic_path": "StoreCashier",
+    "specification": {
+      "function": "Simulate a store cashier system with one client generator, one FIFO queue, and two employees.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "str",
+          "structure": "Total simulation horizon in HH:MM:SS:mmm format"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

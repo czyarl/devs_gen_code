@@ -1,0 +1,69 @@
+[
+  {
+    "name": "Barbershop_D1",
+    "description": "Coupled root. Encapsulates the barbershop simulation, routing customer flow between the reception, inspection, and cutting stages, and handling the initial event schedule.",
+    "children_names": [
+      "CustomerSource",
+      "ReceptionDesk",
+      "HairInspector",
+      "HairCutter"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R004",
+      "R005"
+    ]
+  },
+  {
+    "name": "CustomerSource",
+    "description": "Atomic model. Reads the stdin schedule, converts timestamps to simulation seconds, and sends 'newcust' events to the ReceptionDesk at the correct times.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002"
+    ]
+  },
+  {
+    "name": "ReceptionDesk",
+    "description": "Atomic model. Manages the waiting queue (capacity 8), holds customers for 5 seconds, and sends 'newcust' messages to HairInspector when space allows. Writes its state and sent messages to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R009",
+      "R007"
+    ]
+  },
+  {
+    "name": "HairInspector",
+    "description": "Atomic model. Receives customers from ReceptionDesk, holds them for 7 seconds, sends 'newcust' to HairCutter, waits for 'done' from HairCutter, and finally sends 'done' back to ReceptionDesk. Writes its state and sent messages to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R003",
+      "R004",
+      "R005",
+      "R007",
+      "R009"
+    ]
+  },
+  {
+    "name": "HairCutter",
+    "description": "Atomic model. Receives customers from HairInspector, holds them for 20 seconds, and sends 'done' back to HairInspector. Writes its state and sent messages to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R003",
+      "R004",
+      "R005",
+      "R008",
+      "R009"
+    ]
+  }
+]

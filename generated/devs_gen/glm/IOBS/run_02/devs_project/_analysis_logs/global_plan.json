@@ -1,0 +1,107 @@
+[
+  {
+    "name": "IOBS_D1",
+    "description": "Coupled root. Routes login requests through the AAM, ANV, PV, BPM, and TPM pipeline.",
+    "children_names": [
+      "InputReader",
+      "AAM",
+      "ANV",
+      "PV",
+      "BPM",
+      "TPM"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014"
+    ]
+  },
+  {
+    "name": "InputReader",
+    "description": "Atomic model that reads stdin line-by-line, parses timestamps, and sends requests to AAM. Writes 'start' and 'input' records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R005",
+      "R006",
+      "R007",
+      "R008"
+    ]
+  },
+  {
+    "name": "AAM",
+    "description": "Atomic model. Receives login requests from InputReader, waits 10s, and either forwards valid requests to ANV or discards invalid ones. Writes 'account_generated' or 'logout' records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R006",
+      "R007",
+      "R009",
+      "R014"
+    ]
+  },
+  {
+    "name": "ANV",
+    "description": "Atomic model. Receives requests from AAM, waits 10s, performs random verification, and forwards passed requests to PV. Writes 'verification' records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R003",
+      "R006",
+      "R007",
+      "R010",
+      "R014"
+    ]
+  },
+  {
+    "name": "PV",
+    "description": "Atomic model. Receives requests from ANV, waits 10s per attempt, performs random password checks until success, and forwards to BPM. Writes 'verification' records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R003",
+      "R006",
+      "R007",
+      "R011",
+      "R014"
+    ]
+  },
+  {
+    "name": "BPM",
+    "description": "Atomic model. Receives requests from PV, waits 10s, generates a random bill amount, and forwards to TPM. Writes 'bill' records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R003",
+      "R006",
+      "R007",
+      "R012",
+      "R014"
+    ]
+  },
+  {
+    "name": "TPM",
+    "description": "Atomic model. Receives bill amounts from BPM, waits 10s, updates balance and transaction count. Writes 'transaction' records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R006",
+      "R007",
+      "R013",
+      "R014"
+    ]
+  }
+]

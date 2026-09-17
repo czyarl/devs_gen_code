@@ -1,0 +1,52 @@
+{
+  "Offline_File_Transfer": {
+    "class_name": "Offline_File_Transfer",
+    "file_path": "offline_file_transfer/devs_project/Offline_File_Transfer.py",
+    "logic_path": "Offline_File_Transfer",
+    "specification": {
+      "function": "Top-level offline file transfer simulation composed of two independent Alternating Bit Protocol loops: Upload (Sender -> SubnetA1 -> Server -> SubnetA2 -> Sender) and Download (Server -> SubnetB1 -> Receiver -> SubnetB2 -> Server). Routes timestamped stdin commands (control/request) from CommandSource into the appropriate models and connects the four fixed-delay reliable FIFO subnet links between Sender, Server, and Receiver. The coupled wrapper itself contains only composition and couplings (no active behavior and no OS I/O).",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "sender_preparation_delay_ms",
+          "type": "float",
+          "structure": "Scenario constant: Sender preparation delay before each (re)send. Fixed value 10000.0 ms."
+        },
+        {
+          "name": "sender_ack_timeout_ms",
+          "type": "float",
+          "structure": "Scenario constant: Sender timeout waiting for correct ACK before retransmission. Fixed value 20000.0 ms."
+        },
+        {
+          "name": "server_receiver_processing_delay_ms",
+          "type": "float",
+          "structure": "Scenario constant: ServerReceiver processing delay before ACK decision. Fixed value 3000.0 ms."
+        },
+        {
+          "name": "receiver_processing_delay_ms",
+          "type": "float",
+          "structure": "Scenario constant: Receiver processing delay before sending ACK. Fixed value 10000.0 ms."
+        },
+        {
+          "name": "subnet_delay_ms",
+          "type": "float",
+          "structure": "Scenario constant: fixed delay for each reliable FIFO subnet (A1, A2, B1, B2). Fixed value 3000.0 ms."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

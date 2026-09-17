@@ -1,0 +1,644 @@
+{
+  "total_calls": 18,
+  "total_duration_sec": 705.228,
+  "total_input_chars": 658530,
+  "total_output_chars": 81721,
+  "total_input_tokens_est": 164632,
+  "total_output_tokens_est": 20430,
+  "phases": {
+    "phase1_requirement_ledger": {
+      "count": 1,
+      "duration": 84.091,
+      "input_chars": 14165,
+      "output_chars": 13097
+    },
+    "phase1a_global_plan": {
+      "count": 1,
+      "duration": 50.923,
+      "input_chars": 39899,
+      "output_chars": 3143
+    },
+    "phase1b_detailed_plan_coupled": {
+      "count": 1,
+      "duration": 124.287,
+      "input_chars": 55296,
+      "output_chars": 12872
+    },
+    "phase1b_root_plan_reconciliation": {
+      "count": 1,
+      "duration": 130.761,
+      "input_chars": 31340,
+      "output_chars": 12872
+    },
+    "phase1b_detailed_plan_atomic": {
+      "count": 5,
+      "duration": 40.464,
+      "input_chars": 223874,
+      "output_chars": 3866
+    },
+    "phase2_code_generation": {
+      "count": 6,
+      "duration": 183.671,
+      "input_chars": 249437,
+      "output_chars": 20441
+    },
+    "phase4_runner_generation": {
+      "count": 1,
+      "duration": 17.831,
+      "input_chars": 22963,
+      "output_chars": 2852
+    },
+    "phase_quick_smoke_repair": {
+      "count": 2,
+      "duration": 73.19999999999999,
+      "input_chars": 21556,
+      "output_chars": 12578
+    }
+  },
+  "models": {
+    "openrouter/qwen/qwen3-coder-30b-a3b-instruct": {
+      "count": 18,
+      "duration": 705.2280000000001,
+      "input_chars": 658530,
+      "output_chars": 81721
+    }
+  },
+  "calls": [
+    {
+      "call_id": 1,
+      "timestamp": "2026-09-11T16:24:16.611107",
+      "phase": "phase1_requirement_ledger",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "system",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 84.091,
+      "input_chars": 14165,
+      "output_chars": 13097,
+      "input_tokens_est": 3541,
+      "output_tokens_est": 3274,
+      "token_usage": {
+        "prompt_tokens": 3440,
+        "completion_tokens": 3260,
+        "total_tokens": 6700
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115082-SrtJeEKB0bKF4yXm24Ot",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 2,
+      "timestamp": "2026-09-11T16:25:07.538733",
+      "phase": "phase1a_global_plan",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "StrategicAirlift_D0",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 50.923,
+      "input_chars": 39899,
+      "output_chars": 3143,
+      "input_tokens_est": 9974,
+      "output_tokens_est": 785,
+      "token_usage": {
+        "prompt_tokens": 9660,
+        "completion_tokens": 1002,
+        "total_tokens": 10662
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115164-jmLd9buC8SZQriZxT98T",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 3,
+      "timestamp": "2026-09-11T16:27:11.835452",
+      "phase": "phase1b_detailed_plan_coupled",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "StrategicAirlift_D0",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 124.287,
+      "input_chars": 55296,
+      "output_chars": 12872,
+      "input_tokens_est": 13824,
+      "output_tokens_est": 3218,
+      "token_usage": {
+        "prompt_tokens": 13547,
+        "completion_tokens": 3061,
+        "total_tokens": 16608
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115215-mLeXnWKZjowUVvHbnvlz",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 4,
+      "timestamp": "2026-09-11T16:29:22.607268",
+      "phase": "phase1b_root_plan_reconciliation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "StrategicAirlift_D0",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 130.761,
+      "input_chars": 31340,
+      "output_chars": 12872,
+      "input_tokens_est": 7835,
+      "output_tokens_est": 3218,
+      "token_usage": {
+        "prompt_tokens": 7617,
+        "completion_tokens": 3059,
+        "total_tokens": 10676
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115340-dyVQwQOPxE6bAguFRYGy",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 5,
+      "timestamp": "2026-09-11T16:29:31.632376",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "Facility",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 9.017,
+      "input_chars": 42271,
+      "output_chars": 727,
+      "input_tokens_est": 10567,
+      "output_tokens_est": 181,
+      "token_usage": {
+        "prompt_tokens": 10068,
+        "completion_tokens": 158,
+        "total_tokens": 10226
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115470-nqRWWqcHTs82Rg0QJwNc",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 6,
+      "timestamp": "2026-09-11T16:29:39.830562",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "LoadingQueue",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 8.195,
+      "input_chars": 43966,
+      "output_chars": 702,
+      "input_tokens_est": 10991,
+      "output_tokens_est": 175,
+      "token_usage": {
+        "prompt_tokens": 10470,
+        "completion_tokens": 137,
+        "total_tokens": 10607
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115479-mfZmgVP8BjqZ95cmDHJV",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 7,
+      "timestamp": "2026-09-11T16:29:46.089890",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "FleetCoordinator",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 6.254,
+      "input_chars": 44162,
+      "output_chars": 685,
+      "input_tokens_est": 11040,
+      "output_tokens_est": 171,
+      "token_usage": {
+        "prompt_tokens": 10485,
+        "completion_tokens": 134,
+        "total_tokens": 10619
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115487-Wez3t9tFSFmOEeGb5ASJ",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 8,
+      "timestamp": "2026-09-11T16:29:55.184303",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "Aircraft",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 9.09,
+      "input_chars": 50822,
+      "output_chars": 830,
+      "input_tokens_est": 12705,
+      "output_tokens_est": 207,
+      "token_usage": {
+        "prompt_tokens": 12277,
+        "completion_tokens": 163,
+        "total_tokens": 12440
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115493-5upyW4npCR5H9vlmiRGf",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 9,
+      "timestamp": "2026-09-11T16:30:03.096631",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "Destination",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 7.908,
+      "input_chars": 42653,
+      "output_chars": 922,
+      "input_tokens_est": 10663,
+      "output_tokens_est": 230,
+      "token_usage": {
+        "prompt_tokens": 10120,
+        "completion_tokens": 189,
+        "total_tokens": 10309
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115503-V4rrit5LpWoGLK6P5fe5",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 10,
+      "timestamp": "2026-09-11T16:30:57.235306",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "Facility",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 54.114,
+      "input_chars": 36865,
+      "output_chars": 2464,
+      "input_tokens_est": 9216,
+      "output_tokens_est": 616,
+      "token_usage": {
+        "prompt_tokens": 8537,
+        "completion_tokens": 519,
+        "total_tokens": 9056
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115511-Ykir9KMKSrImB1uskvDH",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 11,
+      "timestamp": "2026-09-11T16:31:30.383935",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "LoadingQueue",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 33.129,
+      "input_chars": 38595,
+      "output_chars": 4712,
+      "input_tokens_est": 9648,
+      "output_tokens_est": 1178,
+      "token_usage": {
+        "prompt_tokens": 8859,
+        "completion_tokens": 982,
+        "total_tokens": 9841
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115565-7eDJjdInedjrsbSzzcMq",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 12,
+      "timestamp": "2026-09-11T16:31:52.758845",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "FleetCoordinator",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 22.36,
+      "input_chars": 38692,
+      "output_chars": 2509,
+      "input_tokens_est": 9673,
+      "output_tokens_est": 627,
+      "token_usage": {
+        "prompt_tokens": 8851,
+        "completion_tokens": 545,
+        "total_tokens": 9396
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115598-0NUrQCa4yUyP1TM2lDrz",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 13,
+      "timestamp": "2026-09-11T16:32:38.668488",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "Aircraft",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 45.898,
+      "input_chars": 46306,
+      "output_chars": 6289,
+      "input_tokens_est": 11576,
+      "output_tokens_est": 1572,
+      "token_usage": {
+        "prompt_tokens": 10887,
+        "completion_tokens": 1396,
+        "total_tokens": 12283
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115620-x00eExuAskGWrUYG2EHZ",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 14,
+      "timestamp": "2026-09-11T16:32:48.946249",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "Destination",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 10.262,
+      "input_chars": 35483,
+      "output_chars": 1771,
+      "input_tokens_est": 8870,
+      "output_tokens_est": 442,
+      "token_usage": {
+        "prompt_tokens": 8185,
+        "completion_tokens": 355,
+        "total_tokens": 8540
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115666-vercx1C3DmV9HeXB8QFr",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 15,
+      "timestamp": "2026-09-11T16:33:06.868255",
+      "phase": "phase2_code_generation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "StrategicAirlift_D0",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 17.908,
+      "input_chars": 53496,
+      "output_chars": 2696,
+      "input_tokens_est": 13374,
+      "output_tokens_est": 674,
+      "token_usage": {
+        "prompt_tokens": 12843,
+        "completion_tokens": 558,
+        "total_tokens": 13401
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115676-zNM092yCry1GHFKBIw18",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 16,
+      "timestamp": "2026-09-11T16:33:24.726384",
+      "phase": "phase4_runner_generation",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "StrategicAirlift_D0",
+      "attempt": 1,
+      "status": "success",
+      "duration_sec": 17.831,
+      "input_chars": 22963,
+      "output_chars": 2852,
+      "input_tokens_est": 5740,
+      "output_tokens_est": 713,
+      "token_usage": {
+        "prompt_tokens": 5244,
+        "completion_tokens": 633,
+        "total_tokens": 5877
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115694-Oekae7u6XtWYaoaJRPFA",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 17,
+      "timestamp": "2026-09-11T16:34:10.212111",
+      "phase": "phase_quick_smoke_repair",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "Aircraft",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 37.623,
+      "input_chars": 10778,
+      "output_chars": 6289,
+      "input_tokens_est": 2694,
+      "output_tokens_est": 1572,
+      "token_usage": {
+        "prompt_tokens": 2622,
+        "completion_tokens": 1396,
+        "total_tokens": 4018
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115720-hQXOk4hknqEtOa9ZAgNG",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    },
+    {
+      "call_id": 18,
+      "timestamp": "2026-09-11T16:34:53.895308",
+      "phase": "phase_quick_smoke_repair",
+      "model": "openrouter/qwen/qwen3-coder-30b-a3b-instruct",
+      "target": "Aircraft",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 35.577,
+      "input_chars": 10778,
+      "output_chars": 6289,
+      "input_tokens_est": 2694,
+      "output_tokens_est": 1572,
+      "token_usage": {
+        "prompt_tokens": 2622,
+        "completion_tokens": 1396,
+        "total_tokens": 4018
+      },
+      "extra": {
+        "openrouter": {
+          "generation_id": "gen-1789115766-VxfecqGKihNE7uVmOWWc",
+          "provider": "SiliconFlow",
+          "provider_source": "response",
+          "response_model": "qwen/qwen3-coder-30b-a3b-instruct",
+          "finish_reason": "stop",
+          "native_finish_reason": "stop",
+          "ignored_providers": [
+            "novita"
+          ]
+        }
+      }
+    }
+  ]
+}

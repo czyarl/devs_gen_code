@@ -1,0 +1,694 @@
+{
+  "class_name": "IOBS_D1",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "IOBS_D1",
+      "file_path": "iobs_model/devs_project/IOBS_D1.py",
+      "logic_path": "IOBS_D1",
+      "specification": {
+        "function": "Top-level coupled model for Internet Online Banking System (IOBS) simulation.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "simulation_time",
+            "type": "float",
+            "structure": "Total simulation time in seconds; default: 1000000.0"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "input_reader1",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/input_reader1.py",
+        "logic_path": "IOBS_D1.input_reader1",
+        "specification": {
+          "function": "Read input from stdin line-by-line, parse timestamped requests, schedule and forward each request to AAM1 at the parsed timestamp, and write start and input records to stdout.",
+          "external_io": [
+            {
+              "target": "stdin",
+              "content": "Read line-by-line: HH:MM:SS:mmm valid invalid"
+            },
+            {
+              "target": "stdout",
+              "content": "Print JSONL records. Format: {'time': float, 'model': 'input_reader1', 'event': 'start', 'data': {}}, {'time': float, 'model': 'input_reader1', 'event': 'input', 'data': {'valid': int, 'invalid': int}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "AAM1_in",
+              "type": "dict",
+              "structure": "{'valid': int, 'invalid': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send each generated request to AAM1."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "stdin_plaintext_timestamped_event_source"
+        }
+      },
+      {
+        "class_name": "AAM1",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/AAM1.py",
+        "logic_path": "IOBS_D1.AAM1",
+        "specification": {
+          "function": "Receive login requests, check validity, and send valid requests to ANV1 or emit logout records.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Print JSONL records. Format: {'time': float, 'model': 'AAM1', 'event': 'account_generated', 'data': {}}, {'time': float, 'model': 'AAM1', 'event': 'logout', 'data': {}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "input",
+              "type": "dict",
+              "structure": "{'valid': int, 'invalid': int}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive requests from input_reader1."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "ANV1_in",
+              "type": "dict",
+              "structure": "{}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send valid requests to ANV1."
+              }
+            },
+            {
+              "name": "logout",
+              "type": "dict",
+              "structure": "{}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Emit logout records."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_exclusive_dispatch_queue"
+        }
+      },
+      {
+        "class_name": "ANV1",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/ANV1.py",
+        "logic_path": "IOBS_D1.ANV1",
+        "specification": {
+          "function": "Receive account from AAM1, perform random verification, and send results to PV1.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Print JSONL records. Format: {'time': float, 'model': 'ANV1', 'event': 'verification', 'data': {'pass': int, 'fail': int}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "input",
+              "type": "dict",
+              "structure": "{}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive account from AAM1."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "PV1_in",
+              "type": "dict",
+              "structure": "{}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send verification results to PV1."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_exclusive_dispatch_queue"
+        }
+      },
+      {
+        "class_name": "PV1",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/PV1.py",
+        "logic_path": "IOBS_D1.PV1",
+        "specification": {
+          "function": "Receive verification from ANV1, perform random password check, and send results to BPM1.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Print JSONL records. Format: {'time': float, 'model': 'PV1', 'event': 'verification', 'data': {'success': int, 'attempts': int}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "input",
+              "type": "dict",
+              "structure": "{}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive verification from ANV1."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "BPM1_in",
+              "type": "dict",
+              "structure": "{}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send results to BPM1."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_timeout_feedback_protocol"
+        }
+      },
+      {
+        "class_name": "BPM1",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/BPM1.py",
+        "logic_path": "IOBS_D1.BPM1",
+        "specification": {
+          "function": "Receive successful password verification, generate random bill amount, and send to TPM1.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Print JSONL records. Format: {'time': float, 'model': 'BPM1', 'event': 'bill', 'data': {'amount': int}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "input",
+              "type": "dict",
+              "structure": "{}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive successful password verification."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "TPM1_in",
+              "type": "dict",
+              "structure": "{}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send bill amount to TPM1."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      },
+      {
+        "class_name": "TPM1",
+        "file_path": "iobs_model/devs_project/IOBS_D1_libs/TPM1.py",
+        "logic_path": "IOBS_D1.TPM1",
+        "specification": {
+          "function": "Receive bill amount from BPM1, update transaction count, and emit transaction records.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Print JSONL records. Format: {'time': float, 'model': 'TPM1', 'event': 'transaction', 'data': {'remaining': int, 'count': int}}."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "input",
+              "type": "dict",
+              "structure": "{}",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive bill amount from BPM1."
+              }
+            }
+          ],
+          "output_ports": [],
+          "implementation_mechanisms": [],
+          "implementation_example": "logged_buffered_server"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect input_reader1.AAM1_in to AAM1.input.",
+      "Connect AAM1.ANV1_in to ANV1.input.",
+      "Connect ANV1.PV1_in to PV1.input.",
+      "Connect PV1.BPM1_in to BPM1.input.",
+      "Connect BPM1.TPM1_in to TPM1.input."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "input_reader1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "input_reader1",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/input_reader1.py",
+          "logic_path": "IOBS_D1.input_reader1",
+          "specification": {
+            "function": "Read input from stdin line-by-line, parse timestamped requests, schedule and forward each request to AAM1 at the parsed timestamp, and write start and input records to stdout.",
+            "external_io": [
+              {
+                "target": "stdin",
+                "content": "Read line-by-line: HH:MM:SS:mmm valid invalid"
+              },
+              {
+                "target": "stdout",
+                "content": "Print JSONL records. Format: {'time': float, 'model': 'input_reader1', 'event': 'start', 'data': {}}, {'time': float, 'model': 'input_reader1', 'event': 'input', 'data': {'valid': int, 'invalid': int}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "AAM1_in",
+                "type": "dict",
+                "structure": "{'valid': int, 'invalid': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send each generated request to AAM1."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "stdin_plaintext_timestamped_event_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "AAM1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "AAM1",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/AAM1.py",
+          "logic_path": "IOBS_D1.AAM1",
+          "specification": {
+            "function": "Receive login requests, check validity, and send valid requests to ANV1 or emit logout records.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Print JSONL records. Format: {'time': float, 'model': 'AAM1', 'event': 'account_generated', 'data': {}}, {'time': float, 'model': 'AAM1', 'event': 'logout', 'data': {}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "input",
+                "type": "dict",
+                "structure": "{'valid': int, 'invalid': int}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive requests from input_reader1."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "ANV1_in",
+                "type": "dict",
+                "structure": "{}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send valid requests to ANV1."
+                }
+              },
+              {
+                "name": "logout",
+                "type": "dict",
+                "structure": "{}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Emit logout records."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_exclusive_dispatch_queue"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "ANV1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "ANV1",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/ANV1.py",
+          "logic_path": "IOBS_D1.ANV1",
+          "specification": {
+            "function": "Receive account from AAM1, perform random verification, and send results to PV1.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Print JSONL records. Format: {'time': float, 'model': 'ANV1', 'event': 'verification', 'data': {'pass': int, 'fail': int}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "input",
+                "type": "dict",
+                "structure": "{}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive account from AAM1."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "PV1_in",
+                "type": "dict",
+                "structure": "{}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send verification results to PV1."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_exclusive_dispatch_queue"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "PV1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "PV1",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/PV1.py",
+          "logic_path": "IOBS_D1.PV1",
+          "specification": {
+            "function": "Receive verification from ANV1, perform random password check, and send results to BPM1.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Print JSONL records. Format: {'time': float, 'model': 'PV1', 'event': 'verification', 'data': {'success': int, 'attempts': int}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "input",
+                "type": "dict",
+                "structure": "{}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive verification from ANV1."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "BPM1_in",
+                "type": "dict",
+                "structure": "{}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send results to BPM1."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_timeout_feedback_protocol"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "BPM1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "BPM1",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/BPM1.py",
+          "logic_path": "IOBS_D1.BPM1",
+          "specification": {
+            "function": "Receive successful password verification, generate random bill amount, and send to TPM1.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Print JSONL records. Format: {'time': float, 'model': 'BPM1', 'event': 'bill', 'data': {'amount': int}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "input",
+                "type": "dict",
+                "structure": "{}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive successful password verification."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "TPM1_in",
+                "type": "dict",
+                "structure": "{}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send bill amount to TPM1."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "TPM1",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "TPM1",
+          "file_path": "iobs_model/devs_project/IOBS_D1_libs/TPM1.py",
+          "logic_path": "IOBS_D1.TPM1",
+          "specification": {
+            "function": "Receive bill amount from BPM1, update transaction count, and emit transaction records.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Print JSONL records. Format: {'time': float, 'model': 'TPM1', 'event': 'transaction', 'data': {'remaining': int, 'count': int}}."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "input",
+                "type": "dict",
+                "structure": "{}",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive bill amount from BPM1."
+                }
+              }
+            ],
+            "output_ports": [],
+            "implementation_mechanisms": [],
+            "implementation_example": "logged_buffered_server"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

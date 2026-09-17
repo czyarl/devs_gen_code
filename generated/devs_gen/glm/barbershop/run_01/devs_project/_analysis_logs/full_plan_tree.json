@@ -1,0 +1,557 @@
+{
+  "class_name": "Barbershop_D1",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "Barbershop_D1",
+      "file_path": "barbershop_model/devs_project/Barbershop_D1.py",
+      "logic_path": "Barbershop_D1",
+      "specification": {
+        "function": "Encapsulates the barbershop simulation, coordinating the flow of customers from the source through reception, inspection, and cutting phases according to the specified business logic and timing.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "CustomerSource",
+        "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/CustomerSource.py",
+        "logic_path": "Barbershop_D1.CustomerSource",
+        "specification": {
+          "function": "Reads the entire event schedule from sys.stdin during initialization. Each line is expected in the format 'HH:MM:SS:mm EventName'. The timestamp is parsed and converted to absolute simulation seconds (HH * 3600 + MM * 60 + SS + mm / 1000). Events are stored internally in a list sorted by simulation time. The model schedules itself to trigger an internal transition at the timestamp of the first event. At each internal transition, it outputs the string 'newcust' via the 'cust' port and schedules the next event. After the last event is processed, the model enters a passive state (sigma = infinity). Lines that do not match the format or where EventName is not 'newcust' are ignored.",
+          "external_io": [
+            {
+              "target": "stdin",
+              "content": "Reads lines from sys.stdin until EOF. Each line format: 'HH:MM:SS:mm EventName'. Parses timestamp to simulation seconds. EventName must be 'newcust'."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "cust",
+              "type": "str",
+              "structure": "str",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends 'newcust' event to ReceptionDesk at the scheduled time."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "stdin_plaintext_timestamped_event_source"
+        }
+      },
+      {
+        "class_name": "ReceptionDesk",
+        "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/ReceptionDesk.py",
+        "logic_path": "Barbershop_D1.ReceptionDesk",
+        "specification": {
+          "function": "Manages a bounded FIFO queue (capacity defined by `queue_capacity`) for incoming customers and enforces a fixed processing duration (`process_time`) before handoff. On external input `cust` ('newcust'), if the current queue size is less than capacity, the size is incremented and a state change JSONL record ('total customers num') is emitted. If the queue transitions from empty to non-empty, a processing timer is started. If the queue is at capacity, the arrival is ignored. On external input `to_reception` ('done'), an internal flag indicating inspector availability is set to true. If the model is currently in a 'WAITING_TO_SEND' phase (processing complete but previously blocked by inspector unavailability), an immediate internal transition is triggered to attempt handoff. On internal transition (timer expiry), if the phase is 'PROCESSING', the model checks inspector availability: if available, it transitions to 'SENDING' (zero-time delay); otherwise, it transitions to 'WAITING_TO_SEND' (infinite time). If the phase is 'SENDING', the model outputs 'newcust' via port `cust` (emitting a message JSONL record), decrements the queue size (emitting a state change JSONL record), and if the queue remains non-empty, resets the processing timer and returns to 'PROCESSING'; otherwise, it enters 'IDLE' (infinite time). The simulation clock is in seconds.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes state change JSONL records for 'total customers num' and message JSONL records for 'cust' sends to sys.stdout."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "queue_capacity",
+              "type": "int",
+              "structure": "Maximum number of customers allowed in queue."
+            },
+            {
+              "name": "process_time",
+              "type": "float",
+              "structure": "Duration in seconds to hold/process a customer."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "cust",
+              "type": "str",
+              "structure": "str",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives 'newcust' arrival from CustomerSource."
+              }
+            },
+            {
+              "name": "to_reception",
+              "type": "str",
+              "structure": "str",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives 'done' signal from HairInspector indicating the barber is available again."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "cust",
+              "type": "str",
+              "structure": "str",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends 'newcust' to HairInspector when a customer is processed and inspector is available."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "fifo_buffered_timed_service"
+        }
+      },
+      {
+        "class_name": "HairInspector",
+        "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/HairInspector.py",
+        "logic_path": "Barbershop_D1.HairInspector",
+        "specification": {
+          "function": "Implements the 'checkhair' logic as a serial processor with a two-phase lifecycle per customer. Initially 'available'. Upon receiving 'newcust' on port 'cust' (external transition), it records a state change to 'newcust' (JSONL), sets an internal timer for 'process_time' (7s), and becomes 'busy'. When the timer expires (internal transition), it sends 'newcust' via port 'to_cut' (JSONL) and enters a waiting state. While waiting, it ignores further 'cust' inputs. Upon receiving 'done' on port 'out' (external transition), it sends 'done' via port 'to_reception' (JSONL), records a state change to 'done' (JSONL), and returns to 'available'. All JSONL records are written to sys.stdout with the absolute simulation time.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes state change JSONL records for 'customer' and message JSONL records for 'to_cut' and 'to_reception' sends to sys.stdout."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "process_time",
+              "type": "float",
+              "structure": "Duration in seconds for inspection."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "cust",
+              "type": "str",
+              "structure": "str",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives 'newcust' from ReceptionDesk."
+              }
+            },
+            {
+              "name": "out",
+              "type": "str",
+              "structure": "str",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives 'done' signal from HairCutter."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "to_cut",
+              "type": "str",
+              "structure": "str",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends 'newcust' to HairCutter after inspection hold."
+              }
+            },
+            {
+              "name": "to_reception",
+              "type": "str",
+              "structure": "str",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends 'done' to ReceptionDesk after receiving 'done' from HairCutter."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "timed_then_zero_delay_reply"
+        }
+      },
+      {
+        "class_name": "HairCutter",
+        "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/HairCutter.py",
+        "logic_path": "Barbershop_D1.HairCutter",
+        "specification": {
+          "function": "The HairCutter model simulates the hair cutting phase, acting as a single-slot server with a fixed processing duration. It initializes with a 'total customer done' counter set to 0. The model operates in two states: idle and busy. Upon receiving a 'newcust' string on the input port `to_cut` while idle, it transitions to the busy state and schedules an internal transition after `process_time` (20s) has elapsed. If the model is busy when a 'newcust' arrives, the input is ignored to enforce the serial processing constraint. When the scheduled internal transition occurs, the model increments the 'total customer done' counter, emits a state change JSONL record to `sys.stdout` reflecting the new count, sends a 'done' message via the output port `out`, emits a message JSONL record to `sys.stdout` for the 'done' send, and transitions back to the idle state.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "Writes state change JSONL records for 'total customer done' and message JSONL records for 'out' sends to sys.stdout."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "process_time",
+              "type": "float",
+              "structure": "Duration in seconds for cutting."
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "to_cut",
+              "type": "str",
+              "structure": "str",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receives 'newcust' from HairInspector."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "out",
+              "type": "str",
+              "structure": "str",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Sends 'done' to HairInspector after cutting hold."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "single_inflight_timed_service"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect CustomerSource.cust to ReceptionDesk.cust.",
+      "Connect ReceptionDesk.cust to HairInspector.cust.",
+      "Connect HairInspector.to_cut to HairCutter.to_cut.",
+      "Connect HairCutter.out to HairInspector.out.",
+      "Connect HairInspector.to_reception to ReceptionDesk.to_reception."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "CustomerSource",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "CustomerSource",
+          "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/CustomerSource.py",
+          "logic_path": "Barbershop_D1.CustomerSource",
+          "specification": {
+            "function": "Reads the entire event schedule from sys.stdin during initialization. Each line is expected in the format 'HH:MM:SS:mm EventName'. The timestamp is parsed and converted to absolute simulation seconds (HH * 3600 + MM * 60 + SS + mm / 1000). Events are stored internally in a list sorted by simulation time. The model schedules itself to trigger an internal transition at the timestamp of the first event. At each internal transition, it outputs the string 'newcust' via the 'cust' port and schedules the next event. After the last event is processed, the model enters a passive state (sigma = infinity). Lines that do not match the format or where EventName is not 'newcust' are ignored.",
+            "external_io": [
+              {
+                "target": "stdin",
+                "content": "Reads lines from sys.stdin until EOF. Each line format: 'HH:MM:SS:mm EventName'. Parses timestamp to simulation seconds. EventName must be 'newcust'."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "cust",
+                "type": "str",
+                "structure": "str",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends 'newcust' event to ReceptionDesk at the scheduled time."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "stdin_plaintext_timestamped_event_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "ReceptionDesk",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "ReceptionDesk",
+          "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/ReceptionDesk.py",
+          "logic_path": "Barbershop_D1.ReceptionDesk",
+          "specification": {
+            "function": "Manages a bounded FIFO queue (capacity defined by `queue_capacity`) for incoming customers and enforces a fixed processing duration (`process_time`) before handoff. On external input `cust` ('newcust'), if the current queue size is less than capacity, the size is incremented and a state change JSONL record ('total customers num') is emitted. If the queue transitions from empty to non-empty, a processing timer is started. If the queue is at capacity, the arrival is ignored. On external input `to_reception` ('done'), an internal flag indicating inspector availability is set to true. If the model is currently in a 'WAITING_TO_SEND' phase (processing complete but previously blocked by inspector unavailability), an immediate internal transition is triggered to attempt handoff. On internal transition (timer expiry), if the phase is 'PROCESSING', the model checks inspector availability: if available, it transitions to 'SENDING' (zero-time delay); otherwise, it transitions to 'WAITING_TO_SEND' (infinite time). If the phase is 'SENDING', the model outputs 'newcust' via port `cust` (emitting a message JSONL record), decrements the queue size (emitting a state change JSONL record), and if the queue remains non-empty, resets the processing timer and returns to 'PROCESSING'; otherwise, it enters 'IDLE' (infinite time). The simulation clock is in seconds.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes state change JSONL records for 'total customers num' and message JSONL records for 'cust' sends to sys.stdout."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "queue_capacity",
+                "type": "int",
+                "structure": "Maximum number of customers allowed in queue."
+              },
+              {
+                "name": "process_time",
+                "type": "float",
+                "structure": "Duration in seconds to hold/process a customer."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "cust",
+                "type": "str",
+                "structure": "str",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives 'newcust' arrival from CustomerSource."
+                }
+              },
+              {
+                "name": "to_reception",
+                "type": "str",
+                "structure": "str",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives 'done' signal from HairInspector indicating the barber is available again."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "cust",
+                "type": "str",
+                "structure": "str",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends 'newcust' to HairInspector when a customer is processed and inspector is available."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "fifo_buffered_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "HairInspector",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "HairInspector",
+          "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/HairInspector.py",
+          "logic_path": "Barbershop_D1.HairInspector",
+          "specification": {
+            "function": "Implements the 'checkhair' logic as a serial processor with a two-phase lifecycle per customer. Initially 'available'. Upon receiving 'newcust' on port 'cust' (external transition), it records a state change to 'newcust' (JSONL), sets an internal timer for 'process_time' (7s), and becomes 'busy'. When the timer expires (internal transition), it sends 'newcust' via port 'to_cut' (JSONL) and enters a waiting state. While waiting, it ignores further 'cust' inputs. Upon receiving 'done' on port 'out' (external transition), it sends 'done' via port 'to_reception' (JSONL), records a state change to 'done' (JSONL), and returns to 'available'. All JSONL records are written to sys.stdout with the absolute simulation time.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes state change JSONL records for 'customer' and message JSONL records for 'to_cut' and 'to_reception' sends to sys.stdout."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "process_time",
+                "type": "float",
+                "structure": "Duration in seconds for inspection."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "cust",
+                "type": "str",
+                "structure": "str",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives 'newcust' from ReceptionDesk."
+                }
+              },
+              {
+                "name": "out",
+                "type": "str",
+                "structure": "str",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives 'done' signal from HairCutter."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "to_cut",
+                "type": "str",
+                "structure": "str",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends 'newcust' to HairCutter after inspection hold."
+                }
+              },
+              {
+                "name": "to_reception",
+                "type": "str",
+                "structure": "str",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends 'done' to ReceptionDesk after receiving 'done' from HairCutter."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "timed_then_zero_delay_reply"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "HairCutter",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "HairCutter",
+          "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/HairCutter.py",
+          "logic_path": "Barbershop_D1.HairCutter",
+          "specification": {
+            "function": "The HairCutter model simulates the hair cutting phase, acting as a single-slot server with a fixed processing duration. It initializes with a 'total customer done' counter set to 0. The model operates in two states: idle and busy. Upon receiving a 'newcust' string on the input port `to_cut` while idle, it transitions to the busy state and schedules an internal transition after `process_time` (20s) has elapsed. If the model is busy when a 'newcust' arrives, the input is ignored to enforce the serial processing constraint. When the scheduled internal transition occurs, the model increments the 'total customer done' counter, emits a state change JSONL record to `sys.stdout` reflecting the new count, sends a 'done' message via the output port `out`, emits a message JSONL record to `sys.stdout` for the 'done' send, and transitions back to the idle state.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "Writes state change JSONL records for 'total customer done' and message JSONL records for 'out' sends to sys.stdout."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "process_time",
+                "type": "float",
+                "structure": "Duration in seconds for cutting."
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "to_cut",
+                "type": "str",
+                "structure": "str",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receives 'newcust' from HairInspector."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "out",
+                "type": "str",
+                "structure": "str",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Sends 'done' to HairInspector after cutting hold."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "single_inflight_timed_service"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

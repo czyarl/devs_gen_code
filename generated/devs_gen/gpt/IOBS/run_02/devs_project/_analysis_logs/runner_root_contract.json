@@ -1,0 +1,47 @@
+{
+  "IOBS_D1": {
+    "class_name": "IOBS_D1",
+    "file_path": "iobs_model/devs_project/IOBS_D1.py",
+    "logic_path": "IOBS_D1",
+    "specification": {
+      "function": "Top-level coupled DEVS model that composes and routes the Internet Online Banking System (IOBS) pipeline: InputReader1 parses timestamped stdin requests and injects them into the processing chain AAM1→ANV1→PV1→BPM1→TPM1. Each atomic stage applies a fixed processing delay per request and writes its own required JSONL event records to stdout; the coupled wrapper itself contains no active transition logic and performs no OS I/O.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name (root coupled instance)."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "processing_delay_s",
+          "type": "float",
+          "structure": "Seconds of processing delay applied by each processing entity (AAM1, ANV1, PV1, BPM1, TPM1). Scenario constant = 10.0; passed into each of those children."
+        },
+        {
+          "name": "tpm_initial_balance",
+          "type": "int",
+          "structure": "Initial account balance for TPM1. Scenario constant = 3000; passed into TPM1."
+        },
+        {
+          "name": "bpm_bill_amount_min",
+          "type": "int",
+          "structure": "Minimum bill amount BPM1 may generate. Scenario constant = 0; passed into BPM1."
+        },
+        {
+          "name": "bpm_bill_amount_max",
+          "type": "int",
+          "structure": "Maximum bill amount BPM1 may generate. Scenario constant = 40; passed into BPM1."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

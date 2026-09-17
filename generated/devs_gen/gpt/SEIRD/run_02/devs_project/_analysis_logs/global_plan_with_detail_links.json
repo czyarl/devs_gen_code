@@ -1,0 +1,66 @@
+[
+  {
+    "name": "SEIRD_D1",
+    "description": "Top-level coupled DEVS model wrapping the SEIRD discrete-time epidemic simulation; contains the single atomic process that advances compartments and produces the required final JSONL output.",
+    "children_names": [
+      "SeirdProcess"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  },
+  {
+    "name": "SeirdProcess",
+    "description": "Atomic model that initializes S/E/I/R/D from constructor parameters, advances the SEIRD equations at each dt for times k*dt < simulation_time, and writes exactly the final state record to stdout as JSONL (any debug to stderr).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  }
+]

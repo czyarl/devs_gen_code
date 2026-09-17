@@ -1,0 +1,62 @@
+[
+  {
+    "name": "House_Heating_D1",
+    "description": "Top-level coupled model. Routes outdoor temperature data to the room state processor and manages the simulation loop.",
+    "children_names": [
+      "OutdoorTempReader",
+      "RoomStateProcessor"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023"
+    ]
+  },
+  {
+    "name": "OutdoorTempReader",
+    "description": "The only atomic model that reads the timestamped outdoor temperature schedule from stdin. Sends the applicable outdoor temperature to the room state processor at each observation time.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R003",
+      "R011",
+      "R018"
+    ]
+  },
+  {
+    "name": "RoomStateProcessor",
+    "description": "Atomic model. Updates room temperature state from outdoor temperature and control signal, computes heat loss and heater output, and writes the required observation record to stdout at each integer time step.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R015",
+      "R016",
+      "R017",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R012",
+      "R013"
+    ]
+  }
+]

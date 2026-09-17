@@ -1,0 +1,94 @@
+[
+  {
+    "name": "ABP_D1",
+    "description": "Coupled root. Routes messages through Sender, Subnet1, Receiver, and Subnet2.",
+    "children_names": [
+      "Sender",
+      "Subnet1",
+      "Receiver",
+      "Subnet2"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027"
+    ]
+  },
+  {
+    "name": "Sender",
+    "description": "Atomic model. Sends packets sequentially through Subnet1 with sequence number and control bit.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R022",
+      "R023",
+      "R024",
+      "R020"
+    ]
+  },
+  {
+    "name": "Subnet1",
+    "description": "Atomic model. Simulates interference using a deterministic formula.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R018",
+      "R019",
+      "R027",
+      "R010"
+    ]
+  },
+  {
+    "name": "Receiver",
+    "description": "Atomic model. Receives packets and sends back ACK packets through Subnet2.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R015",
+      "R016",
+      "R017",
+      "R025",
+      "R026",
+      "R020"
+    ]
+  },
+  {
+    "name": "Subnet2",
+    "description": "Atomic model. Simulates interference using a deterministic formula.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R018",
+      "R019",
+      "R027",
+      "R017"
+    ]
+  }
+]

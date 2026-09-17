@@ -1,0 +1,372 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "SAA_System",
+      "model_type": "coupled",
+      "function": "Coordinate the Secure Area Access simulation by routing input requests through the processing pipeline (InputReader, AlarmAdmin, Authentication, Display) and collecting all observable events and operation results into a final report.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "Path to the input file containing operation requests. Passed to InputReader."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Test identifier passed to ReportCollector for the final JSON output."
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Scenario constant passed to AlarmAdmin."
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Scenario constant passed to Authentication."
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Scenario constant passed to Display."
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Scenario constant passed to ReportCollector to determine simulation horizon."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "InputReader",
+        "model_type": "atomic",
+        "function": "Read the input file, parse timestamps and values, and emit business requests to AlarmAdmin at the correct simulation times. Also emit input_reader event records to ReportCollector.",
+        "external_io": [
+          {
+            "target": "file",
+            "content": "Read the file specified by input_file. Parse non-empty lines with format 'HH:MM:SS port value'. Convert timestamp to seconds. Ignore blank lines."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "input_file",
+            "type": "str",
+            "structure": "Path to the input file."
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "request_out",
+            "type": "dict",
+            "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send a request to AlarmAdmin at the simulation time corresponding to the parsed timestamp."
+            }
+          },
+          {
+            "name": "input_event_out",
+            "type": "dict",
+            "structure": "Public event record. Format: {'time': float, 'component': 'input_reader', 'message': str}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send an event record to ReportCollector at the same time as the request is processed. Message format is '{port value}'."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R002",
+          "R003",
+          "R006",
+          "R007"
+        ]
+      },
+      {
+        "class_name": "AlarmAdmin",
+        "model_type": "atomic",
+        "function": "Manage the busy state of the alarm system. Accept requests if idle, delay by alarm_admin_delay, forward to Authentication, and notify ReportCollector of the alarmAdmin event. Handle completion feedback from Authentication.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "alarm_admin_delay",
+            "type": "float",
+            "structure": "Duration to wait before forwarding a request."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "request_in",
+            "type": "dict",
+            "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive requests from InputReader. If busy, ignore the request."
+            }
+          },
+          {
+            "name": "auth_complete_in",
+            "type": "dict",
+            "structure": "Completion signal. Format: {'input_time': float}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive notification from Authentication that a request has completed, freeing the AlarmAdmin."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "alarm_event_out",
+            "type": "dict",
+            "structure": "Public event record. Format: {'time': float, 'component': 'alarmAdmin', 'message': str}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send an event record to ReportCollector after alarm_admin_delay."
+            }
+          },
+          {
+            "name": "auth_request_out",
+            "type": "dict",
+            "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Forward the accepted request to Authentication after alarm_admin_delay."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R002",
+          "R006",
+          "R007"
+        ]
+      },
+      {
+        "class_name": "Authentication",
+        "model_type": "atomic",
+        "function": "Simulate the authentication process. Delay requests by authentication_delay, determine the validation state, forward to Display, notify AlarmAdmin of completion, and send authentication event to ReportCollector.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "authentication_delay",
+            "type": "float",
+            "structure": "Duration to wait for authentication."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "auth_request_in",
+            "type": "dict",
+            "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive requests from AlarmAdmin."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "auth_event_out",
+            "type": "dict",
+            "structure": "Public event record. Format: {'time': float, 'component': 'authentication', 'message': str, 'state': str}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send an event record to ReportCollector after authentication_delay. State is 'DisarmValid' or 'ArmValid'."
+            }
+          },
+          {
+            "name": "display_request_out",
+            "type": "dict",
+            "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Forward the request to Display after authentication_delay."
+            }
+          },
+          {
+            "name": "auth_complete_out",
+            "type": "dict",
+            "structure": "Completion signal. Format: {'input_time': float}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Notify AlarmAdmin that the operation is complete at the authentication time."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R002",
+          "R005",
+          "R006",
+          "R007",
+          "R010"
+        ]
+      },
+      {
+        "class_name": "Display",
+        "model_type": "atomic",
+        "function": "Update the visible system state. Delay requests by display_delay, determine the final state ('Armed' or 'Disarmed'), and send display event to ReportCollector.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "display_delay",
+            "type": "float",
+            "structure": "Duration to wait before updating the display."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "display_request_in",
+            "type": "dict",
+            "structure": "Business request. Format: {'input_time': float, 'port': int, 'value': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive requests from Authentication."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "display_event_out",
+            "type": "dict",
+            "structure": "Public event record. Format: {'time': float, 'component': 'display', 'message': str, 'state': str}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Send an event record to ReportCollector after display_delay. State is 'Disarmed' or 'Armed'."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R002",
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R011"
+        ]
+      },
+      {
+        "class_name": "ReportCollector",
+        "model_type": "atomic",
+        "function": "Aggregate all event records and operation results. Determine the final simulation time and state. Write the final JSON object to stdout at the end of the simulation.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "Write exactly one JSON object containing test_name, simulation_time, initial_state, final_state, events, and operations. Events must be sorted by time."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "test_name",
+            "type": "str",
+            "structure": "Test identifier for the output."
+          },
+          {
+            "name": "max_simulation_time",
+            "type": "float",
+            "structure": "Maximum simulation time horizon."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "event_in",
+            "type": "dict",
+            "structure": "Public event record. Format: {'time': float, 'component': str, 'message': str, 'state': str (optional)}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive event records from InputReader, AlarmAdmin, Authentication, and Display."
+            }
+          },
+          {
+            "name": "operation_result_in",
+            "type": "dict",
+            "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive operation results from AlarmAdmin (for ignored requests) and Authentication (for completed requests)."
+            }
+          }
+        ],
+        "output_ports": [],
+        "related_requirement_ids": [
+          "R004",
+          "R009",
+          "R010",
+          "R011"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect InputReader.request_out to AlarmAdmin.request_in.",
+      "Connect InputReader.input_event_out to ReportCollector.event_in.",
+      "Connect AlarmAdmin.alarm_event_out to ReportCollector.event_in.",
+      "Connect AlarmAdmin.auth_request_out to Authentication.auth_request_in.",
+      "Connect Authentication.auth_event_out to ReportCollector.event_in.",
+      "Connect Authentication.display_request_out to Display.display_request_in.",
+      "Connect Authentication.auth_complete_out to AlarmAdmin.auth_complete_in.",
+      "Connect Display.display_event_out to ReportCollector.event_in."
+    ]
+  }
+]

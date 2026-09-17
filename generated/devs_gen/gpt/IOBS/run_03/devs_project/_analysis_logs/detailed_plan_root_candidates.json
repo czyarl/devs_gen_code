@@ -1,0 +1,495 @@
+[
+  {
+    "detailed_plan": {
+      "class_name": "IOBS_D1",
+      "model_type": "coupled",
+      "function": "Top-level coupled DEVS model that composes and routes the Internet Online Banking System pipeline InputReader1 → AAM1 → ANV1 → PV1 → BPM1 → TPM1. It provides only structural composition and DEVS couplings; all stdin parsing, random decisions, timing delays, and JSONL stdout/stderr output are performed by the atomic children.",
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "stage_delay_s",
+          "type": "float",
+          "structure": "Scenario constant: processing delay in seconds for each processing entity (AAM1, ANV1, PV1, BPM1, TPM1). Fixed value: 10.0."
+        },
+        {
+          "name": "tpm_initial_balance",
+          "type": "int",
+          "structure": "Scenario constant: initial account balance for TPM1. Fixed value: 3000."
+        },
+        {
+          "name": "bpm_bill_min",
+          "type": "int",
+          "structure": "Scenario constant: minimum bill amount BPM1 may generate (inclusive). Fixed value: 0."
+        },
+        {
+          "name": "bpm_bill_max",
+          "type": "int",
+          "structure": "Scenario constant: maximum bill amount BPM1 may generate (inclusive), before constraining by remaining balance. Fixed value: 40."
+        },
+        {
+          "name": "anv_pass_probability",
+          "type": "float",
+          "structure": "Scenario constant: probability ANV1 passes verification. Fixed value: 0.5."
+        },
+        {
+          "name": "pv_success_probability",
+          "type": "float",
+          "structure": "Scenario constant: per-attempt probability PV1 succeeds password verification. Fixed value: 0.5 (PV retries internally until success)."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": []
+    },
+    "children_plans": [
+      {
+        "class_name": "InputReader1",
+        "model_type": "atomic",
+        "function": "Only stdin consumer: reads sys.stdin line-by-line, parses `HH:MM:SS:mmm valid invalid`, and (a) writes required JSONL records to stdout (`start` at t=0; `input` at each parsed request timestamp) and (b) sends each parsed request as a DEVS message to AAM1 at the request's parsed absolute simulation time (no unconditional request at t=0).",
+        "external_io": [
+          {
+            "target": "stdin",
+            "content": "READ. Source: sys.stdin. Read line-by-line until EOF. Each non-empty line format: `HH:MM:SS:mmm valid invalid` (whitespace-separated). Parse timestamp into absolute simulation time in seconds as float: HH*3600 + MM*60 + SS + mmm/1000. valid is expected to be int 1 (kept for compatibility); invalid is int 0 or 1."
+          },
+          {
+            "target": "stdout",
+            "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. Records produced by this model only: (1) At absolute t=0.0 emit `{time: 0.0, model: \"input_reader1\", event: \"start\", data: {}}`. (2) For each parsed request, at the request's parsed absolute simulation time emit `{time: <parsed_time_s>, model: \"input_reader1\", event: \"input\", data: {\"valid\": 1, \"invalid\": <0|1>}}`. Do not print any non-JSONL content to stdout."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE. Optional diagnostics only (e.g., malformed line warnings, progress). Must not write JSONL event records here."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [
+          {
+            "name": "request_out",
+            "type": "dict",
+            "structure": "Login request message. Format: {'request_time': float, 'valid': int, 'invalid': int}. Constraints: valid==1; invalid in {0,1}. request_time is absolute simulation time in seconds parsed from input timestamp.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "For each stdin line parsed into a request, schedule emission at absolute time == request_time and send exactly one message to AAM1."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R004",
+          "R005",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R011",
+          "R012",
+          "R013",
+          "R014",
+          "R015"
+        ]
+      },
+      {
+        "class_name": "AAM1",
+        "model_type": "atomic",
+        "function": "AccountAccessManager with fixed processing delay: receives login requests from InputReader1, waits `stage_delay_s`, then writes either `account_generated` (for invalid=0) or `logout` (for invalid=1) JSONL to stdout. On valid login (invalid=0) it also sends a DEVS message to ANV1; on invalid login it terminates the request with no DEVS output (logout is stdout-only).",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When AAM finishes processing a request at time t_complete = t_arrival + stage_delay_s: if invalid==0 emit `{time: t_complete, model: \"AAM1\", event: \"account_generated\", data: {}}`; if invalid==1 emit `{time: t_complete, model: \"AAM1\", event: \"logout\", data: {}}`."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE. Optional diagnostics only (e.g., internal queue/busy warnings)."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "stage_delay_s",
+            "type": "float",
+            "structure": "Seconds of processing delay per request. Supplied by root IOBS_D1. Fixed value at root: 10.0."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "request_in",
+            "type": "dict",
+            "structure": "Login request message. Format: {'request_time': float, 'valid': int, 'invalid': int}.",
+            "protocol": {
+              "initial_signal": "expects first message from InputReader1 when stdin provides one (not necessarily at t=0)",
+              "description": "Receive one message per parsed stdin request. The model may need internal buffering to handle multiple close timestamps; processing completion occurs stage_delay_s after the start of processing for each request, consistent with DEVS scheduling."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "to_anv",
+            "type": "dict",
+            "structure": "Forwarded request for downstream verification. Format: {'request_time': float, 'valid': int, 'invalid': int}. Sent only for valid login (invalid==0).",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Emit exactly once per request that is not logged out, at the moment the AAM delay completes for that request."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R016",
+          "R017",
+          "R018"
+        ]
+      },
+      {
+        "class_name": "ANV1",
+        "model_type": "atomic",
+        "function": "AccountNumberVerifier with fixed processing delay: receives forwarded requests from AAM1, waits `stage_delay_s`, performs a random 50/50 pass/fail decision, writes the required `verification` JSONL record to stdout, and on pass sends a DEVS message to PV1 (on fail, terminates the request with no DEVS output).",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When ANV finishes at time t_complete = t_arrival + stage_delay_s, emit `{time: t_complete, model: \"ANV1\", event: \"verification\", data: {\"pass\": <0|1>, \"fail\": <0|1>}}` with exactly one of pass/fail set to 1."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE. Optional diagnostics only."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "stage_delay_s",
+            "type": "float",
+            "structure": "Seconds of processing delay per request. Supplied by root IOBS_D1. Fixed value at root: 10.0."
+          },
+          {
+            "name": "pass_probability",
+            "type": "float",
+            "structure": "Probability of pass outcome. Supplied by root IOBS_D1. Fixed value at root: 0.5."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "request_in",
+            "type": "dict",
+            "structure": "Request message from AAM1. Format: {'request_time': float, 'valid': int, 'invalid': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive only requests that AAM1 accepted (invalid==0). After the stage delay, decide pass/fail randomly using pass_probability."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "to_pv",
+            "type": "dict",
+            "structure": "Forwarded request on pass. Format: {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int}. anv_pass is 1 for forwarded messages.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Emit only when verification passes, at the moment the ANV delay completes."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R016",
+          "R019",
+          "R020"
+        ]
+      },
+      {
+        "class_name": "PV1",
+        "model_type": "atomic",
+        "function": "PasswordVerifier with fixed processing delay: receives passed requests from ANV1, internally performs repeated random 50% success attempts until success (so it always eventually succeeds), then after `stage_delay_s` writes the required `verification` JSONL record to stdout (including attempts count) and sends a DEVS message to BPM1.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When PV finishes at time t_complete = t_arrival + stage_delay_s, emit `{time: t_complete, model: \"PV1\", event: \"verification\", data: {\"success\": 1, \"attempts\": <positive int>}}` where attempts is the number of Bernoulli trials needed to get first success with probability pv_success_probability."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE. Optional diagnostics only."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "stage_delay_s",
+            "type": "float",
+            "structure": "Seconds of processing delay per request. Supplied by root IOBS_D1. Fixed value at root: 10.0."
+          },
+          {
+            "name": "success_probability",
+            "type": "float",
+            "structure": "Per-attempt success probability. Supplied by root IOBS_D1. Fixed value at root: 0.5."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "request_in",
+            "type": "dict",
+            "structure": "Request message from ANV1. Format: {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive only requests that passed ANV. Determine attempts count via repeated Bernoulli trials until success; success is always 1 in the emitted stdout record."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "to_bpm",
+            "type": "dict",
+            "structure": "Forwarded request after password verification success. Format: {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int, 'pv_success': int, 'pv_attempts': int}. pv_success is 1; pv_attempts is positive int.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Emit exactly once per received request, at the moment the PV delay completes."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R016",
+          "R021",
+          "R022"
+        ]
+      },
+      {
+        "class_name": "BPM1",
+        "model_type": "atomic",
+        "function": "BillPaymentManager with fixed processing delay: receives successful password verification from PV1, waits `stage_delay_s`, generates a random integer bill amount in [bpm_bill_min, bpm_bill_max] constrained to not exceed the latest known remaining balance (received from TPM1 feedback), writes the required `bill` JSONL record to stdout, and sends the bill amount to TPM1 as a DEVS message.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When BPM finishes at time t_complete = t_arrival + stage_delay_s, emit `{time: t_complete, model: \"BPM1\", event: \"bill\", data: {\"amount\": <int>}}` where amount is an int in [bpm_bill_min, bpm_bill_max] additionally constrained by current remaining balance (amount <= remaining)."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE. Optional diagnostics only."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "stage_delay_s",
+            "type": "float",
+            "structure": "Seconds of processing delay per request. Supplied by root IOBS_D1. Fixed value at root: 10.0."
+          },
+          {
+            "name": "bill_min",
+            "type": "int",
+            "structure": "Minimum bill amount inclusive. Supplied by root IOBS_D1. Fixed value at root: 0."
+          },
+          {
+            "name": "bill_max",
+            "type": "int",
+            "structure": "Maximum bill amount inclusive (before constraining by remaining). Supplied by root IOBS_D1. Fixed value at root: 40."
+          },
+          {
+            "name": "initial_remaining_balance",
+            "type": "int",
+            "structure": "Initial remaining balance to use until TPM1 feedback is received. Supplied by root IOBS_D1 from tpm_initial_balance. Fixed value at root: 3000."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "request_in",
+            "type": "dict",
+            "structure": "Request message from PV1. Format: {'request_time': float, 'valid': int, 'invalid': int, 'anv_pass': int, 'pv_success': int, 'pv_attempts': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive one message per request that passed PV; after delay, generate bill amount constrained by the latest known remaining balance."
+            }
+          },
+          {
+            "name": "balance_update_in",
+            "type": "dict",
+            "structure": "Balance feedback from TPM1. Format: {'remaining': int, 'count': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive asynchronous updates after TPM1 completes a transaction. BPM1 uses the most recent remaining value to constrain subsequent bill generation."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "bill_out",
+            "type": "dict",
+            "structure": "Bill message to TPM1. Format: {'amount': int}. Constraint: 0 <= amount <= bill_max and amount <= current remaining balance.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Emit exactly once per processed request, at the moment the BPM delay completes."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R010",
+          "R011",
+          "R012",
+          "R016",
+          "R023",
+          "R024",
+          "R025"
+        ]
+      },
+      {
+        "class_name": "TPM1",
+        "model_type": "atomic",
+        "function": "TransactionProcessManager with fixed processing delay: receives bill amounts from BPM1, maintains account balance (initial 3000) and transaction count, waits `stage_delay_s`, applies deduction, increments count, writes the required `transaction` JSONL record to stdout, and sends a balance update message back to BPM1 so future bills can be constrained by remaining balance.",
+        "external_io": [
+          {
+            "target": "stdout",
+            "content": "WRITE JSONL, one object per line, schema exactly `{ \"time\": <float>, \"model\": <string>, \"event\": <string>, \"data\": <object> }`. When TPM finishes at time t_complete = t_arrival + stage_delay_s, emit `{time: t_complete, model: \"TPM1\", event: \"transaction\", data: {\"remaining\": <int>, \"count\": <positive int>}}` where remaining is updated balance after subtracting amount and count is total completed transactions so far."
+          },
+          {
+            "target": "stderr",
+            "content": "WRITE. Optional diagnostics only."
+          }
+        ],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "stage_delay_s",
+            "type": "float",
+            "structure": "Seconds of processing delay per transaction. Supplied by root IOBS_D1. Fixed value at root: 10.0."
+          },
+          {
+            "name": "initial_balance",
+            "type": "int",
+            "structure": "Initial account balance. Supplied by root IOBS_D1. Fixed value at root: 3000."
+          }
+        ],
+        "input_ports": [
+          {
+            "name": "bill_in",
+            "type": "dict",
+            "structure": "Bill message from BPM1. Format: {'amount': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Receive one bill per successful end-to-end request. After delay, apply deduction and update internal balance and transaction count."
+            }
+          }
+        ],
+        "output_ports": [
+          {
+            "name": "balance_update_out",
+            "type": "dict",
+            "structure": "Balance feedback to BPM1. Format: {'remaining': int, 'count': int}.",
+            "protocol": {
+              "initial_signal": "None",
+              "description": "Emit after each completed transaction so BPM1 can constrain future bill generation by remaining balance."
+            }
+          }
+        ],
+        "related_requirement_ids": [
+          "R001",
+          "R006",
+          "R007",
+          "R008",
+          "R009",
+          "R011",
+          "R012",
+          "R016",
+          "R025",
+          "R026",
+          "R023"
+        ]
+      }
+    ],
+    "coupling_rules": [
+      "Connect InputReader1.request_out to AAM1.request_in.",
+      "Connect AAM1.to_anv to ANV1.request_in.",
+      "Connect ANV1.to_pv to PV1.request_in.",
+      "Connect PV1.to_bpm to BPM1.request_in.",
+      "Connect BPM1.bill_out to TPM1.bill_in.",
+      "Connect TPM1.balance_update_out to BPM1.balance_update_in."
+    ]
+  }
+]

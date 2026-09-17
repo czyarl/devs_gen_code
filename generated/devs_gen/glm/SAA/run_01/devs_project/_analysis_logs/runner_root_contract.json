@@ -1,0 +1,57 @@
+{
+  "SAA_System": {
+    "class_name": "SAA_System",
+    "file_path": "saa_model/devs_project/SAA_System.py",
+    "logic_path": "SAA_System",
+    "specification": {
+      "function": "Coordinate the Secure Area Access simulation by routing input requests through the processing pipeline (InputReader, AlarmAdmin, Authentication, Display) and collecting all observable events and operation results into a final report.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "Path to the input file containing operation requests. Passed to InputReader."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Test identifier passed to ReportCollector for the final JSON output."
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Scenario constant passed to AlarmAdmin."
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Scenario constant passed to Authentication."
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Scenario constant passed to Display."
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Scenario constant passed to ReportCollector to determine simulation horizon."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

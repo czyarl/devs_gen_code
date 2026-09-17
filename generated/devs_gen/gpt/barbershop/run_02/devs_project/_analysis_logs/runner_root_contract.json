@@ -1,0 +1,47 @@
+{
+  "Barbershop_D1": {
+    "class_name": "Barbershop_D1",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1.py",
+    "logic_path": "Barbershop_D1",
+    "specification": {
+      "function": "Top-level coupled DEVS model that composes the barbershop workflow: ScheduleSource injects customer arrivals into Reception; Reception performs bounded-queue check-in and hands customers to CheckHair when CheckHair is available; CheckHair performs inspection, forwards to CutHair, waits for completion, then notifies Reception and only then becomes available again; CutHair performs cutting and signals completion. The coupled wrapper only instantiates children and wires DEVS ports; all timing, same-time ordering, and JSONL logging are implemented inside the atomic children.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name (root coupled)."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "reception_queue_capacity",
+          "type": "int",
+          "structure": "Scenario constant. Reception waiting-area maximum size. Fixed value: 8."
+        },
+        {
+          "name": "reception_checkin_time_s",
+          "type": "float",
+          "structure": "Scenario constant. Reception check-in processing time per customer in seconds. Fixed value: 5.0."
+        },
+        {
+          "name": "checkhair_consult_time_s",
+          "type": "float",
+          "structure": "Scenario constant. Hair inspection/consultation time in seconds. Fixed value: 7.0."
+        },
+        {
+          "name": "cuthair_cut_time_s",
+          "type": "float",
+          "structure": "Scenario constant. Hair cutting time in seconds. Fixed value: 20.0."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

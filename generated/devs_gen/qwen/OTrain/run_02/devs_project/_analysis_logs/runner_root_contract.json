@@ -1,0 +1,77 @@
+{
+  "OTrain": {
+    "class_name": "OTrain",
+    "file_path": "otrain_model/devs_project/OTrain.py",
+    "logic_path": "OTrain",
+    "specification": {
+      "function": "Top-level coupled model for the O-Train light rail simulation that coordinates train scheduling, passenger generation, station queuing, and in-train passenger management.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulate_time",
+          "type": "str",
+          "structure": "Simulation duration in HH:MM:SS:mmm format"
+        },
+        {
+          "name": "initial_station_id",
+          "type": "int",
+          "structure": "Initial station ID where train arrives at t=0.0"
+        },
+        {
+          "name": "initial_direction",
+          "type": "int",
+          "structure": "Initial direction of the train (0=Southbound, 1=Northbound)"
+        },
+        {
+          "name": "travel_interval",
+          "type": "float",
+          "structure": "Seconds between consecutive stations"
+        },
+        {
+          "name": "route_sequence",
+          "type": "list",
+          "structure": "List of tuples (station_id, direction) defining the train's route"
+        },
+        {
+          "name": "initial_arrival_time",
+          "type": "float",
+          "structure": "Time when the first passenger is generated at each station"
+        },
+        {
+          "name": "mean_interval_minutes",
+          "type": "float",
+          "structure": "Mean passenger generation interval in minutes"
+        },
+        {
+          "name": "std_interval_minutes",
+          "type": "float",
+          "structure": "Standard deviation of passenger generation interval in minutes"
+        },
+        {
+          "name": "interval_min_minutes",
+          "type": "float",
+          "structure": "Minimum allowed passenger generation interval in minutes"
+        },
+        {
+          "name": "interval_max_minutes",
+          "type": "float",
+          "structure": "Maximum allowed passenger generation interval in minutes"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

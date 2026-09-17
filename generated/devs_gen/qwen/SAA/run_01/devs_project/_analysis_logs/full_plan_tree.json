@@ -1,0 +1,494 @@
+{
+  "class_name": "SAA_System",
+  "plan_phase": {
+    "type": "coupled",
+    "model_info": {
+      "class_name": "SAA_System",
+      "file_path": "saa_model/devs_project/SAA_System.py",
+      "logic_path": "SAA_System",
+      "specification": {
+        "function": "Route input requests through the alarm system and collect all observable facts into one final report.",
+        "external_io": [],
+        "model_init_args": [
+          {
+            "name": "name",
+            "type": "str",
+            "structure": "Model instance name"
+          },
+          {
+            "name": "parent",
+            "type": "object",
+            "structure": "Framework parent reference or None"
+          },
+          {
+            "name": "input_file",
+            "type": "str",
+            "structure": "Path to the input request file"
+          },
+          {
+            "name": "test_name",
+            "type": "str",
+            "structure": "Identifier copied into the final report"
+          },
+          {
+            "name": "alarm_admin_delay",
+            "type": "float",
+            "structure": "Delay for alarm admin processing in seconds"
+          },
+          {
+            "name": "authentication_delay",
+            "type": "float",
+            "structure": "Delay for authentication in seconds"
+          },
+          {
+            "name": "display_delay",
+            "type": "float",
+            "structure": "Delay for display update in seconds"
+          },
+          {
+            "name": "max_simulation_time",
+            "type": "float",
+            "structure": "Maximum simulation time in seconds"
+          }
+        ],
+        "input_ports": [],
+        "output_ports": [],
+        "implementation_mechanisms": [],
+        "implementation_example": null
+      }
+    },
+    "children_plan": [
+      {
+        "class_name": "InputReader",
+        "file_path": "saa_model/devs_project/SAA_System_libs/InputReader.py",
+        "logic_path": "SAA_System.InputReader",
+        "specification": {
+          "function": "Read the input request file once at initialization, parse each non-empty line into a timestamped operation, convert the timestamp from HH:MM:SS format to seconds, and send each parsed input event to AlarmSystem via input_event_out. Also forward each input observation to ReportCollector via input_fact_out. The model starts at simulation time 0.0 and terminates after processing all input lines. Each input line contains a timestamp, a port (always 0), and a value (0 for disarm, 1 for arm). Blank lines are ignored. The model does not maintain any internal state beyond the initial file read and does not emit any internal events or outputs beyond the specified DEVS ports. The model emits exactly one input_event_out for each valid input line and one input_fact_out for each valid input line, both at the parsed timestamp.",
+          "external_io": [
+            {
+              "target": "file",
+              "content": "At initialization read every non-empty timestamped request line from input_file. Parse each line into a timestamp (converted to seconds), a port (always 0), and a value (0 for disarm, 1 for arm)."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "input_file",
+              "type": "str",
+              "structure": "Path to the input request file"
+            }
+          ],
+          "input_ports": [],
+          "output_ports": [
+            {
+              "name": "input_event_out",
+              "type": "dict",
+              "structure": "Input request. Format: {'input_time': float, 'port': int, 'value': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send the parsed input request to AlarmSystem. Format: {'input_time': float, 'port': int, 'value': int}."
+              }
+            },
+            {
+              "name": "input_fact_out",
+              "type": "dict",
+              "structure": "Public input event. Format: {'time': float, 'component': str, 'message': str}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send the public input event record to ReportCollector. Format: {'time': float, 'component': str, 'message': str}."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "stdin_plaintext_timestamped_event_source"
+        }
+      },
+      {
+        "class_name": "AlarmSystem",
+        "file_path": "saa_model/devs_project/SAA_System_libs/AlarmSystem.py",
+        "logic_path": "SAA_System.AlarmSystem",
+        "specification": {
+          "function": "Process input requests through a three-stage pipeline: alarmAdmin, authentication, and display, with fixed delays between stages. Maintain system state ('Disarmed' or 'Armed') and track whether each request is accepted or ignored. Emit event records at each stage with precise timing and operation records for each input. Ignore new requests while alarmAdmin is busy. Handle redundant operations by processing them through the full pipeline but not changing state. Ensure final simulation time reflects the last display event or max time. All event and operation records are forwarded to ReportCollector through DEVS ports.",
+          "external_io": [],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "alarm_admin_delay",
+              "type": "float",
+              "structure": "Delay for alarm admin processing in seconds"
+            },
+            {
+              "name": "authentication_delay",
+              "type": "float",
+              "structure": "Delay for authentication in seconds"
+            },
+            {
+              "name": "display_delay",
+              "type": "float",
+              "structure": "Delay for display update in seconds"
+            },
+            {
+              "name": "max_simulation_time",
+              "type": "float",
+              "structure": "Maximum simulation time in seconds"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "input_event_in",
+              "type": "dict",
+              "structure": "Input request. Format: {'input_time': float, 'port': int, 'value': int}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive parsed input requests from InputReader. Format: {'input_time': float, 'port': int, 'value': int}."
+              }
+            }
+          ],
+          "output_ports": [
+            {
+              "name": "event_fact_out",
+              "type": "dict",
+              "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send stage event records to ReportCollector. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}."
+              }
+            },
+            {
+              "name": "operation_fact_out",
+              "type": "dict",
+              "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Send operation result records to ReportCollector. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}."
+              }
+            }
+          ],
+          "implementation_mechanisms": [],
+          "implementation_example": "multi_stage_timed_processor"
+        }
+      },
+      {
+        "class_name": "ReportCollector",
+        "file_path": "saa_model/devs_project/SAA_System_libs/ReportCollector.py",
+        "logic_path": "SAA_System.ReportCollector",
+        "specification": {
+          "function": "Collect event and operation records from AlarmSystem, derive final simulation state and time, and write exactly one combined JSON object to stdout when the simulation exits. The model accumulates all input facts, event facts, and operation facts received through its input ports. It tracks the simulation time as the maximum of all received event times and the final state as the state after the last accepted request. The final simulation time is determined by the time of the last emitted event after all accepted display events are produced, or max_simulation_time if that time is reached first. Events are sorted by nondecreasing simulation time. Operations are sorted by input_time. The final state is the state after the last accepted request. The model does not produce any DEVS outputs.",
+          "external_io": [
+            {
+              "target": "stdout",
+              "content": "In exit() write exactly one JSON object to stdout. The JSON must contain all required fields: test_name, simulation_time, initial_state, final_state, events, and operations. The events list must be sorted by nondecreasing simulation time. Each event must have numeric time, string component, and string message. The operations list must contain one record per input request, sorted by input_time."
+            }
+          ],
+          "model_init_args": [
+            {
+              "name": "name",
+              "type": "str",
+              "structure": "Model instance name"
+            },
+            {
+              "name": "parent",
+              "type": "object",
+              "structure": "Framework parent reference or None"
+            },
+            {
+              "name": "test_name",
+              "type": "str",
+              "structure": "Identifier copied into the final report"
+            },
+            {
+              "name": "initial_state",
+              "type": "str",
+              "structure": "Initial system state ('Disarmed' or 'Armed')"
+            }
+          ],
+          "input_ports": [
+            {
+              "name": "input_fact_in",
+              "type": "dict",
+              "structure": "Public input event. Format: {'time': float, 'component': str, 'message': str}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive input event records from InputReader. Format: {'time': float, 'component': str, 'message': str}."
+              }
+            },
+            {
+              "name": "event_fact_in",
+              "type": "dict",
+              "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive stage event records from AlarmSystem. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}."
+              }
+            },
+            {
+              "name": "operation_fact_in",
+              "type": "dict",
+              "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+              "protocol": {
+                "initial_signal": "None",
+                "description": "Receive operation result records from AlarmSystem. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}."
+              }
+            }
+          ],
+          "output_ports": [],
+          "implementation_mechanisms": [],
+          "implementation_example": "final_aggregate_sink"
+        }
+      }
+    ],
+    "coupling_rules": [
+      "Connect InputReader.input_event_out to AlarmSystem.input_event_in.",
+      "Connect InputReader.input_fact_out to ReportCollector.input_fact_in.",
+      "Connect AlarmSystem.event_fact_out to ReportCollector.event_fact_in.",
+      "Connect AlarmSystem.operation_fact_out to ReportCollector.operation_fact_in."
+    ]
+  },
+  "code_phase": null,
+  "children": [
+    {
+      "class_name": "InputReader",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "InputReader",
+          "file_path": "saa_model/devs_project/SAA_System_libs/InputReader.py",
+          "logic_path": "SAA_System.InputReader",
+          "specification": {
+            "function": "Read the input request file once at initialization, parse each non-empty line into a timestamped operation, convert the timestamp from HH:MM:SS format to seconds, and send each parsed input event to AlarmSystem via input_event_out. Also forward each input observation to ReportCollector via input_fact_out. The model starts at simulation time 0.0 and terminates after processing all input lines. Each input line contains a timestamp, a port (always 0), and a value (0 for disarm, 1 for arm). Blank lines are ignored. The model does not maintain any internal state beyond the initial file read and does not emit any internal events or outputs beyond the specified DEVS ports. The model emits exactly one input_event_out for each valid input line and one input_fact_out for each valid input line, both at the parsed timestamp.",
+            "external_io": [
+              {
+                "target": "file",
+                "content": "At initialization read every non-empty timestamped request line from input_file. Parse each line into a timestamp (converted to seconds), a port (always 0), and a value (0 for disarm, 1 for arm)."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "input_file",
+                "type": "str",
+                "structure": "Path to the input request file"
+              }
+            ],
+            "input_ports": [],
+            "output_ports": [
+              {
+                "name": "input_event_out",
+                "type": "dict",
+                "structure": "Input request. Format: {'input_time': float, 'port': int, 'value': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send the parsed input request to AlarmSystem. Format: {'input_time': float, 'port': int, 'value': int}."
+                }
+              },
+              {
+                "name": "input_fact_out",
+                "type": "dict",
+                "structure": "Public input event. Format: {'time': float, 'component': str, 'message': str}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send the public input event record to ReportCollector. Format: {'time': float, 'component': str, 'message': str}."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "stdin_plaintext_timestamped_event_source"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "AlarmSystem",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "AlarmSystem",
+          "file_path": "saa_model/devs_project/SAA_System_libs/AlarmSystem.py",
+          "logic_path": "SAA_System.AlarmSystem",
+          "specification": {
+            "function": "Process input requests through a three-stage pipeline: alarmAdmin, authentication, and display, with fixed delays between stages. Maintain system state ('Disarmed' or 'Armed') and track whether each request is accepted or ignored. Emit event records at each stage with precise timing and operation records for each input. Ignore new requests while alarmAdmin is busy. Handle redundant operations by processing them through the full pipeline but not changing state. Ensure final simulation time reflects the last display event or max time. All event and operation records are forwarded to ReportCollector through DEVS ports.",
+            "external_io": [],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "alarm_admin_delay",
+                "type": "float",
+                "structure": "Delay for alarm admin processing in seconds"
+              },
+              {
+                "name": "authentication_delay",
+                "type": "float",
+                "structure": "Delay for authentication in seconds"
+              },
+              {
+                "name": "display_delay",
+                "type": "float",
+                "structure": "Delay for display update in seconds"
+              },
+              {
+                "name": "max_simulation_time",
+                "type": "float",
+                "structure": "Maximum simulation time in seconds"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "input_event_in",
+                "type": "dict",
+                "structure": "Input request. Format: {'input_time': float, 'port': int, 'value': int}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive parsed input requests from InputReader. Format: {'input_time': float, 'port': int, 'value': int}."
+                }
+              }
+            ],
+            "output_ports": [
+              {
+                "name": "event_fact_out",
+                "type": "dict",
+                "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send stage event records to ReportCollector. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}."
+                }
+              },
+              {
+                "name": "operation_fact_out",
+                "type": "dict",
+                "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Send operation result records to ReportCollector. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}."
+                }
+              }
+            ],
+            "implementation_mechanisms": [],
+            "implementation_example": "multi_stage_timed_processor"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    },
+    {
+      "class_name": "ReportCollector",
+      "plan_phase": {
+        "type": "atomic",
+        "model_info": {
+          "class_name": "ReportCollector",
+          "file_path": "saa_model/devs_project/SAA_System_libs/ReportCollector.py",
+          "logic_path": "SAA_System.ReportCollector",
+          "specification": {
+            "function": "Collect event and operation records from AlarmSystem, derive final simulation state and time, and write exactly one combined JSON object to stdout when the simulation exits. The model accumulates all input facts, event facts, and operation facts received through its input ports. It tracks the simulation time as the maximum of all received event times and the final state as the state after the last accepted request. The final simulation time is determined by the time of the last emitted event after all accepted display events are produced, or max_simulation_time if that time is reached first. Events are sorted by nondecreasing simulation time. Operations are sorted by input_time. The final state is the state after the last accepted request. The model does not produce any DEVS outputs.",
+            "external_io": [
+              {
+                "target": "stdout",
+                "content": "In exit() write exactly one JSON object to stdout. The JSON must contain all required fields: test_name, simulation_time, initial_state, final_state, events, and operations. The events list must be sorted by nondecreasing simulation time. Each event must have numeric time, string component, and string message. The operations list must contain one record per input request, sorted by input_time."
+              }
+            ],
+            "model_init_args": [
+              {
+                "name": "name",
+                "type": "str",
+                "structure": "Model instance name"
+              },
+              {
+                "name": "parent",
+                "type": "object",
+                "structure": "Framework parent reference or None"
+              },
+              {
+                "name": "test_name",
+                "type": "str",
+                "structure": "Identifier copied into the final report"
+              },
+              {
+                "name": "initial_state",
+                "type": "str",
+                "structure": "Initial system state ('Disarmed' or 'Armed')"
+              }
+            ],
+            "input_ports": [
+              {
+                "name": "input_fact_in",
+                "type": "dict",
+                "structure": "Public input event. Format: {'time': float, 'component': str, 'message': str}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive input event records from InputReader. Format: {'time': float, 'component': str, 'message': str}."
+                }
+              },
+              {
+                "name": "event_fact_in",
+                "type": "dict",
+                "structure": "Public stage event. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive stage event records from AlarmSystem. Format: {'time': float, 'component': str, 'message': str, 'state': str when required}."
+                }
+              },
+              {
+                "name": "operation_fact_in",
+                "type": "dict",
+                "structure": "Operation result. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}.",
+                "protocol": {
+                  "initial_signal": "None",
+                  "description": "Receive operation result records from AlarmSystem. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float or None}."
+                }
+              }
+            ],
+            "output_ports": [],
+            "implementation_mechanisms": [],
+            "implementation_example": "final_aggregate_sink"
+          }
+        },
+        "children_plan": [],
+        "coupling_rules": []
+      },
+      "code_phase": null,
+      "children": []
+    }
+  ]
+}

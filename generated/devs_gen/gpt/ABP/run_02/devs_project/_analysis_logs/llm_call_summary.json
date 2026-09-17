@@ -1,0 +1,290 @@
+{
+  "total_calls": 12,
+  "total_duration_sec": 261.072,
+  "total_input_chars": 509229,
+  "total_output_chars": 73221,
+  "total_input_tokens_est": 127307,
+  "total_output_tokens_est": 18305,
+  "phases": {
+    "phase1_requirement_ledger": {
+      "count": 1,
+      "duration": 39.241,
+      "input_chars": 11223,
+      "output_chars": 11608
+    },
+    "phase1a_global_plan": {
+      "count": 1,
+      "duration": 8.434,
+      "input_chars": 36869,
+      "output_chars": 2286
+    },
+    "phase1b_detailed_plan_coupled": {
+      "count": 1,
+      "duration": 50.262,
+      "input_chars": 52516,
+      "output_chars": 11773
+    },
+    "phase1b_root_plan_reconciliation": {
+      "count": 1,
+      "duration": 39.079,
+      "input_chars": 31931,
+      "output_chars": 11918
+    },
+    "phase1b_detailed_plan_atomic": {
+      "count": 3,
+      "duration": 64.02199999999999,
+      "input_chars": 154205,
+      "output_chars": 15394
+    },
+    "phase2_code_generation": {
+      "count": 4,
+      "duration": 52.638,
+      "input_chars": 201664,
+      "output_chars": 17656
+    },
+    "phase4_runner_generation": {
+      "count": 1,
+      "duration": 7.396,
+      "input_chars": 20821,
+      "output_chars": 2586
+    }
+  },
+  "models": {
+    "openai/gpt-5.2": {
+      "count": 12,
+      "duration": 261.072,
+      "input_chars": 509229,
+      "output_chars": 73221
+    }
+  },
+  "calls": [
+    {
+      "call_id": 1,
+      "timestamp": "2026-09-12T01:55:34.395403",
+      "phase": "phase1_requirement_ledger",
+      "model": "openai/gpt-5.2",
+      "target": "system",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 39.241,
+      "input_chars": 11223,
+      "output_chars": 11608,
+      "input_tokens_est": 2805,
+      "output_tokens_est": 2902,
+      "token_usage": {
+        "prompt_tokens": 3030,
+        "completion_tokens": 2489,
+        "total_tokens": 5519
+      }
+    },
+    {
+      "call_id": 2,
+      "timestamp": "2026-09-12T01:55:42.833353",
+      "phase": "phase1a_global_plan",
+      "model": "openai/gpt-5.2",
+      "target": "ABP_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 8.434,
+      "input_chars": 36869,
+      "output_chars": 2286,
+      "input_tokens_est": 9217,
+      "output_tokens_est": 571,
+      "token_usage": {
+        "prompt_tokens": 8583,
+        "completion_tokens": 608,
+        "total_tokens": 9191
+      }
+    },
+    {
+      "call_id": 3,
+      "timestamp": "2026-09-12T01:56:33.103159",
+      "phase": "phase1b_detailed_plan_coupled",
+      "model": "openai/gpt-5.2",
+      "target": "ABP_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 50.262,
+      "input_chars": 52516,
+      "output_chars": 11773,
+      "input_tokens_est": 13129,
+      "output_tokens_est": 2943,
+      "token_usage": {
+        "prompt_tokens": 13350,
+        "completion_tokens": 2680,
+        "total_tokens": 16030
+      }
+    },
+    {
+      "call_id": 4,
+      "timestamp": "2026-09-12T01:57:12.192069",
+      "phase": "phase1b_root_plan_reconciliation",
+      "model": "openai/gpt-5.2",
+      "target": "ABP_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 39.079,
+      "input_chars": 31931,
+      "output_chars": 11918,
+      "input_tokens_est": 7982,
+      "output_tokens_est": 2979,
+      "token_usage": {
+        "prompt_tokens": 8703,
+        "completion_tokens": 2719,
+        "total_tokens": 11422
+      }
+    },
+    {
+      "call_id": 5,
+      "timestamp": "2026-09-12T01:57:34.040596",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "Sender",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 21.842,
+      "input_chars": 52477,
+      "output_chars": 6269,
+      "input_tokens_est": 13119,
+      "output_tokens_est": 1567,
+      "token_usage": {
+        "prompt_tokens": 12353,
+        "completion_tokens": 1401,
+        "total_tokens": 13754
+      }
+    },
+    {
+      "call_id": 6,
+      "timestamp": "2026-09-12T01:58:01.609409",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "Receiver",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 27.565,
+      "input_chars": 50581,
+      "output_chars": 5478,
+      "input_tokens_est": 12645,
+      "output_tokens_est": 1369,
+      "token_usage": {
+        "prompt_tokens": 11859,
+        "completion_tokens": 1252,
+        "total_tokens": 13111
+      }
+    },
+    {
+      "call_id": 7,
+      "timestamp": "2026-09-12T01:58:16.227914",
+      "phase": "phase1b_detailed_plan_atomic",
+      "model": "openai/gpt-5.2",
+      "target": "DeterministicSubnet",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 14.615,
+      "input_chars": 51147,
+      "output_chars": 3647,
+      "input_tokens_est": 12786,
+      "output_tokens_est": 911,
+      "token_usage": {
+        "prompt_tokens": 12029,
+        "completion_tokens": 788,
+        "total_tokens": 12817
+      }
+    },
+    {
+      "call_id": 8,
+      "timestamp": "2026-09-12T01:58:34.333685",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "Sender",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 18.091,
+      "input_chars": 53405,
+      "output_chars": 6759,
+      "input_tokens_est": 13351,
+      "output_tokens_est": 1689,
+      "token_usage": {
+        "prompt_tokens": 12235,
+        "completion_tokens": 1412,
+        "total_tokens": 13647
+      }
+    },
+    {
+      "call_id": 9,
+      "timestamp": "2026-09-12T01:58:49.910734",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "Receiver",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 15.564,
+      "input_chars": 49817,
+      "output_chars": 5343,
+      "input_tokens_est": 12454,
+      "output_tokens_est": 1335,
+      "token_usage": {
+        "prompt_tokens": 11371,
+        "completion_tokens": 1100,
+        "total_tokens": 12471
+      }
+    },
+    {
+      "call_id": 10,
+      "timestamp": "2026-09-12T01:59:03.201848",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "DeterministicSubnet",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 13.275,
+      "input_chars": 48293,
+      "output_chars": 3636,
+      "input_tokens_est": 12073,
+      "output_tokens_est": 909,
+      "token_usage": {
+        "prompt_tokens": 11015,
+        "completion_tokens": 813,
+        "total_tokens": 11828
+      }
+    },
+    {
+      "call_id": 11,
+      "timestamp": "2026-09-12T01:59:08.927324",
+      "phase": "phase2_code_generation",
+      "model": "openai/gpt-5.2",
+      "target": "ABP_D1",
+      "attempt": 0,
+      "status": "success",
+      "duration_sec": 5.708,
+      "input_chars": 50149,
+      "output_chars": 1918,
+      "input_tokens_est": 12537,
+      "output_tokens_est": 479,
+      "token_usage": {
+        "prompt_tokens": 11526,
+        "completion_tokens": 408,
+        "total_tokens": 11934
+      }
+    },
+    {
+      "call_id": 12,
+      "timestamp": "2026-09-12T01:59:16.349111",
+      "phase": "phase4_runner_generation",
+      "model": "openai/gpt-5.2",
+      "target": "ABP_D1",
+      "attempt": 1,
+      "status": "success",
+      "duration_sec": 7.396,
+      "input_chars": 20821,
+      "output_chars": 2586,
+      "input_tokens_est": 5205,
+      "output_tokens_est": 646,
+      "token_usage": {
+        "prompt_tokens": 4735,
+        "completion_tokens": 584,
+        "total_tokens": 5319
+      }
+    }
+  ]
+}

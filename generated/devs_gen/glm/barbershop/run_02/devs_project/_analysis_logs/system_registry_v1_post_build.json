@@ -1,0 +1,264 @@
+[
+  {
+    "class_name": "CustomerSource",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/CustomerSource.py",
+    "logic_path": "Barbershop_D1.CustomerSource",
+    "specification": {
+      "function": "Reads the initial schedule from stdin, parses arrival times, and emits 'newcust' events to the Reception desk at the correct simulation times.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Reads all lines from stdin. Each line format: 'HH:MM:SS:mm newcust'. Parses the timestamp to absolute simulation seconds. Schedules internal events to emit 'newcust' messages at the specified times."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "out",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Emits 'newcust' at times specified in the input schedule."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "stdin_plaintext_timestamped_event_source"
+    }
+  },
+  {
+    "class_name": "Reception",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/Reception.py",
+    "logic_path": "Barbershop_D1.Reception",
+    "specification": {
+      "function": "Manages the customer waiting queue with a fixed capacity of 8. On receiving 'newcust' via the 'in_cust' port, if the current total customer count is less than the capacity, the model increments the count, enqueues the customer, and emits a Type A state change JSONL record to stdout. If the queue is full, the arrival is ignored. The model processes the head of the queue for a fixed duration ('processing_time', 5.0 seconds). When the processing time elapses (internal transition), the model checks if the downstream CheckHair module is available (tracked via an internal boolean flag, initially True). If available, it sends a 'newcust' message via the 'cust' port, emits a Type B message JSONL record to stdout, marks CheckHair as unavailable, and begins processing the next customer in the queue. If CheckHair is unavailable, the model retains the customer and waits. Upon receiving a 'done' signal via the 'done_in' port, the model marks CheckHair as available, decrements the total customer count, emits a Type A state change JSONL record, and immediately checks if the next customer can be sent to CheckHair. All timing uses absolute simulation seconds.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes JSONL records to stdout. Type 'state' when 'total customers num' changes. Type 'message' when sending data on port 'cust'."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "queue_capacity",
+          "type": "int",
+          "structure": "Maximum number of customers allowed in queue (8)."
+        },
+        {
+          "name": "processing_time",
+          "type": "float",
+          "structure": "Duration to hold a customer before handoff (5.0 seconds)."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "in_cust",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives 'newcust' from CustomerSource."
+          }
+        },
+        {
+          "name": "done_in",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives 'done' from CheckHair indicating service completion."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "cust",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends 'newcust' to CheckHair when processing time elapses and CheckHair is available."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_buffered_server"
+    }
+  },
+  {
+    "class_name": "CheckHair",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/CheckHair.py",
+    "logic_path": "Barbershop_D1.CheckHair",
+    "specification": {
+      "function": "Coordinates the barber service workflow between Reception and CutHair. The model operates in three phases: IDLE, BUSY (inspecting), and WAITING_FOR_DONE. Initially IDLE. Upon receiving 'newcust' on input port 'in_cust' while IDLE, it transitions to BUSY, logs a state change (field: 'customer', value: 'newcust'), and schedules an internal event after 'inspection_time' (7.0 seconds). When the internal event fires, it sends 'newcust' on output port 'to_cut', logs the message, and transitions to WAITING_FOR_DONE. While in BUSY or WAITING_FOR_DONE states, incoming 'newcust' signals on 'in_cust' are ignored (R015). In WAITING_FOR_DONE, it waits for 'done' on input port 'done_in'. Upon receipt, it sends 'done' on output port 'to_reception', logs the message, transitions back to IDLE, and logs a state change (field: 'customer', value: 'done'). All logging is performed as JSONL to stdout.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes JSONL records to stdout. Type 'state' when 'customer' status changes. Type 'message' when sending data on ports 'to_cut' or 'to_reception'."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "inspection_time",
+          "type": "float",
+          "structure": "Duration to inspect hair (7.0 seconds)."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "in_cust",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives 'newcust' from Reception."
+          }
+        },
+        {
+          "name": "done_in",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives 'done' from CutHair indicating cutting is finished."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "to_cut",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends 'newcust' to CutHair after inspection time."
+          }
+        },
+        {
+          "name": "to_reception",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends 'done' to Reception after receiving 'done' from CutHair."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "timed_then_zero_delay_reply"
+    }
+  },
+  {
+    "class_name": "CutHair",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/CutHair.py",
+    "logic_path": "Barbershop_D1.CutHair",
+    "specification": {
+      "function": "Simulates the hair cutting phase as a fixed-duration service processor. The model maintains a cumulative counter 'total customer done' and a phase status ('idle' or 'busy'). It processes exactly one customer at a time (R015). Upon receiving 'newcust' on input port 'in_cust' while in the 'idle' state, it transitions to 'busy', schedules an internal event after 'cutting_time' (20.0 seconds), and ignores any further inputs while busy. When the scheduled time elapses, the output function sends 'done' on port 'out' and writes a JSONL 'message' record to stdout. The subsequent internal transition increments the 'total customer done' counter, writes a JSONL 'state' record to stdout, and returns to the 'idle' state. All timing uses absolute simulation seconds (R008).",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Writes JSONL records to stdout. Type 'state' when 'total customer done' increments. Type 'message' when sending data on port 'out'."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "cutting_time",
+          "type": "float",
+          "structure": "Duration to cut hair (20.0 seconds)."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "in_cust",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receives 'newcust' from CheckHair."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "out",
+          "type": "str",
+          "structure": "str",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Sends 'done' to CheckHair after cutting time."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "single_inflight_timed_service"
+    }
+  },
+  {
+    "class_name": "Barbershop_D1",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1.py",
+    "logic_path": "Barbershop_D1",
+    "specification": {
+      "function": "Orchestrates the barbershop simulation by coupling the customer source, reception desk, hair inspection, and hair cutting components. It routes messages between these components to model the workflow of customer arrival, queuing, inspection, and cutting.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]

@@ -1,0 +1,184 @@
+{
+  "sources": [
+    {
+      "id": "S01",
+      "title": "General",
+      "text": "general:\n### General Implementation Requirements\n1. Language & Environment\n- Target language: Python 3.10+.\n- The entry point must be executable as `python run.py`.\n- Use deterministic simulation time. Do not use wall-clock sleeps.\n- Any internal structure is acceptable if the observable behavior below\n  is satisfied.\n\n2. Input Interface\n- Use `argparse` for command line arguments.\n- Read operation requests from the text file specified by\n  `--input_file`.\n\n3. Output Interface\n- Print exactly one JSON object to `stdout` after the simulation\n  finishes.\n- Print debug or progress information, if any, only to `stderr`.\n- Do not print JSONL or multiple JSON objects."
+    },
+    {
+      "id": "S02",
+      "title": "Scenario",
+      "text": "scenario:\n### Scenario: Secure Area Access Control with PIN Authentication\n\nSimulate a secure-area alarm system with an administrator, an\nauthentication step, and a display. The system state is either\n`\"Disarmed\"` or `\"Armed\"`. It starts at simulation time `0.0` in\n`\"Disarmed\"`.\n\nInput requests have value `0` for disarm and value `1` for arm. Every\nPIN authentication succeeds deterministically.\n\n#### Processing Rules\nFor an input request at time `t`:\n- Record an `input_reader` event at `t` with the same `{port value}`\n  message as the input line.\n- If AlarmAdmin is already working on a previous request, the new\n  request is ignored after the input event. Ignored requests do not\n  produce alarmAdmin, authentication, or display events.\n- Otherwise AlarmAdmin accepts the request and is working until the\n  authentication response time.\n- AlarmAdmin outputs the request at\n  `t + alarm_admin_delay`.\n- Authentication outputs the successful validation at\n  `t + alarm_admin_delay + authentication_delay`.\n- Display outputs the resulting visible state at\n  `t + alarm_admin_delay + authentication_delay + display_delay`.\n\nThe authentication output is also the time when AlarmAdmin stops\nworking and the operation is considered completed. Therefore, a new\ninput at exactly that authentication time is accepted.\n\nA redundant accepted request, such as arm while already armed or disarm\nwhile already disarmed, still passes through the full pipeline. It does\nnot add a repeated state transition, but the display still emits the\nfinal state for that operation.\n\n#### Event Records\nThe top-level output must be one JSON object with these fields:\n`test_name`, `simulation_time`, `initial_state`, `final_state`,\n`events`, and `operations`.\n\n`events` must be sorted by nondecreasing simulation time. Each event\nhas numeric `time`, string `component`, and string `message`.\n\nRequired component events:\n- `input_reader`: emitted for every input line. No `state` field.\n- `alarmAdmin`: emitted for each accepted request after\n  `alarm_admin_delay`. No `state` field.\n- `authentication`: emitted for each accepted request after\n  `authentication_delay`; include `state` equal to `\"DisarmValid\"` for\n  value `0` or `\"ArmValid\"` for value `1`.\n- `display`: emitted for each accepted request after `display_delay`;\n  include `state` equal to `\"Disarmed\"` for value `0` or `\"Armed\"` for\n  value `1`.\n\nAll messages must use exactly `\"{port value}\"`, for example `\"{0 0}\"`\nor `\"{0 1}\"`.\n\n#### Operation Records\n`operations` must contain one record per input request, sorted by\n`input_time`:\n- `input_time`: request time in seconds.\n- `action`: `\"disarm\"` for value `0`, `\"arm\"` for value `1`.\n- `completed`: `true` for accepted requests, `false` for ignored\n  requests.\n- `completion_time`: authentication event time for accepted requests,\n  otherwise `null`.\n\nThe final state is the state after the last accepted request.\n`simulation_time` is the actual final simulated time: normally the time\nof the last emitted event after all accepted display events are\nproduced, or `max_simulation_time` only if the max time is reached\nbefore all accepted display events can be produced."
+    },
+    {
+      "id": "S03",
+      "title": "Args Input Output",
+      "text": "args_input_output:\n### Command Line Arguments and Input Format\n\nCommand line arguments:\n- `--test_name` (str, required): copied into the output JSON.\n- `--input_file` (str, optional): input request file path.\n- `--alarm_admin_delay` (float, optional): default `10.0`.\n- `--authentication_delay` (float, optional): default `2.0`.\n- `--display_delay` (float, optional): default `3.0`.\n- `--max_simulation_time` (float, optional): default `1000.0`.\n\nEach non-empty input line contains a timestamp in `HH:MM:SS` format, a\nport, and a value. Blank lines are ignored. Convert the timestamp to\nseconds using hours, minutes, and seconds. The port is always `0`; value\n`0` means disarm and value `1` means arm. For example, `00:00:10 0 1`\nis an arm request at ten seconds."
+    }
+  ],
+  "items": [
+    {
+      "id": "R001",
+      "detail": "Target language: Python 3.10+. The entry point must be executable as python run.py. Use deterministic simulation time. Do not use wall-clock sleeps. Any internal structure is acceptable if the observable behavior below is satisfied.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R002",
+      "detail": "Use argparse for command line arguments: --test_name (str, required), --input_file (str, optional), --alarm_admin_delay (float, optional, default 10.0), --authentication_delay (float, optional, default 2.0), --display_delay (float, optional, default 3.0), --max_simulation_time (float, optional, default 1000.0).",
+      "source_section_ids": [
+        "S01",
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R003",
+      "detail": "Read operation requests from the text file specified by --input_file. Each non-empty input line contains a timestamp in HH:MM:SS format, a port, and a value. Blank lines are ignored. Convert the timestamp to seconds using hours, minutes, and seconds. The port is always 0; value 0 means disarm and value 1 means arm.",
+      "source_section_ids": [
+        "S01",
+        "S03"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R004",
+      "detail": "Print exactly one JSON object to stdout after the simulation finishes. Print debug or progress information, if any, only to stderr. Do not print JSONL or multiple JSON objects.",
+      "source_section_ids": [
+        "S01"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R005",
+      "detail": "The system state is either Disarmed or Armed. It starts at simulation time 0.0 in Disarmed. The final state is the state after the last accepted request.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R006",
+      "detail": "simulation_time is the actual final simulated time: normally the time of the last emitted event after all accepted display events are produced, or max_simulation_time only if the max time is reached before all accepted display events can be produced.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R007",
+      "detail": "For an input request at time t, record an input_reader event at t with the same {port value} message as the input line.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R008",
+      "detail": "If AlarmAdmin is already working on a previous request, the new request is ignored after the input event. Ignored requests do not produce alarmAdmin, authentication, or display events.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R009",
+      "detail": "If AlarmAdmin is idle, accept the request and work until the authentication response time. AlarmAdmin outputs the request at t + alarm_admin_delay. Authentication outputs the successful validation at t + alarm_admin_delay + authentication_delay. Display outputs the resulting visible state at t + alarm_admin_delay + authentication_delay + display_delay. The authentication output is also the time when AlarmAdmin stops working and the operation is considered completed.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": [
+        {
+          "producer": "input_reader",
+          "consumer": "alarmAdmin",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "request",
+          "trigger": "input request at time t"
+        },
+        {
+          "producer": "alarmAdmin",
+          "consumer": "authentication",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "request",
+          "trigger": "t + alarm_admin_delay"
+        },
+        {
+          "producer": "authentication",
+          "consumer": "display",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "successful validation",
+          "trigger": "t + alarm_admin_delay + authentication_delay"
+        },
+        {
+          "producer": "authentication",
+          "consumer": "alarmAdmin",
+          "producer_port": "",
+          "consumer_port": "",
+          "payload": "stop working",
+          "trigger": "authentication output time"
+        }
+      ]
+    },
+    {
+      "id": "R010",
+      "detail": "A new input at exactly that authentication time is accepted.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R011",
+      "detail": "A redundant accepted request, such as arm while already armed or disarm while already disarmed, still passes through the full pipeline. It does not add a repeated state transition, but the display still emits the final state for that operation.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R012",
+      "detail": "alarmAdmin event is emitted for each accepted request after alarm_admin_delay. No state field. Message must use exactly {port value}.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R013",
+      "detail": "authentication event is emitted for each accepted request after authentication_delay; include state equal to DisarmValid for value 0 or ArmValid for value 1. Message must use exactly {port value}.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R014",
+      "detail": "display event is emitted for each accepted request after display_delay; include state equal to Disarmed for value 0 or Armed for value 1. Message must use exactly {port value}.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R015",
+      "detail": "events must be sorted by nondecreasing simulation time. Each event has numeric time, string component, and string message.",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    },
+    {
+      "id": "R016",
+      "detail": "operations must contain one record per input request, sorted by input_time: input_time (request time in seconds), action (disarm for value 0, arm for value 1), completed (true for accepted, false for ignored), completion_time (authentication event time for accepted, otherwise null).",
+      "source_section_ids": [
+        "S02"
+      ],
+      "flows": []
+    }
+  ]
+}

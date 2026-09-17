@@ -1,0 +1,62 @@
+{
+  "StoreCashier": {
+    "class_name": "StoreCashier",
+    "file_path": "store_cashier_model/devs_project/StoreCashier.py",
+    "logic_path": "StoreCashier",
+    "specification": {
+      "function": "Top-level two-employee store cashier simulation: composes a ClientGenerator, a FIFO Queue/dispatcher, and two Employee instances (Employee_1, Employee_2). Routes generated clients to the queue, routes queue pairing assignments to the addressed employee, and routes employee availability back to the queue. The coupled wrapper contains only structural composition and DEVS couplings; all timing, random sampling, and JSONL stdout logging are performed by atomic children.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "client_mean",
+          "type": "float",
+          "structure": "Client inter-arrival mean in seconds. Source: command line arg --client_mean. Default 10.0."
+        },
+        {
+          "name": "client_stddev",
+          "type": "float",
+          "structure": "Client inter-arrival stddev in seconds. Source: command line arg --client_stddev. Default 5.0."
+        },
+        {
+          "name": "employee_1_mean",
+          "type": "float",
+          "structure": "Employee 1 service mean in seconds. Source: command line arg --employee_1_mean. Default 20.0."
+        },
+        {
+          "name": "employee_1_stddev",
+          "type": "float",
+          "structure": "Employee 1 service stddev in seconds. Source: command line arg --employee_1_stddev. Default 0.0."
+        },
+        {
+          "name": "employee_2_mean",
+          "type": "float",
+          "structure": "Employee 2 service mean in seconds. Source: command line arg --employee_2_mean. Default 30.0."
+        },
+        {
+          "name": "employee_2_stddev",
+          "type": "float",
+          "structure": "Employee 2 service stddev in seconds. Source: command line arg --employee_2_stddev. Default 4.0."
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "structure": "Optional RNG seed for reproducibility. Source: command line arg --seed. If omitted, children may use an unseeded RNG or a deterministic fallback."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}

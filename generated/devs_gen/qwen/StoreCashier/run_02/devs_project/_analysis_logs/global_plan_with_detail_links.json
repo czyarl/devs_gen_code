@@ -1,0 +1,119 @@
+[
+  {
+    "name": "StoreCashier",
+    "description": "Top-level coupled model. Coordinates the client generation, queue management, and employee service processes.",
+    "children_names": [
+      "ClientGenerator",
+      "FIFOQueue",
+      "Employee1",
+      "Employee2"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R026",
+      "R027",
+      "R028",
+      "R029",
+      "R030",
+      "R031",
+      "R032",
+      "R033",
+      "R034",
+      "R035",
+      "R036",
+      "R037",
+      "R038",
+      "R039",
+      "R040",
+      "R041",
+      "R042"
+    ]
+  },
+  {
+    "name": "ClientGenerator",
+    "description": "Atomic model that generates clients at specified intervals and sends 'client_generated' events. Writes records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R007",
+      "R008",
+      "R015",
+      "R037",
+      "R034"
+    ]
+  },
+  {
+    "name": "FIFOQueue",
+    "description": "Atomic model that manages the FIFO queue of unpaired clients. Sends 'client_paired' events when employees become available. Writes records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R016",
+      "R017",
+      "R038",
+      "R034"
+    ]
+  },
+  {
+    "name": "Employee1",
+    "description": "Atomic model representing Employee 1, who serves clients with a fixed service time. Sends 'employee_available' and 'client_served' events. Writes records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R014",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R036",
+      "R039",
+      "R034",
+      "R012",
+      "R029",
+      "R030"
+    ]
+  },
+  {
+    "name": "Employee2",
+    "description": "Atomic model representing Employee 2, who serves clients with a variable service time. Sends 'employee_available' and 'client_served' events. Writes records to stdout.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R014",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R036",
+      "R039",
+      "R034",
+      "R013",
+      "R031",
+      "R032"
+    ]
+  }
+]

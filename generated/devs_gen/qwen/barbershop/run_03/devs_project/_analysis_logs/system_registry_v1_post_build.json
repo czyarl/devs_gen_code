@@ -1,0 +1,273 @@
+[
+  {
+    "class_name": "EventSource",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/EventSource.py",
+    "logic_path": "Barbershop_D1.EventSource",
+    "specification": {
+      "function": "Reads timestamped lines from stdin with syntax 'HH:MM:SS:mm newcust', parses each line into an event with absolute time and payload, and sends new customer events to the Reception Desk. It also writes required JSONL state records to stdout for each new customer arrival. The model starts at time zero and consumes all stdin lines during initialization to build the event schedule before beginning simulation. Each newcust event is emitted at its scheduled absolute time, and a state record is written to stdout with field 'total customers num' and value 1 for each such event. The simulation terminates after 10 seconds of real time, regardless of event schedule completeness.",
+      "external_io": [
+        {
+          "target": "stdin",
+          "content": "Read all lines from stdin with syntax 'HH:MM:SS:mm EventName' where EventName is only 'newcust'. Emit one JSONL state record for each newcust arrival with field 'total customers num' and value 1."
+        },
+        {
+          "target": "stdout",
+          "content": "Emit JSONL records for each significant state change or message passed between modules. Write to stdout in nondecreasing absolute simulation-time order following the schema: {\"time\": float, \"type\": \"state\" or \"message\", \"model\": str, \"field\": str or None, \"value\": str or int or float or None, \"port\": str or None, \"content\": str or None}."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "newcust",
+          "type": "dict",
+          "structure": "{'time': float, 'event': 'newcust'}",
+          "protocol": {
+            "initial_signal": "at t=0",
+            "description": "Send new customer events to ReceptionDesk."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "stdin_plaintext_timestamped_event_source"
+    }
+  },
+  {
+    "class_name": "ReceptionDesk",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/ReceptionDesk.py",
+    "logic_path": "Barbershop_D1.ReceptionDesk",
+    "specification": {
+      "function": "Manages a waiting area queue for up to 8 customers at the reception desk. Upon receiving a new customer event, if the queue has space, the customer is added to the queue. The module processes one customer at a time for exactly 5 seconds, during which the customer remains in the queue. After processing, if the HairInspectionPhase is available, the customer is forwarded to that phase; otherwise, the customer waits until the inspection phase becomes available. The module emits a JSONL state record whenever the queue size changes, reporting the current number of customers in the queue. The module starts with an empty queue and begins processing at time 0. It terminates after handling all scheduled customer arrivals and processing the final customer in the queue.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Emit JSONL state records with field 'total customers num' and value as current queue size whenever the queue size changes."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "queue_capacity",
+          "type": "int",
+          "structure": "Maximum number of customers allowed in the queue"
+        },
+        {
+          "name": "checkin_duration",
+          "type": "float",
+          "structure": "Time in seconds to process one customer at the reception desk"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "newcust",
+          "type": "dict",
+          "structure": "{'time': float, 'event': 'newcust'}",
+          "protocol": {
+            "initial_signal": "at t=0",
+            "description": "Receive new customer event from EventSource."
+          }
+        },
+        {
+          "name": "done",
+          "type": "dict",
+          "structure": "{'time': float, 'event': 'done'}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive completion signal from HairInspectionPhase."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "cust",
+          "type": "dict",
+          "structure": "{'time': float, 'event': 'newcust'}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send customer to HairInspectionPhase."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_exclusive_dispatch_queue"
+    }
+  },
+  {
+    "class_name": "HairInspectionPhase",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/HairInspectionPhase.py",
+    "logic_path": "Barbershop_D1.HairInspectionPhase",
+    "specification": {
+      "function": "Accepts a customer from ReceptionDesk via the 'to_cut' input port, transitions from 'available' to 'busy' state, holds the customer for exactly 7.0 seconds of simulation time, forwards the customer to the HairCuttingPhase via the 'to_cut' output port, waits for a 'done' signal from HairCuttingPhase on the 'done' input port, and upon receipt sends a 'done' notification back to ReceptionDesk via the 'to_reception' output port. The model starts in 'available' state and becomes available again only after sending the completion signal. All state changes and communication events are logged as JSONL records to stdout with absolute simulation time. The model does not process any input until it is in the 'available' state.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Emit JSONL state records with field 'customer' and value 'newcust' when a customer enters, and 'done' when service completes."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "inspection_duration",
+          "type": "float",
+          "structure": "Time in seconds to inspect one customer"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "to_cut",
+          "type": "dict",
+          "structure": "{'time': float, 'event': 'newcust'}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive customer from ReceptionDesk."
+          }
+        },
+        {
+          "name": "done",
+          "type": "dict",
+          "structure": "{'time': float, 'event': 'done'}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive completion signal from HairCuttingPhase."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "to_cut",
+          "type": "dict",
+          "structure": "{'time': float, 'event': 'newcust'}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send customer to HairCuttingPhase."
+          }
+        },
+        {
+          "name": "to_reception",
+          "type": "dict",
+          "structure": "{'time': float, 'event': 'done'}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send completion notification back to ReceptionDesk."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "logged_available_worker"
+    }
+  },
+  {
+    "class_name": "HairCuttingPhase",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1_libs/HairCuttingPhase.py",
+    "logic_path": "Barbershop_D1.HairCuttingPhase",
+    "specification": {
+      "function": "Accepts a customer from HairInspectionPhase via the 'in' port, holds the customer for exactly 20 seconds (as specified by the 'cutting_duration' constructor argument), and then emits a 'done' signal to HairInspectionPhase via the 'out' port. The model maintains no internal state beyond the customer being processed. The model starts in an idle state and only processes one customer at a time. Upon receiving a customer, it schedules an internal event at t + cutting_duration to emit the 'done' signal. The model does not emit any JSONL records except for the required 'done' message. The model is designed to be invoked exactly once per customer and will not handle multiple customers simultaneously.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Emit JSONL state records with field 'total customer done' and value as cumulative count of completed customers."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "cutting_duration",
+          "type": "float",
+          "structure": "Time in seconds to cut one customer's hair"
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "in",
+          "type": "dict",
+          "structure": "{'time': float, 'event': 'newcust'}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Receive customer from HairInspectionPhase."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "out",
+          "type": "dict",
+          "structure": "{'time': float, 'event': 'done'}",
+          "protocol": {
+            "initial_signal": "None",
+            "description": "Send completion signal back to HairInspectionPhase."
+          }
+        }
+      ],
+      "implementation_mechanisms": [],
+      "implementation_example": "single_inflight_timed_service"
+    }
+  },
+  {
+    "class_name": "Barbershop_D1",
+    "file_path": "barbershop_model/devs_project/Barbershop_D1.py",
+    "logic_path": "Barbershop_D1",
+    "specification": {
+      "function": "Coordinates the barbershop workflow by routing customers through the reception, inspection, and cutting phases using a coupled model structure. It manages the interaction between EventSource, ReceptionDesk, HairInspectionPhase, and HairCuttingPhase.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name"
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None"
+        },
+        {
+          "name": "simulation_time",
+          "type": "float",
+          "structure": "Total simulation time in seconds"
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+]
