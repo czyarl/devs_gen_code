@@ -1,0 +1,134 @@
+[
+  {
+    "name": "SAA_System",
+    "description": "Top-level coupled DEVS model for the secure area access control simulation. Routes scheduled input requests through the AlarmAdmin→Authentication→Display pipeline and routes all event/operation facts to ReportCollector; CLI args are parsed in run.py and passed into this root constructor.",
+    "children_names": [
+      "InputFileSource",
+      "AlarmAdmin",
+      "Authentication",
+      "Display",
+      "ReportCollector"
+    ],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R004",
+      "R005",
+      "R006",
+      "R007",
+      "R008",
+      "R009",
+      "R010",
+      "R011",
+      "R012",
+      "R013",
+      "R014",
+      "R015",
+      "R016",
+      "R017",
+      "R018",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025"
+    ]
+  },
+  {
+    "name": "InputFileSource",
+    "description": "Atomic source that directly reads the --input_file text file, parses HH:MM:SS timestamps into seconds, and at each scheduled time sends the request {port value} to AlarmAdmin; it also sends an input_reader event fact for every input line to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R005",
+      "R008",
+      "R009",
+      "R010",
+      "R013",
+      "R022",
+      "R023"
+    ]
+  },
+  {
+    "name": "AlarmAdmin",
+    "description": "Atomic model implementing the busy/ignore rule: on each incoming request from InputFileSource it either ignores it (if still working) or accepts it and schedules an output after alarm_admin_delay to Authentication; it remains working until it receives the corresponding authentication completion from Authentication and reports accepted/ignored operation facts to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R011",
+      "R012",
+      "R014",
+      "R015",
+      "R016",
+      "R018",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R008",
+      "R017"
+    ]
+  },
+  {
+    "name": "Authentication",
+    "description": "Atomic model that deterministically validates every accepted request from AlarmAdmin and, after authentication_delay, sends a completion/validation message back to AlarmAdmin and a validation message to Display; it also sends an authentication event fact (with state ArmValid/DisarmValid) and completion_time to ReportCollector.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R012",
+      "R016",
+      "R021",
+      "R022",
+      "R023",
+      "R025",
+      "R008",
+      "R014",
+      "R015",
+      "R017"
+    ]
+  },
+  {
+    "name": "Display",
+    "description": "Atomic model that, upon receiving a validation from Authentication, schedules after display_delay an update to the visible system state (Armed/Disarmed) and sends a display event fact (with state Armed/Disarmed) to ReportCollector; redundant requests still produce display facts without requiring extra state transitions.",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R002",
+      "R011",
+      "R017",
+      "R018",
+      "R021",
+      "R022",
+      "R024",
+      "R025",
+      "R008",
+      "R014",
+      "R016"
+    ]
+  },
+  {
+    "name": "ReportCollector",
+    "description": "Atomic collector that receives structured event facts and operation facts from all other models, sorts events by nondecreasing time and operations by input_time, derives initial_state/final_state/simulation_time, and writes exactly one combined JSON object to stdout at simulation end (debug, if any, goes to stderr).",
+    "children_names": [],
+    "related_requirement_ids": [
+      "R001",
+      "R002",
+      "R003",
+      "R006",
+      "R007",
+      "R019",
+      "R020",
+      "R021",
+      "R022",
+      "R023",
+      "R024",
+      "R025",
+      "R008"
+    ]
+  }
+]

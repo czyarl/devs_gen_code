@@ -1,0 +1,500 @@
+{
+  "detailed": {
+    "class_name": "SAA_System",
+    "model_type": "coupled",
+    "specification": {
+      "function": "Top-level coupled DEVS model for the Secure Area Access Control simulation. It instantiates InputFileSource, the AlarmAdmin→Authentication→Display pipeline, and ReportCollector, and routes business requests plus event/operation facts among them so that exactly one final JSON report is produced after the simulation ends. The coupled wrapper itself contains no active state-transition logic and performs no OS I/O.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Runner-provided --test_name; copied into the final output JSON by ReportCollector."
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "Runner-provided --input_file path (optional). If omitted/empty, InputFileSource treats it as no requests (reads nothing)."
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Runner-provided --alarm_admin_delay in seconds; default 10.0. Propagated to AlarmAdmin for scheduling its output."
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Runner-provided --authentication_delay in seconds; default 2.0. Propagated to Authentication for scheduling validation/completion."
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Runner-provided --display_delay in seconds; default 3.0. Propagated to Display for scheduling visible-state output."
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Runner-provided --max_simulation_time in seconds; default 1000.0. Used by the runner as the simulation horizon; also passed to ReportCollector to cap reported simulation_time if the run terminates at this horizon before all accepted display events occur."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    },
+    "coupling_rules": [
+      "Connect InputFileSource.request_out to AlarmAdmin.request_in.",
+      "Connect InputFileSource.input_event_out to ReportCollector.input_event_in.",
+      "Connect AlarmAdmin.to_auth_out to Authentication.request_in.",
+      "Connect AlarmAdmin.alarmadmin_event_out to ReportCollector.alarmadmin_event_in.",
+      "Connect Authentication.complete_to_admin_out to AlarmAdmin.auth_complete_in.",
+      "Connect Authentication.validation_to_display_out to Display.validation_in.",
+      "Connect Authentication.authentication_event_out to ReportCollector.authentication_event_in.",
+      "Connect Display.display_event_out to ReportCollector.display_event_in.",
+      "Connect Display.state_update_out to ReportCollector.state_update_in.",
+      "Connect AlarmAdmin.operation_fact_out to ReportCollector.operation_fact_in.",
+      "Connect AlarmAdmin.operation_update_out to ReportCollector.operation_update_in."
+    ]
+  },
+  "children": [
+    {
+      "class_name": "InputFileSource",
+      "model_type": "atomic",
+      "function": "Read the --input_file text file once at initialization, parse each non-empty line as (HH:MM:SS, port, value) with timestamp converted to seconds, and at each parsed time t emit (1) a business request message to AlarmAdmin and (2) an input_reader event fact to ReportCollector. It never writes stdout/stderr.",
+      "external_io": [
+        {
+          "target": "file",
+          "content": "Direction: read. Resource: the text file at input_file path (from constructor). Timing: read once during initialization (before first internal event scheduling). Parsing: ignore blank lines; each non-empty line must be 'HH:MM:SS port value'. Convert HH:MM:SS to seconds as hours*3600 + minutes*60 + seconds. Port is expected to be 0; value is expected to be 0 (disarm) or 1 (arm). For each parsed line, schedule a DEVS output at simulation time t. If input_file is omitted/empty, treat as no input and perform no file read."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "Parent init arg input_file; optional path to request file."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [
+        {
+          "name": "request_out",
+          "type": "dict",
+          "structure": "Business request to be processed by AlarmAdmin. Format: {'input_time': float, 'port': int, 'value': int, 'message': str}. message is exactly '{port value}' (e.g., '{0 1}'). input_time is seconds since t=0.0.",
+          "protocol": {
+            "initial_signal": "Actively sends at each parsed input timestamp.",
+            "description": "For every parsed input line at time t, emit exactly one request_out at simulation time t with the parsed port/value and message formatted exactly as required."
+          }
+        },
+        {
+          "name": "input_event_out",
+          "type": "dict",
+          "structure": "Input-reader event fact for the final report. Format: {'time': float, 'component': str, 'message': str}. component is always 'input_reader'. message is exactly '{port value}'.",
+          "protocol": {
+            "initial_signal": "Actively sends at each parsed input timestamp.",
+            "description": "For every parsed input line at time t, emit exactly one input_event_out at simulation time t to be collected for the final events list. This is emitted regardless of whether AlarmAdmin later accepts or ignores the request."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R003",
+        "R005",
+        "R008",
+        "R009",
+        "R010",
+        "R013",
+        "R022",
+        "R023"
+      ]
+    },
+    {
+      "class_name": "AlarmAdmin",
+      "model_type": "atomic",
+      "function": "Implement the busy/ignore rule and the AlarmAdmin stage delay. On each incoming business request from InputFileSource, if already working on a previous accepted request, it ignores the new request and emits an operation fact (completed=false, completion_time=null) to ReportCollector. If not working, it accepts the request, emits an operation fact (completed=true, completion_time initially null) to ReportCollector, schedules after alarm_admin_delay a DEVS message to Authentication, and emits an alarmAdmin event fact to ReportCollector at that same delayed time. It remains working until it receives the corresponding authentication completion from Authentication, at which time it clears busy so a new request arriving exactly at that completion time is accepted; it also emits an operation completion update to ReportCollector to fill completion_time for that accepted request.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Parent init arg alarm_admin_delay in seconds; default 10.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "Business request from InputFileSource. Format: {'input_time': float, 'port': int, 'value': int, 'message': str} where message is exactly '{port value}'.",
+          "protocol": {
+            "initial_signal": "Expects to receive requests from InputFileSource.",
+            "description": "Receive each scheduled request at its input_time. If busy, ignore; if idle, accept and start work until completion feedback arrives."
+          }
+        },
+        {
+          "name": "auth_complete_in",
+          "type": "dict",
+          "structure": "Completion feedback from Authentication indicating the accepted operation has completed and AlarmAdmin may become idle. Format: {'input_time': float, 'port': int, 'value': int, 'message': str, 'completion_time': float}. message is exactly '{port value}'. completion_time is the authentication event time (seconds).",
+          "protocol": {
+            "initial_signal": "Expects to receive completion feedback from Authentication.",
+            "description": "Receive one completion per accepted request at time input_time + alarm_admin_delay + authentication_delay. On receipt, clear busy so a new request at exactly this time is accepted."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "to_auth_out",
+          "type": "dict",
+          "structure": "Accepted request forwarded to Authentication after alarm_admin_delay. Format: {'input_time': float, 'port': int, 'value': int, 'message': str}. message is exactly '{port value}'.",
+          "protocol": {
+            "initial_signal": "None.",
+            "description": "For each accepted request at time t, emit once at t + alarm_admin_delay."
+          }
+        },
+        {
+          "name": "alarmadmin_event_out",
+          "type": "dict",
+          "structure": "AlarmAdmin event fact for the final report. Format: {'time': float, 'component': str, 'message': str}. component is always 'alarmAdmin'. message is exactly '{port value}'.",
+          "protocol": {
+            "initial_signal": "None.",
+            "description": "For each accepted request at time t, emit once at t + alarm_admin_delay (no state field)."
+          }
+        },
+        {
+          "name": "operation_fact_out",
+          "type": "dict",
+          "structure": "Operation record fact (one per input request) for the final report. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float | None}. action is 'disarm' for value 0 else 'arm' for value 1. completion_time is null for ignored requests; for accepted requests it is initially null and later filled via operation_update_out.",
+          "protocol": {
+            "initial_signal": "None.",
+            "description": "Emit exactly one operation_fact_out per input request at its input_time. If ignored, emit with completed=false and completion_time=null. If accepted, emit with completed=true and completion_time=null; later, upon receiving auth_complete_in, emit exactly one operation_update_out to fill completion_time."
+          }
+        },
+        {
+          "name": "operation_update_out",
+          "type": "dict",
+          "structure": "Operation completion update for an accepted request. Format: {'input_time': float, 'completion_time': float}.",
+          "protocol": {
+            "initial_signal": "None.",
+            "description": "Upon receiving auth_complete_in for an accepted request, emit exactly one operation_update_out so ReportCollector can fill completion_time for that input_time. This is the only completion-update source (Authentication does not also emit operation updates)."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R002",
+        "R008",
+        "R011",
+        "R012",
+        "R014",
+        "R015",
+        "R016",
+        "R017",
+        "R018",
+        "R021",
+        "R022",
+        "R023",
+        "R024",
+        "R025"
+      ]
+    },
+    {
+      "class_name": "Authentication",
+      "model_type": "atomic",
+      "function": "Deterministically validate each accepted request received from AlarmAdmin. After authentication_delay, emit (1) a completion/validation message back to AlarmAdmin to end its working state, (2) a validation message to Display to drive the visible state update, and (3) an authentication event fact (with required state ArmValid/DisarmValid) to ReportCollector.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Parent init arg authentication_delay in seconds; default 2.0."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "request_in",
+          "type": "dict",
+          "structure": "Accepted request from AlarmAdmin. Format: {'input_time': float, 'port': int, 'value': int, 'message': str}. message is exactly '{port value}'.",
+          "protocol": {
+            "initial_signal": "Expects to receive accepted requests from AlarmAdmin.",
+            "description": "Receive accepted requests and schedule deterministic successful validation after authentication_delay."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "complete_to_admin_out",
+          "type": "dict",
+          "structure": "Completion feedback to AlarmAdmin. Format: {'input_time': float, 'port': int, 'value': int, 'message': str, 'completion_time': float}. completion_time equals the time this output is emitted.",
+          "protocol": {
+            "initial_signal": "None.",
+            "description": "For each accepted request, emit once after authentication_delay to mark completion and allow AlarmAdmin to become idle."
+          }
+        },
+        {
+          "name": "validation_to_display_out",
+          "type": "dict",
+          "structure": "Validation message to Display. Format: {'input_time': float, 'port': int, 'value': int, 'message': str, 'auth_state': str}. auth_state is 'DisarmValid' for value 0, 'ArmValid' for value 1.",
+          "protocol": {
+            "initial_signal": "None.",
+            "description": "For each accepted request, emit once after authentication_delay; Display uses it to schedule visible-state output after display_delay."
+          }
+        },
+        {
+          "name": "authentication_event_out",
+          "type": "dict",
+          "structure": "Authentication event fact for the final report. Format: {'time': float, 'component': str, 'message': str, 'state': str}. component is always 'authentication'. state is 'DisarmValid' for value 0, 'ArmValid' for value 1. message is exactly '{port value}'.",
+          "protocol": {
+            "initial_signal": "None.",
+            "description": "For each accepted request, emit once at the validation time (after authentication_delay)."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R002",
+        "R008",
+        "R012",
+        "R014",
+        "R015",
+        "R016",
+        "R017",
+        "R021",
+        "R022",
+        "R023",
+        "R025"
+      ]
+    },
+    {
+      "class_name": "Display",
+      "model_type": "atomic",
+      "function": "Upon receiving a validation from Authentication, schedule after display_delay an update to the visible system state (Armed/Disarmed). At that time, emit a display event fact (with required state Armed/Disarmed) to ReportCollector and a state update for final_state tracking. Redundant accepted requests still produce a display event for the resulting state.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Parent init arg display_delay in seconds; default 3.0."
+        },
+        {
+          "name": "initial_state",
+          "type": "str",
+          "structure": "Explicit scenario constant: initial visible/system state at time 0.0 is 'Disarmed'."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "validation_in",
+          "type": "dict",
+          "structure": "Validation message from Authentication. Format: {'input_time': float, 'port': int, 'value': int, 'message': str, 'auth_state': str}. message is exactly '{port value}'. auth_state is 'DisarmValid' or 'ArmValid'.",
+          "protocol": {
+            "initial_signal": "Expects to receive validations from Authentication.",
+            "description": "Receive validation for each accepted request and schedule a display output after display_delay."
+          }
+        }
+      ],
+      "output_ports": [
+        {
+          "name": "display_event_out",
+          "type": "dict",
+          "structure": "Display event fact for the final report. Format: {'time': float, 'component': str, 'message': str, 'state': str}. component is always 'display'. state is 'Disarmed' for value 0, 'Armed' for value 1. message is exactly '{port value}'.",
+          "protocol": {
+            "initial_signal": "None.",
+            "description": "For each accepted request, emit once at validation_time + display_delay."
+          }
+        },
+        {
+          "name": "state_update_out",
+          "type": "dict",
+          "structure": "State-change notification to ReportCollector to support final_state derivation. Format: {'time': float, 'state': str}. state is 'Disarmed' or 'Armed'.",
+          "protocol": {
+            "initial_signal": "None.",
+            "description": "Emit alongside each display_event_out to allow ReportCollector to track the last accepted visible state as final_state."
+          }
+        }
+      ],
+      "related_requirement_ids": [
+        "R002",
+        "R008",
+        "R011",
+        "R014",
+        "R016",
+        "R017",
+        "R018",
+        "R021",
+        "R022",
+        "R024",
+        "R025"
+      ]
+    },
+    {
+      "class_name": "ReportCollector",
+      "model_type": "atomic",
+      "function": "Collect all event facts (input_reader, alarmAdmin, authentication, display) and operation facts/updates, sort events by nondecreasing time and operations by input_time, derive initial_state/final_state and simulation_time per requirements, and write exactly one final JSON object to stdout when the simulation exits. Any debug/progress output, if implemented, is written only to stderr.",
+      "external_io": [
+        {
+          "target": "stdout",
+          "content": "Direction: write. Timing: once, in the model's exit()/finalization after the simulation finishes. Multiplicity: exactly one JSON object (not JSONL, not multiple objects). Schema (top-level object): {'test_name': str, 'simulation_time': float, 'initial_state': str, 'final_state': str, 'events': list[dict], 'operations': list[dict]}. events: sorted by nondecreasing 'time'; each event dict has {'time': float, 'component': str, 'message': str} and additionally 'state': str only for authentication and display events (no state field for input_reader and alarmAdmin). message must be exactly '{port value}'. operations: sorted by 'input_time'; each operation dict has {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float | null}. Derivation: initial_state is 'Disarmed'. final_state is the state after the last accepted request (track from display state updates; if no accepted requests, final_state remains 'Disarmed'). simulation_time is normally the time of the last collected event (typically the last display event) after all accepted display events are produced; if the runner stops at max_simulation_time before all accepted display events occur, report simulation_time as max_simulation_time."
+        },
+        {
+          "target": "stderr",
+          "content": "Direction: write (optional). Timing: any time during simulation. Content: debug/progress text only; must not include the final JSON or any additional JSON objects."
+        }
+      ],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Parent init arg test_name copied into the final JSON."
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Parent init arg max_simulation_time (seconds). Used to cap reported simulation_time if the simulation is terminated at this horizon before all display events occur."
+        },
+        {
+          "name": "initial_state",
+          "type": "str",
+          "structure": "Explicit scenario constant: initial_state is 'Disarmed'."
+        }
+      ],
+      "input_ports": [
+        {
+          "name": "input_event_in",
+          "type": "dict",
+          "structure": "Input-reader event fact. Format: {'time': float, 'component': str, 'message': str}.",
+          "protocol": {
+            "initial_signal": "Expects to receive input_reader events from InputFileSource.",
+            "description": "Receive one event per input line from InputFileSource; append to events list."
+          }
+        },
+        {
+          "name": "alarmadmin_event_in",
+          "type": "dict",
+          "structure": "AlarmAdmin event fact. Format: {'time': float, 'component': str, 'message': str}.",
+          "protocol": {
+            "initial_signal": "Expects to receive alarmAdmin events from AlarmAdmin.",
+            "description": "Receive one event per accepted request at time t+alarm_admin_delay; append to events list."
+          }
+        },
+        {
+          "name": "authentication_event_in",
+          "type": "dict",
+          "structure": "Authentication event fact. Format: {'time': float, 'component': str, 'message': str, 'state': str}.",
+          "protocol": {
+            "initial_signal": "Expects to receive authentication events from Authentication.",
+            "description": "Receive one event per accepted request at authentication time; append to events list."
+          }
+        },
+        {
+          "name": "display_event_in",
+          "type": "dict",
+          "structure": "Display event fact. Format: {'time': float, 'component': str, 'message': str, 'state': str}.",
+          "protocol": {
+            "initial_signal": "Expects to receive display events from Display.",
+            "description": "Receive one event per accepted request at display time; append to events list."
+          }
+        },
+        {
+          "name": "operation_fact_in",
+          "type": "dict",
+          "structure": "Operation record fact. Format: {'input_time': float, 'action': str, 'completed': bool, 'completion_time': float | None}.",
+          "protocol": {
+            "initial_signal": "Expects to receive operation facts from AlarmAdmin.",
+            "description": "Receive one operation fact per input request. For accepted operations, completion_time is initially null and is later filled by operation_update_in."
+          }
+        },
+        {
+          "name": "operation_update_in",
+          "type": "dict",
+          "structure": "Operation completion update. Format: {'input_time': float, 'completion_time': float}.",
+          "protocol": {
+            "initial_signal": "Expects to receive completion updates from AlarmAdmin.",
+            "description": "Receive exactly one update per accepted request to fill completion_time for the corresponding operation record."
+          }
+        },
+        {
+          "name": "state_update_in",
+          "type": "dict",
+          "structure": "Final-state tracking update from Display. Format: {'time': float, 'state': str}.",
+          "protocol": {
+            "initial_signal": "Expects to receive state updates from Display.",
+            "description": "Receive state updates at display emission times; the last received state becomes final_state."
+          }
+        }
+      ],
+      "output_ports": [],
+      "related_requirement_ids": [
+        "R001",
+        "R002",
+        "R003",
+        "R006",
+        "R007",
+        "R008",
+        "R019",
+        "R020",
+        "R021",
+        "R022",
+        "R023",
+        "R024",
+        "R025"
+      ]
+    }
+  ]
+}

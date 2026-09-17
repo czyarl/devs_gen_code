@@ -1,0 +1,57 @@
+{
+  "SAA_System": {
+    "class_name": "SAA_System",
+    "file_path": "saa_model/devs_project/SAA_System.py",
+    "logic_path": "SAA_System",
+    "specification": {
+      "function": "Top-level coupled DEVS model for the Secure Area Access Control simulation. It instantiates InputFileSource, the AlarmAdmin→Authentication→Display pipeline, and ReportCollector, and routes business requests plus event/operation facts among them so that exactly one final JSON report is produced after the simulation ends. The coupled wrapper itself contains no active state-transition logic and performs no OS I/O.",
+      "external_io": [],
+      "model_init_args": [
+        {
+          "name": "name",
+          "type": "str",
+          "structure": "Model instance name."
+        },
+        {
+          "name": "parent",
+          "type": "object",
+          "structure": "Framework parent reference or None."
+        },
+        {
+          "name": "test_name",
+          "type": "str",
+          "structure": "Runner-provided --test_name; copied into the final output JSON by ReportCollector."
+        },
+        {
+          "name": "input_file",
+          "type": "str",
+          "structure": "Runner-provided --input_file path (optional). If omitted/empty, InputFileSource treats it as no requests (reads nothing)."
+        },
+        {
+          "name": "alarm_admin_delay",
+          "type": "float",
+          "structure": "Runner-provided --alarm_admin_delay in seconds; default 10.0. Propagated to AlarmAdmin for scheduling its output."
+        },
+        {
+          "name": "authentication_delay",
+          "type": "float",
+          "structure": "Runner-provided --authentication_delay in seconds; default 2.0. Propagated to Authentication for scheduling validation/completion."
+        },
+        {
+          "name": "display_delay",
+          "type": "float",
+          "structure": "Runner-provided --display_delay in seconds; default 3.0. Propagated to Display for scheduling visible-state output."
+        },
+        {
+          "name": "max_simulation_time",
+          "type": "float",
+          "structure": "Runner-provided --max_simulation_time in seconds; default 1000.0. Used by the runner as the simulation horizon; also passed to ReportCollector to cap reported simulation_time if the run terminates at this horizon before all accepted display events occur."
+        }
+      ],
+      "input_ports": [],
+      "output_ports": [],
+      "implementation_mechanisms": [],
+      "implementation_example": null
+    }
+  }
+}
